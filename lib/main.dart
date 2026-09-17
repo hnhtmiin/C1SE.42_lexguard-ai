@@ -13,7 +13,11 @@ class LexGuardApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      home: const LoginScreen(),
+      home: const Scaffold(
+        body: Center(
+          child: Text('LexGuard AI'),
+        ),
+      ),
     );
   }
 }
