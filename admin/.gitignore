@@ -1,0 +1,5 @@
+# Next.js tự sinh — không commit
+/.next/
+/out/
+/node_modules/
+next-env.d.ts

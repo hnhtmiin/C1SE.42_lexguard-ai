@@ -1,0 +1,43 @@
+# Môi trường phát triển — chạy: docker compose up -d
+# Mỗi thành viên chạy bản riêng trên máy mình (không dùng chung).
+#
+# TODO (Sprint 0): điền phiên bản image cụ thể khi bắt đầu.
+
+services:
+  # PostgreSQL — nguồn dữ liệu gốc (11 bảng trong ERD)
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: lexguard
+      POSTGRES_PASSWORD: lexguard123
+      POSTGRES_DB: lexguard
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # Neo4j — đồ thị quan hệ giữa các điều luật
+  # Giao diện web: http://localhost:7474  (đăng nhập neo4j / lexguard123)
+  # Kết nối từ code: bolt://localhost:7687
+  neo4j:
+    image: neo4j:5
+    environment:
+      NEO4J_AUTH: neo4j/lexguard123
+    ports:
+      - "7474:7474"   # Neo4j Browser (giao diện web)
+      - "7687:7687"   # Bolt (code kết nối qua cổng này)
+    volumes:
+      - neo4jdata:/data
+
+  # Redis — hàng đợi cho Celery (tác vụ phân tích chạy nền)
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:
+  neo4jdata:
+
+# GHI CHÚ: FAISS KHÔNG có ở đây vì nó không phải dịch vụ —
+# chỉ là thư viện Python, lưu kết quả ra file trong backend/data/.
