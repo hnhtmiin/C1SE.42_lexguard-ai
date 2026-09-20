@@ -1,1 +1,61 @@
-"""Đọc biến môi trường: chuỗi kết nối DB, khoá API, TTL phiên, giới hạn chat."""
+"""Đọc biến từ file .env vào chương trình. Nơi duy nhất được đọc .env."""
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # ---------- 1. Database ----------
+    DATABASE_URL: str
+
+    # ---------- 2. Redis (hàng đợi cho Celery) ----------
+    REDIS_URL: str = "redis://localhost:6379/0"
+
+    # ---------- 3. Bảo mật / JWT ----------
+    JWT_SECRET: str = ""
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_MINUTES: int = 30
+    REFRESH_TOKEN_DAYS: int = 14
+
+    # ---------- 4. Mô hình ngôn ngữ (LLM) ----------
+    LLM_PROVIDER: str = "anthropic"
+    LLM_API_KEY: str = ""
+    LLM_MODEL: str = ""
+    LLM_TEMPERATURE: float = 0.1
+    LLM_TIMEOUT_SECONDS: int = 60
+
+    # ---------- 5. Neo4j ----------
+    NEO4J_URI: str = "bolt://localhost:7687"
+    NEO4J_USER: str = "neo4j"
+    NEO4J_PASSWORD: str = "lexguard123"
+
+    # ---------- 6. FAISS + embedding ----------
+    EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
+    EMBEDDING_DIMENSION: int = 384
+    FAISS_INDEX_PATH: str = "./data/faiss.index"
+
+    # ---------- 7. Tham số GraphRAG ----------
+    RAG_VECTOR_TOP_K: int = 3
+    RAG_GRAPH_MAX_HOP: int = 1
+    RAG_GRAPH_PER_NODE: int = 2
+    RAG_MAX_CONTEXT: int = 8
+
+    # ---------- 8. OCR ----------
+    OCR_PROVIDER: str = "vietocr"
+    OCR_API_KEY: str = ""
+
+    # ---------- 9. Đăng nhập Google ----------
+    GOOGLE_CLIENT_ID: str = ""
+
+    # ---------- 10. Quy tắc nghiệp vụ ----------
+    SESSION_TTL_HOURS: int = 24
+    MAX_UPLOAD_MB: int = 10
+    CHAT_MAX_QUESTIONS: int = 20
+
+    # ---------- 11. Môi trường chạy ----------
+    ENVIRONMENT: str = "development"
+    DEBUG: bool = True
+    CORS_ORIGINS: str = "http://localhost:3000"
+
+
+settings = Settings()

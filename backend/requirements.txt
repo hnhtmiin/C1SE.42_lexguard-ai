@@ -5,6 +5,7 @@
 fastapi
 uvicorn[standard]
 python-multipart          # nhận file upload
+pydantic-settings         # đọc .env vào Settings (app/core/config.py)
 
 # --- Database ---
 sqlalchemy
