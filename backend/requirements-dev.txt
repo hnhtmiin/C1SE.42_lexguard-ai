@@ -1,0 +1,52 @@
+# Cho AI dev có gpu nvidia mà muốn cài qua pip chứ ko dùng uv
+# Legacy compatibility file.
+# Khuyến nghị mới: dùng pyproject.toml + uv sync.
+
+# --- Web framework ---
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic-settings
+
+# --- Database ---
+sqlalchemy
+alembic
+psycopg2-binary
+
+# --- GraphRAG ---
+neo4j
+faiss-cpu
+sentence-transformers
+
+# --- LLM ---
+openai
+
+# --- RAG utilities ---
+tiktoken
+tenacity
+
+# --- Machine learning ---
+# Đây là bản PyTorch mặc định từ PyPI.
+# Máy NVIDIA nên dùng:
+# uv sync --extra gpu --dev
+torch
+
+# --- Document processing ---
+python-docx
+pymupdf
+pytesseract
+opencv-python
+
+# --- Security ---
+python-jose[cryptography]
+passlib[bcrypt]
+google-auth
+
+# --- Background tasks ---
+celery
+redis
+
+# --- Testing and evaluation ---
+pytest
+httpx
+ragas
