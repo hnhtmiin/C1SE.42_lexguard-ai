@@ -27,6 +27,39 @@ EXIT_NETWORK = 4
 EXIT_HTTP = 5
 EXIT_RESPONSE = 6
 
+ERROR_VALIDATION = "VALIDATION_ERROR"
+ERROR_UNAUTHENTICATED = "UNAUTHENTICATED"
+ERROR_FORBIDDEN = "FORBIDDEN"
+ERROR_NOT_FOUND = "NOT_FOUND"
+ERROR_RATE_LIMITED = "RATE_LIMITED"
+ERROR_LLM_UNAVAILABLE = "LLM_SERVICE_UNAVAILABLE"
+ERROR_INTERNAL = "INTERNAL_ERROR"
+
+
+def http_error_code(status_code: int) -> str:
+	"""Map common provider HTTP statuses to the API contract codes."""
+	if status_code == 400:
+		return ERROR_VALIDATION
+	if status_code == 401:
+		return ERROR_UNAUTHENTICATED
+	if status_code == 403:
+		return ERROR_FORBIDDEN
+	if status_code == 404:
+		return ERROR_NOT_FOUND
+	if status_code == 429:
+		return ERROR_RATE_LIMITED
+	if status_code >= 500:
+		return ERROR_LLM_UNAVAILABLE
+	return ERROR_INTERNAL
+
+
+def print_error(code: str, message: str, details: str | None = None) -> None:
+	"""Print an error using the code/message convention from the API contract."""
+	if details:
+		print(f"[{code}] {message} Chi tiết: {details}", file=sys.stderr)
+	else:
+		print(f"[{code}] {message}", file=sys.stderr)
+
 
 def load_env_file(path: Path) -> None:
 	"""Load simple KEY=VALUE entries without overriding shell variables."""
@@ -102,21 +135,24 @@ def run_check(settings: dict[str, str], prompt: str) -> int:
 	try:
 		timeout = float(settings["timeout"])
 	except ValueError:
-		print("[CONFIG_ERROR] LLM_TIMEOUT_SECONDS phải là số.", file=sys.stderr)
+		print_error(ERROR_VALIDATION, "LLM_TIMEOUT_SECONDS phải là số.")
 		return EXIT_CONFIGURATION
 	if timeout <= 0:
-		print("[CONFIG_ERROR] LLM_TIMEOUT_SECONDS phải lớn hơn 0.", file=sys.stderr)
+		print_error(ERROR_VALIDATION, "LLM_TIMEOUT_SECONDS phải lớn hơn 0.")
 		return EXIT_CONFIGURATION
 
 	missing = [name for name in ("provider", "api_key", "model") if not settings[name]]
 	if missing:
-		print(f"[CONFIG_ERROR] Thiếu cấu hình: {', '.join(missing)}", file=sys.stderr)
+		print_error(
+			ERROR_VALIDATION,
+			f"Thiếu cấu hình: {', '.join(missing)}.",
+		)
 		return EXIT_CONFIGURATION
 
 	try:
 		url, headers, body = build_request(settings, prompt)
 	except ValueError as error:
-		print(f"[CONFIG_ERROR] {error}", file=sys.stderr)
+		print_error(ERROR_VALIDATION, str(error))
 		return EXIT_CONFIGURATION
 
 	request = urllib.request.Request(url, data=body, headers=headers, method="POST")
@@ -129,37 +165,48 @@ def run_check(settings: dict[str, str], prompt: str) -> int:
 	except urllib.error.HTTPError as error:
 		response_time_seconds = time.perf_counter() - started_at
 		detail = error.read().decode("utf-8", errors="replace")[:500]
-		print(
-			f"[HTTP_ERROR] HTTP {error.code} sau {response_time_seconds:.3f} giây: {detail}",
-			file=sys.stderr,
+		code = http_error_code(error.code)
+		messages = {
+			400: "Yêu cầu gửi tới LLM không hợp lệ.",
+			401: "API key LLM không hợp lệ hoặc đã hết hạn.",
+			403: "Không có quyền gọi dịch vụ LLM.",
+			404: "Không tìm thấy endpoint hoặc model LLM.",
+			429: "Nhà cung cấp LLM đang giới hạn số lần gọi.",
+		}
+		message = messages.get(error.code, "Dịch vụ LLM không phản hồi thành công.")
+		print_error(
+			code,
+			f"HTTP {error.code}: {message} Sau {response_time_seconds:.3f} giây.",
+			detail,
 		)
 		return EXIT_HTTP
 	except (urllib.error.URLError, socket.timeout, TimeoutError) as error:
 		response_time_seconds = time.perf_counter() - started_at
 		reason = getattr(error, "reason", error)
 		if isinstance(reason, socket.timeout) or "timed out" in str(reason).lower():
-			print(
-				f"[TIMEOUT] Không nhận phản hồi trong {timeout:g}s "
-				f"({response_time_seconds:.3f} giây).",
-				file=sys.stderr,
+			print_error(
+				ERROR_INTERNAL,
+				f"HTTP 500: Không kết nối được dịch vụ LLM trong thời gian "
+				f"chờ {timeout:g}s ({response_time_seconds:.3f} giây).",
 			)
-			return EXIT_TIMEOUT
-		print(
-			f"[NETWORK_ERROR] Không kết nối được LLM sau "
-			f"{response_time_seconds:.3f} giây: {reason}",
-			file=sys.stderr,
+			return EXIT_HTTP
+		print_error(
+			ERROR_INTERNAL,
+			f"HTTP 500: Không kết nối được dịch vụ LLM sau "
+			f"{response_time_seconds:.3f} giây.",
+			str(reason),
 		)
-		return EXIT_NETWORK
+		return EXIT_HTTP
 
 	try:
 		response = json.loads(raw_response)
 		text = extract_text(settings["provider"], response)
 	except (json.JSONDecodeError, KeyError, IndexError, TypeError) as error:
-		print(f"[RESPONSE_ERROR] Phản hồi không đúng định dạng: {error}", file=sys.stderr)
+		print_error(ERROR_INTERNAL, "Phản hồi từ LLM không đúng định dạng.", str(error))
 		return EXIT_RESPONSE
 
 	if not text:
-		print("[RESPONSE_ERROR] LLM trả về nội dung rỗng.", file=sys.stderr)
+		print_error(ERROR_INTERNAL, "LLM trả về nội dung rỗng.")
 		return EXIT_RESPONSE
 
 	print(
