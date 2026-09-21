@@ -1,4 +1,5 @@
 # --- Bí mật: TUYỆT ĐỐI không commit ---
+API_KEY.txt
 .env
 .env.local
 *.env
@@ -11,6 +12,7 @@ venv/
 .venv/
 *.egg-info/
 .pytest_cache/
+uv.lock
 
 # --- Flutter / Mobile ---
 mobile/.dart_tool/
