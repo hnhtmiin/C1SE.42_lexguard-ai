@@ -1,4 +1,4 @@
-# 00 — BẮT ĐẦU TỪ ĐÂY
+    # 00 — BẮT ĐẦU TỪ ĐÂY
 
 > Nếu bạn vừa được thêm vào dự án, đây là file đầu tiên cần đọc.
 

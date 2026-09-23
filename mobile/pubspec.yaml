@@ -11,30 +11,13 @@ environment:
 
 dependencies:
   flutter:
-    sdk: flutter
-
-  # --- Giao diện ---
-  cupertino_icons: ^1.0.6
-
-  # --- Gọi API tới backend ---
+      sdk: flutter
   http: ^1.2.0
-
-  # --- Quản lý trạng thái (đã có sẵn thư mục lib/providers/) ---
-  provider: ^6.1.2
-
-  # --- Đọc file .env (biến API_BASE_URL) ---
-  flutter_dotenv: ^5.1.0
-
-  # --- Lưu token đăng nhập an toàn trên máy ---
-  flutter_secure_storage: ^9.0.0
-
-  # --- Chọn / chụp ảnh hợp đồng (màn hình camera_screen, upload_screen) ---
-  image_picker: ^1.0.7
-  file_picker: ^6.1.1
-
-  # --- Mở file PDF báo cáo ---
-  open_filex: ^4.3.4
-
+  file_picker: ^8.3.7
+  image_picker: ^1.1.0 # Dùng image_picker để gọi camera hệ thống an toàn tuyệt đối
+  permission_handler: ^11.4.0
+  path_provider: ^2.1.2
+  intl: ^0.19.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
