@@ -54,6 +54,7 @@ cpu = [
 # faiss-gpu cài riêng bằng Conda vì không phải package PyPI thông thường.
 gpu = [
     "torch",
+    "faiss-gpu-cuvs",
 ]
 
 [dependency-groups]
@@ -89,3 +90,7 @@ explicit = true
 name = "pytorch-cu130"
 url = "https://download.pytorch.org/whl/cu130"
 explicit = true
+
+[[tool.uv.index]]
+name = "nvidia"
+url = "https://pypi.nvidia.com"
