@@ -12,6 +12,8 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api import auth
+
 app = FastAPI(
     title="LexGuard AI API",
     description="Phân tích rủi ro hợp đồng lao động / thuê nhà theo pháp luật Việt Nam.",
@@ -39,7 +41,7 @@ def health_check():
     """Kiểm tra server còn sống không.
 
     Dùng để xác nhận cài đặt thành công (docs/01) và cho CI về sau.
-    KHÔNG xoá endpoint này.
+    KHÔNG xoá endpoint nà   y.
     """
     return {
         "status": "ok",
@@ -61,9 +63,9 @@ def root():
 # Khi đã viết xong router trong app/api/, bỏ dấu # ở dòng tương ứng.
 # Tiền tố /api đã được quy định trong API Contract, không tự đổi.
 #
-# from app.api import auth, contracts, analysis, chat, history, admin
+#from app.api import auth , contracts, analysis, chat, history, admin
 #
-# app.include_router(auth.router,      prefix="/api/auth",      tags=["Xác thực"])
+app.include_router(auth.router)
 # app.include_router(contracts.router, prefix="/api/contracts", tags=["Hợp đồng"])
 # app.include_router(analysis.router,  prefix="/api/analysis",  tags=["Phân tích"])
 # app.include_router(chat.router,      prefix="/api/chat",      tags=["Hỏi đáp"])

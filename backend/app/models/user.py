@@ -1,10 +1,13 @@
 """Bảng users, refresh_tokens, audit_logs."""
 import enum
+import uuid
+from datetime import datetime
 
 from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, String, text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
+from sqlalchemy.orm import relationship
 
 from app.core.database import Base
 
@@ -50,6 +53,8 @@ class User(Base):
         ),
     )
 
+    password_reset_tokens = relationship("PasswordResetToken", back_populates="user")
+
 
 class RefreshToken(Base):
     """Vé đăng nhập dài hạn — một user có thể có nhiều token (nhiều thiết bị)."""
@@ -73,3 +78,22 @@ class AuditLog(Base):
     action = Column(String(100), nullable=False)
     entity = Column(String(100), nullable=True)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
+
+
+class PasswordResetToken(Base):
+    """Phục vụ POST /auth/forgot-password, /auth/reset-password — mục 2.9/2.10
+    (đề xuất, xem docs/CONTRACT_ADDENDUM_forgot_password.md). Chỉ lưu HASH của
+    mã OTP, không bao giờ lưu mã thô — cùng nguyên tắc với RefreshToken.token_hash.
+    """
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_hash = Column(String(255), nullable=False, unique=True, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    used = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    user = relationship("User", back_populates="password_reset_tokens")
