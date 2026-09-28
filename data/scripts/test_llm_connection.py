@@ -1,11 +1,11 @@
-"""Check that the configured LLM can be reached and returns text.
+"""Kiểm tra LLM đã cấu hình có thể kết nối và trả về nội dung.
 
-Run from the repository root with::
+Chạy từ thư mục gốc của repo bằng lệnh::
 
 	python data/scripts/test_llm_connection.py
 
-The script reads ``backend/.env`` by default. It performs one real API call,
-so the request may incur provider charges.
+Script mặc định đọc ``backend/.env``. Script thực hiện một API call thật,
+nên nhà cung cấp có thể tính phí.
 """
 
 
@@ -17,6 +17,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 
 
@@ -54,7 +55,7 @@ def http_error_code(status_code: int) -> str:
 
 
 def print_error(code: str, message: str, details: str | None = None) -> None:
-	"""Print an error using the code/message convention from the API contract."""
+	"""In lỗi theo quy ước code/message trong API Contract."""
 	if details:
 		print(f"[{code}] {message} Chi tiết: {details}", file=sys.stderr)
 	else:
@@ -62,7 +63,7 @@ def print_error(code: str, message: str, details: str | None = None) -> None:
 
 
 def load_env_file(path: Path) -> None:
-	"""Load simple KEY=VALUE entries without overriding shell variables."""
+	"""Đọc các dòng KEY=VALUE mà không ghi đè biến môi trường của shell."""
 	if not path.is_file():
 		return
 
@@ -131,6 +132,143 @@ def extract_text(provider: str, response: dict) -> str:
 	return "".join(block["text"] for block in content if block.get("type") == "text").strip()
 
 
+def build_analysis_prompt(clause: str) -> tuple[str, list[dict[str, str]]]:
+	"""Tạo prompt phân tích A.1 bằng text và không đọc file PDF."""
+	legal_context = [
+		{
+			"source_id": "c4d5e6f7-0000-4000-8000-000000000025",
+			"article": "Điều 25",
+			"content": "Thời gian thử việc không quá 60 ngày đối với công việc có chức danh nghề cần trình độ chuyên môn kỹ thuật từ cao đẳng trở lên.",
+			"retrieval_method": "vector",
+		},
+		{
+			"source_id": "b2c3d4e5-0000-4000-8000-000000000024",
+			"article": "Điều 24",
+			"content": "Người sử dụng lao động và người lao động có thể thỏa thuận về việc làm thử.",
+			"retrieval_method": "graph",
+			"via_relation": "REFERENCES",
+			"expanded_from": "c4d5e6f7-0000-4000-8000-000000000025",
+		},
+	]
+	payload = {"clause": clause, "legal_context": legal_context}
+	prompt = f"""Bạn là bộ phận phân tích hợp đồng lao động của LexGuard AI.
+Phân tích CLAUSE dựa CHỈ trên LEGAL_CONTEXT được cung cấp.
+
+CLAUSE:
+{clause}
+
+LEGAL_CONTEXT:
+{json.dumps(legal_context, ensure_ascii=False, indent=2)}
+
+Chỉ trả về JSON thuần, không markdown, không giải thích bên ngoài JSON.
+JSON phải đúng schema sau:
+{{
+  "assessment_status": "ASSESSED" hoặc "INSUFFICIENT_EVIDENCE",
+  "risk_level": "HIGH", "MEDIUM", "LOW" hoặc null,
+  "is_violation": true, false hoặc null,
+  "reason": "giải thích ngắn bằng tiếng Việt",
+  "confidence": 0.0 đến 1.0 hoặc null,
+  "citations": [{{"source_id": "chỉ chọn source_id trong LEGAL_CONTEXT"}}]
+}}
+
+Nếu không đủ căn cứ, bắt buộc dùng INSUFFICIENT_EVIDENCE, đặt risk_level,
+is_violation, confidence thành null và citations thành [].
+"""
+	return prompt, legal_context
+
+
+def parse_llm_analysis(raw_text: str, legal_context: list[dict[str, str]]) -> dict:
+	"""Phân tích và kiểm tra schema LLM trước khi tạo API response."""
+	clean_text = raw_text.strip()
+	if clean_text.startswith("```"):
+		clean_text = clean_text.removeprefix("```").removeprefix("json").removesuffix("```").strip()
+	result = json.loads(clean_text)
+	if not isinstance(result, dict):
+		raise ValueError("LLM output phải là một JSON object.")
+
+	required_fields = {
+		"assessment_status",
+		"risk_level",
+		"is_violation",
+		"reason",
+		"confidence",
+		"citations",
+	}
+	missing_fields = required_fields - result.keys()
+	if missing_fields:
+		raise ValueError(f"LLM output thiếu trường: {', '.join(sorted(missing_fields))}.")
+	if result["assessment_status"] not in {"ASSESSED", "INSUFFICIENT_EVIDENCE"}:
+		raise ValueError("assessment_status không hợp lệ.")
+	if result["risk_level"] not in {"HIGH", "MEDIUM", "LOW", None}:
+		raise ValueError("risk_level không hợp lệ.")
+	if not isinstance(result["citations"], list):
+		raise ValueError("citations phải là một danh sách.")
+
+	context_by_id = {item["source_id"]: item for item in legal_context}
+	valid_citations = [
+		item for item in result["citations"]
+		if isinstance(item, dict) and item.get("source_id") in context_by_id
+	]
+	if result["assessment_status"] == "INSUFFICIENT_EVIDENCE":
+		if any(result[field] is not None for field in ("risk_level", "is_violation", "confidence")) or valid_citations:
+			raise ValueError("INSUFFICIENT_EVIDENCE phải có các giá trị null và citations rỗng.")
+	else:
+		result["citations"] = valid_citations
+		if not valid_citations:
+			result["assessment_status"] = "INSUFFICIENT_EVIDENCE"
+			result["risk_level"] = None
+			result["is_violation"] = None
+			result["confidence"] = None
+	return result
+
+
+def build_api_response(analysis: dict, clause: str, processing_time_ms: int) -> dict:
+	"""Đóng gói dữ liệu LLM đã kiểm tra theo response hoàn tất ở mục 4.2."""
+	legal_context = {
+		"c4d5e6f7-0000-4000-8000-000000000025": {
+			"legal_chunk_id": "c4d5e6f7-0000-4000-8000-000000000025",
+			"law": "Bộ luật Lao động 2019",
+			"article": "Điều 25",
+			"article_title": "Thời gian thử việc",
+			"quote": "Thời gian thử việc không quá 60 ngày...",
+		},
+		"b2c3d4e5-0000-4000-8000-000000000024": {
+			"legal_chunk_id": "b2c3d4e5-0000-4000-8000-000000000024",
+			"law": "Bộ luật Lao động 2019",
+			"article": "Điều 24",
+			"article_title": "Thử việc",
+			"quote": "Người sử dụng lao động và người lao động có thể thỏa thuận...",
+		},
+	}
+	citations = [legal_context[item["source_id"]] for item in analysis["citations"]]
+	return {
+		"session_id": str(uuid.uuid4()),
+		"contract_type": "labor",
+		"status": "completed",
+		"summary": {
+			"total_clauses": 1,
+			"high": int(analysis["risk_level"] == "HIGH"),
+			"medium": int(analysis["risk_level"] == "MEDIUM"),
+			"low": int(analysis["risk_level"] == "LOW"),
+			"insufficient": int(analysis["assessment_status"] == "INSUFFICIENT_EVIDENCE"),
+		},
+		"processing_time_ms": processing_time_ms,
+		"clauses": [
+			{
+				"clause_id": str(uuid.uuid4()),
+				"clause_no": 1,
+				"content": clause,
+				"assessment_status": analysis["assessment_status"],
+				"risk_level": analysis["risk_level"],
+				"is_violation": analysis["is_violation"],
+				"reason": analysis["reason"],
+				"confidence": analysis["confidence"],
+				"citations": citations,
+			}
+		],
+	}
+
+
 def run_check(settings: dict[str, str], prompt: str) -> int:
 	try:
 		timeout = float(settings["timeout"])
@@ -150,7 +288,8 @@ def run_check(settings: dict[str, str], prompt: str) -> int:
 		return EXIT_CONFIGURATION
 
 	try:
-		url, headers, body = build_request(settings, prompt)
+		analysis_prompt, legal_context = build_analysis_prompt(prompt)
+		url, headers, body = build_request(settings, analysis_prompt)
 	except ValueError as error:
 		print_error(ERROR_VALIDATION, str(error))
 		return EXIT_CONFIGURATION
@@ -201,20 +340,24 @@ def run_check(settings: dict[str, str], prompt: str) -> int:
 	try:
 		response = json.loads(raw_response)
 		text = extract_text(settings["provider"], response)
+		analysis = parse_llm_analysis(text, legal_context)
 	except (json.JSONDecodeError, KeyError, IndexError, TypeError) as error:
 		print_error(ERROR_INTERNAL, "Phản hồi từ LLM không đúng định dạng.", str(error))
 		return EXIT_RESPONSE
-
-	if not text:
-		print_error(ERROR_INTERNAL, "LLM trả về nội dung rỗng.")
+	except ValueError as error:
+		print_error(ERROR_INTERNAL, "LLM không trả đúng schema phân tích.", str(error))
 		return EXIT_RESPONSE
 
-	print(
-		f"[OK] Kết nối LLM ổn định (HTTP {status_code}, "
-		f"provider={settings['provider']})"
+	if not analysis["reason"]:
+		print_error(ERROR_INTERNAL, "LLM trả về reason rỗng.")
+		return EXIT_RESPONSE
+
+	api_response = build_api_response(
+		analysis,
+		prompt,
+		processing_time_ms=round(response_time_seconds * 1000),
 	)
-	print(f"[OK] Thời gian phản hồi: {response_time_seconds:.3f} giây")
-	print(f"[OK] Model phản hồi: {text[:200]}")
+	print(json.dumps(api_response, ensure_ascii=False, indent=2))
 	return EXIT_OK
 
 
@@ -228,8 +371,8 @@ def main() -> int:
 	)
 	parser.add_argument(
 		"--prompt",
-		default="Trả lời đúng một từ: OK",
-		help="Prompt kiểm tra gửi tới LLM",
+		default="Thời gian thử việc của người lao động là 90 ngày.",
+		help="Nội dung điều khoản hợp đồng mẫu gửi cho LLM; không phải đường dẫn PDF",
 	)
 	parser.add_argument(
 		"--base-url",
