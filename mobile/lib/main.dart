@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
-import 'screens/home_screen.dart'; // Đảm bảo đã import
+import 'package:lexguard_mobile/screens/home_screen.dart';
 
 void main() {
   runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'LexGuard AI',
-      home: const HomeScreen(), // Gọi giao diện bạn vừa code tại đây
       debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+      ),
+      home: HomeScreen(), // ĐÃ XÓA CHỮ const Ở ĐÂY
     );
   }
 }

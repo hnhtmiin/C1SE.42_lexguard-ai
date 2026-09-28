@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import '../services/contract_service.dart';
-import '../models/history.dart';
-import 'upload_screen.dart'; // hoặc đường dẫn tương ứng ví dụ 'upload_screen.dart'
+import 'profile_screen.dart';
+import 'history_screen.dart';
+import 'upload_screen.dart';
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
 
@@ -11,157 +11,196 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final ContractService _contractService = ContractService();
-  late Future<List<ContractSummary>> _recentContractsFuture;
+  int _currentIndex = 0;
 
-  @override
-  void initState() {
-    super.initState();
-    _recentContractsFuture = _contractService.getRecentContracts();
-  }
-
-  MaterialColor _getBadgeColor(String status) {
-    final upperStatus = status.toUpperCase();
-    if (upperStatus.contains('HIGH')) return Colors.red;
-    if (upperStatus.contains('LOW')) return Colors.green;
-    return Colors.grey;
-  }
+  // Danh sách các màn hình ứng với 3 tab: Home, History, Profile
+  final List<Widget> _screens = [
+    const HomeContentTab(),
+    const HistoryScreen(),
+    const ProfileScreen(),
+  ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F5F0),
-      body: Stack(
-        children: [
-          Container(
-            height: 200,
-            decoration: const BoxDecoration(
-              color: Color(0xFF151E32),
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(32),
-                bottomRight: Radius.circular(32),
-              ),
-            ),
-            padding: const EdgeInsets.only(top: 30, left: 24, right: 24),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFD4A373),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.check, color: Colors.white, size: 28),
-                ),
-                const SizedBox(width: 16),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Text('Hi, Thành', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                    Text('3 contracts reviewed this month', style: TextStyle(color: Colors.white70, fontSize: 13)),
-                  ],
-                ),
-              ],
-            ),
+      body: IndexedStack(
+        index: _currentIndex,
+        children: _screens,
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _currentIndex,
+        selectedItemColor: const Color(0xFFD4A373),
+        unselectedItemColor: Colors.grey,
+        backgroundColor: Colors.white,
+        type: BottomNavigationBarType.fixed,
+        onTap: (index) {
+          setState(() {
+            _currentIndex = index;
+          });
+        },
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.home_outlined),
+            activeIcon: Icon(Icons.home),
+            label: 'Home',
           ),
-
-          SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.only(top: 100),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute( // Đảm bảo không có chữ const ở đây
-                                builder: (context) => const UploadScreen(),
-                              ),
-                            );
-                          },
-                          child: _buildActionCard('New scan', 'Upload or photograph', Icons.add),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(child: _buildActionCard('Create contract', 'Fill a template', Icons.description_outlined)),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 32),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: const [
-                      Text('Recent', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF151E32))),
-                      Text('See all', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF151E32))),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                FutureBuilder<List<ContractSummary>>(
-                  future: _recentContractsFuture,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(24.0),
-                          child: CircularProgressIndicator(color: Color(0xFF151E32)),
-                        ),
-                      );
-                    } else if (snapshot.hasError) {
-                      return Center(
-                        child: Text('Lỗi: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
-                      );
-                    } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                      return const Center(
-                        child: Text('Chưa có hợp đồng nào.', style: TextStyle(color: Colors.grey)),
-                      );
-                    }
-
-                    final contracts = snapshot.data!;
-                    return Column(
-                      children: contracts.map((contract) {
-                        final dateStr = DateFormat('MMM d, yyyy').format(contract.createdAt);
-                        final badgeColor = _getBadgeColor(contract.status);
-
-                        return _buildRecentItem(
-                          contract.filename,
-                          dateStr,
-                          contract.status,
-                          badgeColor,
-                        );
-                      }).toList(),
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 100),
-              ],
-            ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.history_outlined),
+            activeIcon: Icon(Icons.history),
+            label: 'History',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person_outline),
+            activeIcon: Icon(Icons.person),
+            label: 'Profile',
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomNav(),
+    );
+  }
+}
+
+// Widget nội dung Trang chủ không còn các dữ liệu mẫu tĩnh
+class HomeContentTab extends StatelessWidget {
+  const HomeContentTab({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF151E32),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header chào hỏi
+            Padding(
+              padding: const EdgeInsets.all(20.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD4A373),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.check, color: Colors.white, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: const [
+                          Text(
+                            'Hi, Minh',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            '3 contracts reviewed this month',
+                            style: TextStyle(
+                              color: Colors.grey,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const Icon(Icons.notifications_outlined, color: Colors.white),
+                ],
+              ),
+            ),
+            // Thân trang chủ
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20.0),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF7F5F0),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(30),
+                    topRight: Radius.circular(30),
+                  ),
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Hai nút chức năng New scan và Create contract
+                      Row(
+                        children: [
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (context) => const UploadScreen()),
+                                );
+                              },
+                              child: _buildActionCard(
+                                icon: Icons.add,
+                                title: 'New scan',
+                                subtitle: 'Upload or photograph a contract',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () {
+                                // Xử lý chuyển đến màn hình tạo hợp đồng
+                              },
+                              child: _buildActionCard(
+                                icon: Icons.description_outlined,
+                                title: 'Create contract',
+                                subtitle: 'Fill a template, export or analyze',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      const Text(
+                        'Recent',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF151E32),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 40),
+                          child: Text(
+                            'Chưa có hợp đồng gần đây.',
+                            style: TextStyle(color: Colors.grey, fontSize: 13),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildActionCard(String title, String subtitle, IconData icon) {
+  Widget _buildActionCard({required IconData icon, required String title, required String subtitle}) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 5))],
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5E0D5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,87 +208,17 @@ class _HomeScreenState extends State<HomeScreen> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFFFDF8F3),
-              borderRadius: BorderRadius.circular(12),
+              color: const Color(0xFFF7F5F0),
+              borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, color: const Color(0xFFD4A373)),
           ),
           const SizedBox(height: 12),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF151E32))),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF151E32))),
           const SizedBox(height: 4),
-          Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 11)),
         ],
       ),
-    );
-  }
-
-  Widget _buildRecentItem(String title, String date, String badgeText, MaterialColor badgeColor) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12, left: 24, right: 24),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8)],
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.description_outlined, color: Colors.grey, size: 28),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF151E32))),
-                const SizedBox(height: 4),
-                Text(date, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: badgeColor.shade50,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(badgeText, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: badgeColor.shade700)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomNav() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, -5))],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _buildNavItem(Icons.home_filled, 'Home', true),
-          _buildNavItem(Icons.history, 'History', false),
-          _buildNavItem(Icons.person_outline, 'Profile', false),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNavItem(IconData icon, String label, bool isActive) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-          decoration: isActive ? BoxDecoration(color: const Color(0xFFFDF8F3), borderRadius: BorderRadius.circular(16)) : null,
-          child: Icon(icon, color: isActive ? const Color(0xFF151E32) : Colors.grey),
-        ),
-        const SizedBox(height: 4),
-        Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isActive ? const Color(0xFF151E32) : Colors.grey)),
-      ],
     );
   }
 }

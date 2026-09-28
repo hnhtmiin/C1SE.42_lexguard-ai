@@ -14,6 +14,7 @@ dependencies:
       sdk: flutter
   http: ^1.2.0
   file_picker: ^8.3.7
+  camera: ^0.10.6
   image_picker: ^1.1.0 # Dùng image_picker để gọi camera hệ thống an toàn tuyệt đối
   permission_handler: ^11.4.0
   path_provider: ^2.1.2

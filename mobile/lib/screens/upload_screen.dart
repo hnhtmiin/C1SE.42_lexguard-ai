@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:http/http.dart' as http; // Thêm dòng import này
 import 'camera_screen.dart';
+import 'review_edit_screen.dart';
 
 class UploadItem {
   final File file;
@@ -89,20 +91,52 @@ class _UploadScreenState extends State<UploadScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await Future.delayed(const Duration(seconds: 1));
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tải lên danh sách thành công!')),
+      // Địa chỉ API Backend (nếu chạy máy ảo Android giả lập dùng 10.0.2.2, máy thật dùng IP LAN của máy tính)
+      var uri = Uri.parse('http://10.0.2.2:8000/api/contracts/upload');
+      var request = http.MultipartRequest('POST', uri);
+
+      // Thêm loại hợp đồng (labor hoặc lease) vào request nếu cần
+      request.fields['contract_type'] = _contractType;
+
+      // Duyệt qua danh sách các file/ảnh đã chọn và đính kèm vào request
+      for (var item in _selectedItems) {
+        // 'files' là tên trường (field) mà bên Backend FastAPI đang hứng dữ liệu
+        var multipartFile = await http.MultipartFile.fromPath(
+          'files',
+          item.file.path,
         );
+        request.files.add(multipartFile);
+      }
+
+      // Gửi request lên server
+      var streamedResponse = await request.send();
+      var response = await http.Response.fromStream(streamedResponse);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Tải lên tệp thành công! Đang chuyển sang phân tích...')),
+          );
+
+          // Chuyển hướng sang màn hình Review & edit để xem nội dung OCR/AI
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const ReviewEditScreen()),
+          );
+        }
+      } else {
+        throw Exception('Lỗi server: ${response.statusCode}');
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi kết nối server: $e')),
+          SnackBar(content: Text('Không thể kết nối đến server: $e')),
         );
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
