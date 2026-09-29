@@ -97,7 +97,7 @@ def build_request(settings: dict[str, str], prompt: str) -> tuple[str, dict[str,
 			"model": settings["model"],
 			"messages": [{"role": "user", "content": prompt}],
 			"temperature": 0,
-			"max_tokens": 20,
+			"max_tokens": 1500,
 		}
 		headers = {
 			"Authorization": f"Bearer {settings['api_key']}",
