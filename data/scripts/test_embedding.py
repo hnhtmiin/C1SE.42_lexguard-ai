@@ -12,7 +12,10 @@ Muốn thử mô hình khác: sửa EMBEDDING_MODEL trong backend/.env rồi ch�
 """
 import json
 import sys
+import time
 from pathlib import Path
+
+_BAT_DAU = time.perf_counter()
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -112,6 +115,9 @@ def chay_bai_kiem_thu() -> None:
         print(f"=> Ty le {ty_le:.1f}% duoi nguong ~70% -> NEN doi EMBEDDING_MODEL trong .env va chay lai script nay.")
     else:
         print(f"=> Ty le {ty_le:.1f}% dat nguong ~70% tro len.")
+
+    thoi_gian = time.perf_counter() - _BAT_DAU
+    print(f"Thoi gian chay: {thoi_gian:.2f} giay")
 
 
 if __name__ == "__main__":

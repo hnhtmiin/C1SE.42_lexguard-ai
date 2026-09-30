@@ -5,13 +5,15 @@ CHƯA lưu ra file .faiss / nạp lại từ file — phần đó để tuần 2
 """
 import numpy as np
 import faiss
+import torch
 from sentence_transformers import SentenceTransformer
 
 from app.core.database import SessionLocal
 from app.models.legal import LegalChunk
 from app.rag.config import EMBEDDING_MODEL
 
-_model = SentenceTransformer(EMBEDDING_MODEL)
+_device = "cuda" if torch.cuda.is_available() else "cpu"
+_model = SentenceTransformer(EMBEDDING_MODEL, device=_device)
 _index: faiss.IndexFlatIP | None = None
 _chunk_ids: list[str] = []
 
