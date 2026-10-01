@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'personal_info_screen.dart';
+import 'terms_screen.dart';
+import 'privacy_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -158,15 +160,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       icon: Icons.description_outlined,
                       title: 'Điều khoản dịch vụ',
                       onTap: () {
-                        _showActionDialog('Điều khoản dịch vụ', 'Hiển thị các điều khoản sử dụng ứng dụng LexGuard AI.');
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const TermsScreen(),
+                          ),
+                        );
                       },
                     ),
                     const SizedBox(height: 8),
+
                     _buildMenuCard(
                       icon: Icons.security_outlined,
                       title: 'Chính sách bảo mật',
                       onTap: () {
-                        _showActionDialog('Chính sách bảo mật', 'Cam kết bảo mật thông tin hợp đồng và dữ liệu người dùng.');
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const PrivacyScreen(),
+                          ),
+                        );
                       },
                     ),
                     const SizedBox(height: 16),

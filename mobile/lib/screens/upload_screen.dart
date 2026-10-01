@@ -121,7 +121,9 @@ class _UploadScreenState extends State<UploadScreen> {
           // Chuyển hướng sang màn hình Review & edit để xem nội dung OCR/AI
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => const ReviewEditScreen()),
+            MaterialPageRoute(
+              builder: (context) => const ReviewEditScreen(imagePath: 'assets/sample.jpg'),
+            ),
           );
         }
       } else {
