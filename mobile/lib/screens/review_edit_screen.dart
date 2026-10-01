@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'risk_analysis_screen.dart';
+import 'analyzing_screen.dart'; // Thêm dòng này ở đầu file
 
 class ReviewEditScreen extends StatefulWidget {
   final String imagePath;
@@ -48,9 +50,7 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
   void _handleCheckForRisks() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const RiskAnalysisScreen(contractName: 'Labor contract — ABC Co.'),
-      ),
+      MaterialPageRoute(builder: (context) => const AnalyzingScreen()),
     );
   }
 
