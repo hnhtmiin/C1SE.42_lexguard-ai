@@ -1,7 +1,8 @@
-"""Xử lý nghiệp vụ đăng ký, đăng nhập và Google Login."""
+"""Xử lý nghiệp vụ đăng ký, đăng nhập, Google Login, logout và xóa tài khoản."""
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 
@@ -144,6 +145,65 @@ class AuthService:
         self.repository.db.refresh(user)
 
         return self._create_token_pair(user)
+
+    def get_current_user(self, user_id: str) -> User:
+        """Lấy user hiện tại từ ID đã được xác thực bằng JWT."""
+
+        user = self.repository.get_by_id(user_id)
+
+        if user is None:
+            raise ValueError("USER_NOT_FOUND")
+
+        if not user.is_active:
+            raise ValueError("FORBIDDEN")
+
+        return user
+
+    def logout(self, user: User) -> None:
+        """
+        Đăng xuất tài khoản.
+
+        Access token hiện tại là JWT stateless nên không thể thu hồi trực tiếp
+        bằng DB. Ta thu hồi toàn bộ refresh token của user.
+        Flutter đồng thời phải xóa access token khỏi session.
+        """
+
+        self.repository.revoke_all_refresh_tokens(
+            user_id=str(user.id),
+        )
+
+        self.repository.create_audit_log(
+            action="LOGOUT",
+            entity="users",
+            user_id=str(user.id),
+        )
+
+        self.repository.db.commit()
+
+    def delete_account(self, user: User) -> None:
+        """
+        Xóa tài khoản hiện tại.
+
+        Các bảng có FK ON DELETE CASCADE sẽ được PostgreSQL xử lý:
+        - refresh_tokens
+        - analysis_sessions
+        - các dữ liệu phụ thuộc analysis_sessions
+
+        audit_logs dùng ON DELETE SET NULL nên log vẫn được giữ lại
+        nhưng user_id sẽ trở thành NULL.
+        """
+
+        user_id = str(user.id)
+
+        self.repository.create_audit_log(
+            action="DELETE_ACCOUNT",
+            entity="users",
+            user_id=user_id,
+        )
+
+        self.repository.delete_user(user)
+
+        self.repository.db.commit()
 
     def _create_token_pair(self, user: User) -> dict:
         """Tạo access token + refresh token cho user."""

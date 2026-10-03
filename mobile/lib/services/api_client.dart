@@ -1,5 +1,5 @@
-// Lớp gọi HTTP dùng chung: GET, POST, gắn Bearer token,
-// xử lý khuôn lỗi thống nhất.
+// Lớp gọi HTTP dùng chung.
+// Hỗ trợ GET, POST, DELETE và tự động gắn Bearer token.
 
 import 'dart:convert';
 import 'dart:io';
@@ -82,7 +82,6 @@ class ApiClient {
 
     try {
       final uri = Uri.parse('$baseUrl$path');
-
       final request = await client.postUrl(uri);
 
       _addHeaders(request);
@@ -90,6 +89,47 @@ class ApiClient {
       if (body != null) {
         request.write(jsonEncode(body));
       }
+
+      final response = await request.close();
+
+      return await _parseResponse(response);
+    } on ApiException {
+      rethrow;
+    } on SocketException {
+      throw const ApiException(
+        statusCode: 0,
+        message:
+            'Không thể kết nối đến server. Hãy kiểm tra Backend và kết nối mạng.',
+      );
+    } on HttpException {
+      throw const ApiException(
+        statusCode: 0,
+        message: 'Không thể kết nối đến server.',
+      );
+    } catch (_) {
+      throw const ApiException(
+        statusCode: 0,
+        message: 'Đã xảy ra lỗi khi kết nối đến server.',
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// Gửi DELETE request.
+  ///
+  /// Dùng cho:
+  /// DELETE /api/auth/me
+  Future<Map<String, dynamic>> delete(
+    String path,
+  ) async {
+    final client = HttpClient();
+
+    try {
+      final uri = Uri.parse('$baseUrl$path');
+      final request = await client.deleteUrl(uri);
+
+      _addHeaders(request);
 
       final response = await request.close();
 
@@ -138,6 +178,7 @@ class ApiClient {
 
     Map<String, dynamic> data = {};
 
+    // 204 No Content không có response body.
     if (responseBody.isNotEmpty) {
       try {
         final decoded = jsonDecode(responseBody);

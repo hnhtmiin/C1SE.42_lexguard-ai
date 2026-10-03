@@ -1,4 +1,4 @@
-"""Schema đăng ký, đăng nhập, Google Login, token."""
+"""Schema đăng ký, đăng nhập, Google Login, token và thông tin tài khoản."""
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -73,3 +73,7 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     user: UserResponse
+
+
+class MessageResponse(BaseModel):
+    message: str

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.models.user import (
@@ -126,6 +126,29 @@ class UserRepository:
         self.db.flush()
 
         return refresh_token
+
+    def revoke_all_refresh_tokens(
+        self,
+        user_id: str,
+    ) -> None:
+        statement = (
+            RefreshToken.__table__.update()
+            .where(
+                RefreshToken.user_id == user_id,
+                RefreshToken.revoked.is_(False),
+            )
+            .values(revoked=True)
+        )
+
+        self.db.execute(statement)
+        self.db.flush()
+
+    def delete_user(
+        self,
+        user: User,
+    ) -> None:
+        self.db.delete(user)
+        self.db.flush()
 
     def create_audit_log(
         self,

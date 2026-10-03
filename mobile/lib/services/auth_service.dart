@@ -1,4 +1,5 @@
-// Đăng nhập thường, đăng nhập Google và đăng ký tài khoản.
+// Đăng nhập thường, đăng nhập Google, đăng ký,
+// lấy thông tin người dùng, đăng xuất và xóa tài khoản.
 
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -62,10 +63,6 @@ class AuthService {
     ApiClient? apiClient,
   }) : _apiClient = apiClient ?? ApiClient();
 
-  // Web OAuth Client ID.
-  //
-  // Đây là serverClientId dùng để lấy ID token
-  // mà Backend có thể verify bằng GOOGLE_CLIENT_ID.
   static const String _serverClientId =
       '393854530730-pof9uubp8or4srldu290utq55ckj3jhs.apps.googleusercontent.com';
 
@@ -89,9 +86,6 @@ class AuthService {
     );
 
     final result = LoginResult.fromJson(response);
-
-    // Lưu access token để các API phía sau
-    // tự động gửi Authorization: Bearer <token>.
     ApiClient.setAccessToken(result.accessToken);
 
     return result;
@@ -111,11 +105,9 @@ class AuthService {
   }
 
   Future<LoginResult?> loginWithGoogle() async {
-    // Mở Google account picker.
     final GoogleSignInAccount? googleUser =
         await _googleSignIn.signIn();
 
-    // Người dùng đóng account picker hoặc bấm Cancel.
     if (googleUser == null) {
       return null;
     }
@@ -133,7 +125,6 @@ class AuthService {
     }
 
     try {
-      // Gửi ID token sang Backend.
       final response = await _apiClient.post(
         '/api/auth/google',
         body: {
@@ -142,17 +133,55 @@ class AuthService {
       );
 
       final result = LoginResult.fromJson(response);
-
-      // Lưu access token sau khi Google Login thành công.
       ApiClient.setAccessToken(result.accessToken);
 
       return result;
     } catch (_) {
-      // Backend từ chối token hoặc xảy ra lỗi.
-      // Sign out để lần sau có thể chọn lại tài khoản.
       await _googleSignIn.signOut();
       rethrow;
     }
+  }
+
+  /// Lấy thông tin user hiện tại từ backend.
+  ///
+  /// Backend:
+  /// GET /api/auth/me
+  Future<UserInfo> getCurrentUser() async {
+    final response = await _apiClient.get(
+      '/api/auth/me',
+    );
+
+    return UserInfo.fromJson(response);
+  }
+
+  /// Đăng xuất khỏi phiên hiện tại.
+  ///
+  /// Backend:
+  /// POST /api/auth/logout
+  ///
+  /// Token local luôn được xóa sau khi logout,
+  /// kể cả khi request tới backend gặp lỗi.
+  Future<void> logout() async {
+    try {
+      await _apiClient.post(
+        '/api/auth/logout',
+      );
+    } finally {
+      ApiClient.clearAccessToken();
+    }
+  }
+
+  /// Xóa vĩnh viễn tài khoản hiện tại.
+  ///
+  /// Backend:
+  /// DELETE /api/auth/me
+  Future<void> deleteAccount() async {
+    await _apiClient.delete(
+      '/api/auth/me',
+    );
+
+    // Backend trả 204 nếu xóa thành công.
+    ApiClient.clearAccessToken();
   }
 
   Future<void> signOutGoogle() async {
