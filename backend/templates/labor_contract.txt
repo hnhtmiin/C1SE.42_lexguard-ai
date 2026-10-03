@@ -1,0 +1,34 @@
+HỢP ĐỒNG LAO ĐỘNG
+
+Căn cứ nhu cầu sử dụng lao động và thỏa thuận giữa các bên, hai bên thống nhất lập bản dự thảo hợp đồng lao động với các thông tin sau:
+
+Điều 1. Các bên trong hợp đồng
+
+Người sử dụng lao động: {{employer_name}}
+
+Người lao động: {{employee_name}}
+
+Điều 2. Thời hạn hợp đồng
+
+Ngày bắt đầu: {{start_date}}
+
+Loại thời hạn: {{contract_term}}
+
+Điều 3. Công việc và tiền lương
+
+Mức lương: {{salary}} VNĐ/tháng.
+
+Điều 4. Thời gian thử việc
+
+Số ngày thử việc: {{probation_days}} ngày.
+
+Điều 5. Quyền và nghĩa vụ của các bên
+
+Các bên thực hiện quyền và nghĩa vụ theo nội dung đã thỏa thuận trong hợp đồng và quy định pháp luật có liên quan.
+
+Điều 6. Điều khoản chung
+
+Các bên đọc, hiểu và thống nhất các nội dung của bản dự thảo này trước khi ký kết.
+
+BẢN NHÁP — CHƯA PHẢI HỢP ĐỒNG ĐÃ KÝ.
+Nội dung cần được người dùng rà soát trước khi sử dụng.

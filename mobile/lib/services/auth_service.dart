@@ -1,4 +1,5 @@
 // Đăng nhập thường, đăng nhập Google và đăng ký tài khoản.
+
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'api_client.dart';
@@ -87,7 +88,13 @@ class AuthService {
       },
     );
 
-    return LoginResult.fromJson(response);
+    final result = LoginResult.fromJson(response);
+
+    // Lưu access token để các API phía sau
+    // tự động gửi Authorization: Bearer <token>.
+    ApiClient.setAccessToken(result.accessToken);
+
+    return result;
   }
 
   Future<void> register({
@@ -134,7 +141,12 @@ class AuthService {
         },
       );
 
-      return LoginResult.fromJson(response);
+      final result = LoginResult.fromJson(response);
+
+      // Lưu access token sau khi Google Login thành công.
+      ApiClient.setAccessToken(result.accessToken);
+
+      return result;
     } catch (_) {
       // Backend từ chối token hoặc xảy ra lỗi.
       // Sign out để lần sau có thể chọn lại tài khoản.
@@ -145,5 +157,9 @@ class AuthService {
 
   Future<void> signOutGoogle() async {
     await _googleSignIn.signOut();
+  }
+
+  void clearSession() {
+    ApiClient.clearAccessToken();
   }
 }
