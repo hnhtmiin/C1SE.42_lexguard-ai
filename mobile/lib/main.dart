@@ -1,15 +1,15 @@
 // Điểm khởi động ứng dụng Flutter: khai báo route và theme.
 //
-// SPRINT 0 — Đây mới là KHUNG TỐI THIỂU để `flutter run` chạy được.
-// Màn hình dưới đây chỉ để xác nhận cài đặt thành công, sẽ bị thay thế ở Sprint 1.
-//
-// Nhiệm vụ Sprint 1 trở đi:
-//   1. Viết code trong lib/screens/ (mỗi file một màn hình)
-//   2. Thay `home:` bằng `routes:` trỏ tới các màn hình thật
-//   3. Bọc app bằng MultiProvider (lib/providers/) để quản lý trạng thái
-// Xem: docs/03-GIAI-THICH-TUNG-FILE.md
+// Hiện tại:
+// - LoginScreen là screen hoàn chỉnh.
+// - RegisterScreen đã được triển khai.
+// - Các screen khác vẫn dùng màn hình tạm thời.
 import 'screens/forgot_password_screen.dart';
 import 'package:flutter/material.dart';
+
+import 'screens/login_screen.dart';
+import 'screens/register_screen.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   runApp(const LexGuardApp());
@@ -23,14 +23,53 @@ class LexGuardApp extends StatelessWidget {
     return MaterialApp(
       title: 'LexGuard AI',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1E5EFF)),
-        useMaterial3: true,
-      ),
-      // TODO (Sprint 1): thay bằng LoginScreen / HomeScreen thật
-      home: const ForgotPasswordScreen(),
+
+      // Dùng theme chung của LexGuard AI.
+      theme: AppTheme.light(),
+
+      // Màn hình đầu tiên khi mở app.
+      home: const LoginScreen(),
+
+      // Các route của ứng dụng.
+      routes: {
+        // Register screen đã được triển khai.
+        '/register': (context) => const RegisterScreen(),
+
+        // Các screen này vẫn đang chờ teammate triển khai.
+        '/forgot-password': (context) => const _ComingSoonScreen(
+              title: 'Forgot Password',
+            ),
+        '/home': (context) => const _ComingSoonScreen(
+              title: 'Home',
+            ),
+      },
     );
   }
 }
 
+/// Screen tạm thời.
+///
+/// Dùng trong thời gian các teammate chưa hoàn thành
+/// các màn hình tương ứng.
+class _ComingSoonScreen extends StatelessWidget {
+  final String title;
 
+  const _ComingSoonScreen({
+    required this.title,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+      ),
+      body: Center(
+        child: Text(
+          '$title screen đang được phát triển.',
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+}

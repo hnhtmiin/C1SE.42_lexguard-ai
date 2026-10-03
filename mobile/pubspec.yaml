@@ -30,9 +30,14 @@ dependencies:
 
   # --- Chọn / chụp ảnh hợp đồng (màn hình camera_screen, upload_screen) ---
   image_picker: ^1.0.7
+  file_picker: 13.1.0
+
   # --- Mở file PDF báo cáo ---
   open_filex: ^4.3.4
-  file_picker: 13.1.0
+
+  # --- Đăng nhập bằng Google ---
+  google_sign_in: ^6.2.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

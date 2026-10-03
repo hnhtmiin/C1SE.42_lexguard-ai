@@ -1,0 +1,290 @@
+===== API =====
+"""Nhóm 1 — Xác thực: register, login, google, refresh, logout, me, password, delete."""
+
+===== SCHEMAS =====
+"""Schema đăng ký, đăng nhập, token."""
+
+===== SERVICES =====
+"""Đăng ký/đăng nhập, cấp và thu hồi token, xử lý tài khoản Google."""
+
+===== REPOSITORIES =====
+"""Truy vấn bảng users, refresh_tokens, audit_logs."""
+
+===== MODELS =====
+"""Bảng users, refresh_tokens, audit_logs."""
+import enum
+
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, String, text
+from sqlalchemy import Enum as SAEnum
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.sql import func
+
+from app.core.database import Base
+
+
+class UserRole(str, enum.Enum):
+    user = "user"
+    admin = "admin"
+
+
+class AuthProvider(str, enum.Enum):
+    local = "local"
+    google = "google"
+
+
+UserRoleEnum = SAEnum(UserRole, name="user_role")
+AuthProviderEnum = SAEnum(AuthProvider, name="auth_provider")
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid())
+    email = Column(String(255), unique=True, nullable=False)
+    password_hash = Column(String(255), nullable=True)  # NULL khi auth_provider = 'google'
+    auth_provider = Column(AuthProviderEnum, nullable=False, server_default=AuthProvider.local.value)
+    provider_user_id = Column(String(255), nullable=True)  # mã Google cấp (sub); NULL với tài khoản local
+    role = Column(UserRoleEnum, nullable=False, server_default=UserRole.user.value)
+    is_active = Column(Boolean, nullable=False, server_default="true")
+    created_at = Column(DateTime, nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint(
+            "(auth_provider = 'local' AND password_hash IS NOT NULL) OR "
+            "(auth_provider = 'google' AND provider_user_id IS NOT NULL)",
+            name="chk_auth_consistency",
+        ),
+        Index(
+            "idx_users_provider",
+            "auth_provider",
+            "provider_user_id",
+            unique=True,
+            postgresql_where=text("provider_user_id IS NOT NULL"),
+        ),
+    )
+
+
+class RefreshToken(Base):
+    """Vé đăng nhập dài hạn — một user có thể có nhiều token (nhiều thiết bị)."""
+
+    __tablename__ = "refresh_tokens"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid())
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    token_hash = Column(String(255), nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    revoked = Column(Boolean, nullable=False, server_default="false")
+
+
+class AuditLog(Base):
+    """Nhật ký hoạt động — phục vụ bảo mật (NFR04)."""
+
+    __tablename__ = "audit_logs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid())
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    action = Column(String(100), nullable=False)
+    entity = Column(String(100), nullable=True)
+    created_at = Column(DateTime, nullable=False, server_default=func.now())
+
+===== CONFIG =====
+"""Đọc biến từ file .env vào chương trình. Nơi duy nhất được đọc .env."""
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # ---------- 1. Database ----------
+    DATABASE_URL: str
+
+    # ---------- 2. Redis (hàng đợi cho Celery) ----------
+    REDIS_URL: str = "redis://localhost:6379/0"
+
+    # ---------- 3. Bảo mật / JWT ----------
+    JWT_SECRET: str = ""
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_MINUTES: int = 30
+    REFRESH_TOKEN_DAYS: int = 14
+
+    # ---------- 4. Mô hình ngôn ngữ (LLM) ----------
+    LLM_PROVIDER: str = "anthropic"
+    LLM_API_KEY: str = ""
+    LLM_MODEL: str = ""
+    LLM_TEMPERATURE: float = 0.1
+    LLM_TIMEOUT_SECONDS: int = 60
+
+    # ---------- 5. Neo4j ----------
+    NEO4J_URI: str = "bolt://localhost:7687"
+    NEO4J_USER: str = "neo4j"
+    NEO4J_PASSWORD: str = "lexguard123"
+
+    # ---------- 6. FAISS + embedding ----------
+    EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
+    EMBEDDING_DIMENSION: int = 384
+    FAISS_INDEX_PATH: str = "./data/faiss.index"
+
+    # ---------- 7. Tham số GraphRAG ----------
+    RAG_VECTOR_TOP_K: int = 3
+    RAG_GRAPH_MAX_HOP: int = 1
+    RAG_GRAPH_PER_NODE: int = 2
+    RAG_MAX_CONTEXT: int = 8
+
+    # ---------- 8. OCR ----------
+    OCR_PROVIDER: str = "vietocr"
+    OCR_API_KEY: str = ""
+
+    # ---------- 9. Đăng nhập Google ----------
+    GOOGLE_CLIENT_ID: str = ""
+
+    # ---------- 10. Quy tắc nghiệp vụ ----------
+    SESSION_TTL_HOURS: int = 24
+    MAX_UPLOAD_MB: int = 10
+    CHAT_MAX_QUESTIONS: int = 20
+
+    # ---------- 11. Môi trường chạy ----------
+    ENVIRONMENT: str = "development"
+    DEBUG: bool = True
+    CORS_ORIGINS: str = "http://localhost:3000"
+
+
+settings = Settings()
+
+===== DATABASE =====
+"""Khởi tạo kết nối PostgreSQL và session."""
+from sqlalchemy import create_engine
+from sqlalchemy.orm import declarative_base, sessionmaker
+
+from app.core.config import settings
+
+engine = create_engine(settings.DATABASE_URL, pool_pre_ping=True)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+Base = declarative_base()
+
+
+def get_db():
+    """Dependency FastAPI: mở session, đảm bảo đóng lại sau khi dùng xong."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+===== SECURITY =====
+"""Tạo/kiểm tra JWT, băm mật khẩu, xác minh id_token của Google, middleware RBAC."""
+
+===== MAIN =====
+"""Điểm khởi động FastAPI: khai báo app, gắn router, middleware CORS/RBAC.
+
+SPRINT 0 — Đây mới là KHUNG TỐI THIỂU để server chạy được.
+Chưa có nghiệp vụ thật. Nhiệm vụ của Sprint 1 trở đi:
+  1. Viết code trong app/api/*.py (mỗi file một nhóm endpoint theo API Contract)
+  2. Bỏ dấu # ở phần "GẮN ROUTER" bên dưới để kích hoạt từng nhóm
+Xem: docs/thiet-ke/API_CONTRACT_LexGuardAI.md
+"""
+
+import os
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+app = FastAPI(
+    title="LexGuard AI API",
+    description="Phân tích rủi ro hợp đồng lao động / thuê nhà theo pháp luật Việt Nam.",
+    version="0.1.0-sprint0",
+)
+
+# ---------- CORS ----------
+# Cho phép app di động và web admin gọi vào server.
+# Danh sách địa chỉ đọc từ biến CORS_ORIGINS trong file .env
+# (nhiều địa chỉ thì ngăn cách bằng dấu phẩy).
+cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in cors_origins.split(",") if o.strip()],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# ---------- ENDPOINT KIỂM TRA SỨC KHOẺ ----------
+@app.get("/health", tags=["Hệ thống"])
+def health_check():
+    """Kiểm tra server còn sống không.
+
+    Dùng để xác nhận cài đặt thành công (docs/01) và cho CI về sau.
+    KHÔNG xoá endpoint này.
+    """
+    return {
+        "status": "ok",
+        "service": "lexguard-ai-backend",
+        "environment": os.getenv("ENVIRONMENT", "development"),
+    }
+
+
+@app.get("/", tags=["Hệ thống"])
+def root():
+    """Trang gốc — chỉ để chỉ đường tới tài liệu API."""
+    return {
+        "message": "LexGuard AI backend đang chạy. Mở /docs để xem tài liệu API.",
+        "docs": "/docs",
+    }
+
+
+# ---------- GẮN ROUTER (Sprint 1 trở đi) ----------
+# Khi đã viết xong router trong app/api/, bỏ dấu # ở dòng tương ứng.
+# Tiền tố /api đã được quy định trong API Contract, không tự đổi.
+#
+# from app.api import auth, contracts, analysis, chat, history, admin
+#
+# app.include_router(auth.router,      prefix="/api/auth",      tags=["Xác thực"])
+# app.include_router(contracts.router, prefix="/api/contracts", tags=["Hợp đồng"])
+# app.include_router(analysis.router,  prefix="/api/analysis",  tags=["Phân tích"])
+# app.include_router(chat.router,      prefix="/api/chat",      tags=["Hỏi đáp"])
+# app.include_router(history.router,   prefix="/api/history",   tags=["Lịch sử"])
+# app.include_router(admin.router,     prefix="/api/admin",     tags=["Quản trị"])
+
+===== REQUIREMENTS =====
+# Thư viện backend — cài bằng: pip install -r requirements.txt
+# TODO (Sprint 0): ghim phiên bản cụ thể sau khi chạy thử thành công.
+
+# --- Web framework ---
+fastapi
+uvicorn[standard]
+python-multipart          # nhận file upload
+pydantic-settings         # đọc .env vào Settings (app/core/config.py)
+
+# --- Database ---
+sqlalchemy
+alembic                   # quản lý cấu trúc bảng (migration)
+psycopg2-binary           # driver PostgreSQL
+
+# --- GraphRAG ---
+neo4j                     # driver kết nối Neo4j
+faiss-cpu                 # chỉ mục vector (lưu ra file, không cần server)
+sentence-transformers     # tạo embedding, chạy tại máy, miễn phí
+
+# --- LLM ---
+openai                    # hoặc: anthropic — tuỳ nhóm chốt
+
+# --- Đọc tài liệu ---
+python-docx               # đọc file .docx
+pymupdf                   # đọc PDF có sẵn text
+pytesseract               # OCR (hoặc dùng vietocr)
+opencv-python             # tiền xử lý ảnh trước khi OCR
+
+# --- Bảo mật ---
+python-jose[cryptography] # tạo/kiểm tra JWT
+passlib[bcrypt]           # băm mật khẩu
+google-auth               # xác minh id_token của Google
+
+# --- Tác vụ nền ---
+celery
+redis
+
+# --- Kiểm thử ---
+pytest
+httpx                     # gọi API trong test
