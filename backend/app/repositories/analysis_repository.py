@@ -1,1 +1,128 @@
 """Truy vấn analysis_sessions, clauses, citations, messages."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from uuid import UUID
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.models.analysis import AnalysisClause, AnalysisMessage, AnalysisSession, ClauseCitation, MessageRole
+from app.models.legal import LegalChunk, LegalDocument
+
+
+class AnalysisRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def get_session(self, session_id: UUID) -> AnalysisSession | None:
+        return self.db.query(AnalysisSession).filter(AnalysisSession.id == session_id).first()
+
+    def get_session_for_user(self, session_id: UUID, user_id: UUID) -> AnalysisSession | None:
+        return (
+            self.db.query(AnalysisSession)
+            .filter(AnalysisSession.id == session_id, AnalysisSession.user_id == user_id)
+            .first()
+        )
+
+    def session_is_expired(self, session: AnalysisSession) -> bool:
+        expires_at = session.expires_at
+        if expires_at.tzinfo is None:
+            return expires_at < datetime.now()
+        return expires_at < datetime.now(timezone.utc)
+
+    def get_clause_for_session(self, clause_id: UUID, session_id: UUID) -> AnalysisClause | None:
+        return (
+            self.db.query(AnalysisClause)
+            .filter(AnalysisClause.id == clause_id, AnalysisClause.session_id == session_id)
+            .first()
+        )
+
+    def list_clauses(self, session_id: UUID) -> list[AnalysisClause]:
+        return (
+            self.db.query(AnalysisClause)
+            .filter(AnalysisClause.session_id == session_id)
+            .order_by(AnalysisClause.clause_no.asc().nullslast(), AnalysisClause.id.asc())
+            .all()
+        )
+
+    def list_clause_citations(self, clause_id: UUID) -> list[ClauseCitation]:
+        return (
+            self.db.query(ClauseCitation)
+            .filter(ClauseCitation.clause_id == clause_id)
+            .order_by(ClauseCitation.id.asc())
+            .all()
+        )
+
+    def list_citations_for_clauses(self, clause_ids: list[UUID]) -> list[ClauseCitation]:
+        if not clause_ids:
+            return []
+        return (
+            self.db.query(ClauseCitation)
+            .filter(ClauseCitation.clause_id.in_(clause_ids))
+            .order_by(ClauseCitation.id.asc())
+            .all()
+        )
+
+    def count_user_messages(self, session_id: UUID, clause_id: UUID) -> int:
+        return (
+            self.db.query(func.count(AnalysisMessage.id))
+            .filter(
+                AnalysisMessage.session_id == session_id,
+                AnalysisMessage.clause_id == clause_id,
+                AnalysisMessage.role == MessageRole.user,
+            )
+            .scalar()
+            or 0
+        )
+
+    def list_messages_page(
+        self,
+        *,
+        session_id: UUID,
+        clause_id: UUID,
+        page: int,
+        page_size: int,
+    ) -> tuple[list[AnalysisMessage], int]:
+        q = self.db.query(AnalysisMessage).filter(
+            AnalysisMessage.session_id == session_id, AnalysisMessage.clause_id == clause_id
+        )
+        total = q.count()
+        items = (
+            q.order_by(AnalysisMessage.created_at.asc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+            .all()
+        )
+        return items, total
+
+    def create_message(
+        self,
+        *,
+        session_id: UUID,
+        clause_id: UUID,
+        role: MessageRole,
+        content: str,
+        answer_status: str | None = None,
+        citation_chunk_ids: list[str] | None = None,
+    ) -> AnalysisMessage:
+        row = AnalysisMessage(
+            session_id=session_id,
+            clause_id=clause_id,
+            role=role,
+            content=content,
+            answer_status=answer_status,
+            citation_chunk_ids=citation_chunk_ids,
+        )
+        self.db.add(row)
+        self.db.commit()
+        self.db.refresh(row)
+        return row
+
+    def get_legal_chunk_with_law(self, chunk_id: UUID):
+        return (
+            self.db.query(LegalChunk, LegalDocument)
+            .join(LegalDocument, LegalDocument.id == LegalChunk.legal_document_id)
+            .filter(LegalChunk.id == chunk_id)
+            .first()
+        )

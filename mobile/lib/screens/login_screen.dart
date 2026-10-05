@@ -87,7 +87,10 @@ class _LoginScreenState extends State<LoginScreen> {
       // Phần lưu token lâu dài sẽ xử lý ở bước session management.
       debugPrint('Login successful: ${result.user.email}');
 
-      Navigator.of(context).pushReplacementNamed('/home');
+      Navigator.of(context).pushReplacementNamed(
+        '/home',
+        arguments: result.accessToken,
+      );
     } on ApiException catch (error) {
       if (!mounted) {
         return;
@@ -139,7 +142,10 @@ class _LoginScreenState extends State<LoginScreen> {
         'Google login successful: ${result.user.email}',
       );
 
-      Navigator.of(context).pushReplacementNamed('/home');
+      Navigator.of(context).pushReplacementNamed(
+        '/home',
+        arguments: result.accessToken,
+      );
     } on ApiException catch (error) {
       if (!mounted) {
         return;
@@ -185,6 +191,36 @@ class _LoginScreenState extends State<LoginScreen> {
         _errorText = null;
       });
     }
+  }
+
+  // TODO(Sprint 1): đây là khai báo MẶC ĐỊNH để màn hình biên dịch được.
+  // Người phụ trách login thay bằng UI thật khi gộp nhánh.
+  static const TextStyle _labelStyle = TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.5,
+    color: AppColors.inkMuted,
+  );
+
+  Widget _buildLogo() {
+    return const Center(
+      child: Icon(Icons.balance, size: 56, color: AppColors.gold),
+    );
+  }
+
+  Widget _buildErrorBanner(String message) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.riskHigh.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.riskHigh.withOpacity(0.3)),
+      ),
+      child: Text(
+        message,
+        style: const TextStyle(color: AppColors.riskHigh, fontSize: 13),
+      ),
+    );
   }
 
   @override
@@ -307,3 +343,67 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: AppColors.inkMuted,
                       ),
                     ),
+
+                    const SizedBox(height: 28),
+
+                    // TODO(Sprint 1): nút MẶC ĐỊNH để màn hình bấm được ngay.
+                    // Người phụ trách login thay bằng UI thật khi gộp nhánh.
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _isLoading ? null : _handleLogin,
+                        child: _isLoading
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Sign in'),
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: _isLoading ? null : _handleGoogleLogin,
+                        child: const Text('Continue with Google'),
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        TextButton(
+                          onPressed: _isLoading ? null : _openRegister,
+                          child: const Text('Create an account'),
+                        ),
+                        const Text(
+                          '·',
+                          style: TextStyle(color: AppColors.inkMuted),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(context)
+                              .pushNamed('/forgot-password'),
+                          child: const Text('Forgot password?'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

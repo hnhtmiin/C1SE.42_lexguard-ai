@@ -5,17 +5,6 @@ import 'package:http/http.dart' as http;
 import 'api_client.dart';
 import '../config/api_config.dart';
 
-class ApiException implements Exception {
-  final String code;
-  final String message;
-  final Map<String, dynamic> fields;
-
-  ApiException(this.code, this.message, {this.fields = const {}});
-
-  @override
-  String toString() => message;
-}
-
 class LoginResult {
   final String accessToken;
   final String refreshToken;
@@ -119,7 +108,7 @@ class AuthService {
   Future<LoginResult?> loginWithGoogle() async {
     // Mở Google account picker.
     final GoogleSignInAccount? googleUser =
-        await _googleSignIn.signIn();
+    await _googleSignIn.signIn();
 
     // Người dùng đóng account picker hoặc bấm Cancel.
     if (googleUser == null) {
@@ -127,7 +116,7 @@ class AuthService {
     }
 
     final GoogleSignInAuthentication googleAuth =
-        await googleUser.authentication;
+    await googleUser.authentication;
 
     final String? idToken = googleAuth.idToken;
 
@@ -159,6 +148,7 @@ class AuthService {
   Future<void> signOutGoogle() async {
     await _googleSignIn.signOut();
   }
+
   Future<void> requestPasswordResetOtp(String email) async {
     final res = await http.post(
       Uri.parse(ApiConfig.forgotPassword),
@@ -179,7 +169,8 @@ class AuthService {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email.trim(), 'code': otp.trim()}),
     );
-    if (res.statusCode >= 400 && res.statusCode != 204) throw _fromResponseBody(res.body);
+    if (res.statusCode >= 400 && res.statusCode != 204) throw _fromResponseBody(
+        res.body);
   }
 
   // --- Đặt lại mật khẩu (sau khi quên) — mục 2.10 (đề xuất) ---
@@ -197,7 +188,8 @@ class AuthService {
         'new_password': newPassword,
       }),
     );
-    if (res.statusCode >= 400 && res.statusCode != 204) throw _fromResponseBody(res.body);
+    if (res.statusCode >= 400 && res.statusCode != 204) throw _fromResponseBody(
+        res.body);
   }
 
   // --- Đổi mật khẩu khi đã đăng nhập — mục 2.7 (đã có trong contract) ---
@@ -217,21 +209,26 @@ class AuthService {
         'new_password': newPassword,
       }),
     );
-    if (res.statusCode >= 400 && res.statusCode != 204) throw _fromResponseBody(res.body);
+    if (res.statusCode >= 400 && res.statusCode != 204) throw _fromResponseBody(
+        res.body);
   }
 
   ApiException _fromResponseBody(String body) {
     try {
       final decoded = jsonDecode(body) as Map<String, dynamic>;
       final error = decoded['error'] as Map<String, dynamic>? ?? {};
-      final details = error['details'] as Map<String, dynamic>? ?? {};
+
       return ApiException(
-        (error['code'] as String?) ?? 'UNKNOWN_ERROR',
-        (error['message'] as String?) ?? 'Có lỗi xảy ra. Vui lòng thử lại.',
-        fields: Map<String, dynamic>.from(details['fields'] ?? {}),
+        statusCode: 400,
+        message:
+        (error['message'] as String?) ??
+            'Có lỗi xảy ra. Vui lòng thử lại.',
       );
     } catch (_) {
-      return ApiException('UNKNOWN_ERROR', 'Có lỗi xảy ra. Vui lòng thử lại.');
+      return const ApiException(
+        statusCode: 400,
+        message: 'Có lỗi xảy ra. Vui lòng thử lại.',
+      );
     }
   }
 }

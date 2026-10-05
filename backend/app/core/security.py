@@ -1,11 +1,18 @@
 from datetime import datetime, timedelta, timezone
 import secrets
 from typing import Any
+from uuid import UUID
 
 import bcrypt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 
 from app.core.config import settings
+
+# Dependency đọc Bearer token. auto_error=False để tự trả khuôn lỗi thống nhất
+# (mục 1.5 API Contract) thay vì để FastAPI trả {"detail": "Not authenticated"}.
+_bearer = HTTPBearer(auto_error=False)
 
 
 def hash_password(password: str) -> str:
@@ -125,3 +132,41 @@ def get_refresh_token_expiry() -> datetime:
     return datetime.now(timezone.utc) + timedelta(
         days=settings.REFRESH_TOKEN_DAYS
     )
+
+
+def get_current_user_id(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> UUID:
+    """Dependency FastAPI: lấy user_id từ access token.
+
+    Dùng cho mọi endpoint cần đăng nhập (nhóm analysis, chat...).
+    Raise HTTPException với khuôn lỗi thống nhất; main.py có handler
+    chuyển thành {"error": {code, message, details}}.
+    """
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "UNAUTHENTICATED", "message": "Bạn chưa đăng nhập."},
+        )
+
+    payload = decode_access_token(credentials.credentials)
+
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "UNAUTHENTICATED",
+                "message": "Token không hợp lệ hoặc đã hết hạn.",
+            },
+        )
+
+    try:
+        return UUID(str(payload["sub"]))
+    except (KeyError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "UNAUTHENTICATED",
+                "message": "Token không hợp lệ hoặc đã hết hạn.",
+            },
+        )
