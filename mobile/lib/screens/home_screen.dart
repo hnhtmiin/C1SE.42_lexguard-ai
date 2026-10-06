@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import 'chat_screen.dart';
+import 'session_expired_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -80,6 +81,20 @@ class HomeScreen extends StatelessWidget {
                 onPressed: () => _openChat(context, accessToken),
                 icon: const Icon(Icons.chat_bubble_outline),
                 label: const Text('Hỏi về điều khoản (Chat)'),
+              ),
+              const SizedBox(height: 12),
+              // Nút TẠM để xem trước màn "Phiên đã hết hạn".
+              // (Khi chạy thật, màn này tự mở khi backend trả 410 SESSION_EXPIRED.)
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const SessionExpiredScreen(),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.lock_clock_outlined),
+                label: const Text('Xem màn Phiên đã hết hạn'),
               ),
             ],
           ),
