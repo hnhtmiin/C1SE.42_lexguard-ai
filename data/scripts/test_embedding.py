@@ -34,6 +34,10 @@ from app.rag.vector_store import build_index, search  # noqa: E402
 
 _QUERIES_PATH = Path(__file__).resolve().parents[1] / "evaluation" / "labels" / "rag_queries_week1.json"
 TOP_K = 3
+# Bộ câu hỏi là điều khoản hợp đồng LAO ĐỘNG, nên mặc định chỉ tìm trong luật 'labor' — đúng như khi
+# chạy thật (người dùng chọn loại hợp đồng 'labor' -> chỉ tìm luật 'labor'). Chạy thêm đối số "all"
+# (python ..\data\scripts\test_embedding.py all) để tìm trong mọi bộ luật, không lọc.
+LAW_TYPE = None if len(sys.argv) > 1 and sys.argv[1] == "all" else "labor"
 
 
 def _tai_ban_do_chunk_id_sang_article_number() -> dict[str, str]:
@@ -50,9 +54,11 @@ def chay_bai_kiem_thu() -> None:
         queries = json.load(f)
 
     print(f"Mo hinh dang dung (EMBEDDING_MODEL): {EMBEDDING_MODEL}")
-    print(f"So cau hoi: {len(queries)}  |  k = {TOP_K}")
-    print("Dang dung index (doc PostgreSQL + tao embedding)...")
-    build_index()
+    print(f"So cau hoi: {len(queries)}  |  k = {TOP_K}  |  loc loai luat: {LAW_TYPE or 'KHONG (tim trong moi bo luat)'}")
+    t_index = time.perf_counter()
+    trang_thai = build_index()
+    cach_lam = "nap tu file .faiss/.pickle (khong tinh lai embedding)" if trang_thai == "loaded" else "tinh embedding moi + luu ra file"
+    print(f"Chi muc FAISS: {cach_lam} - {time.perf_counter() - t_index:.2f} giay")
 
     chunk_id_to_article = _tai_ban_do_chunk_id_sang_article_number()
 
@@ -63,7 +69,7 @@ def chay_bai_kiem_thu() -> None:
         query_text = q["query"]
         expected = q["expected_article"]
 
-        top_k = search(query_text, k=TOP_K)
+        top_k = search(query_text, k=TOP_K, law_type=LAW_TYPE)
         articles_tim_duoc = [chunk_id_to_article.get(chunk_id, "?") for chunk_id, _ in top_k]
 
         hang = None
@@ -104,7 +110,7 @@ def chay_bai_kiem_thu() -> None:
 
     print()
     cau_moc = "thời gian thử việc 90 ngày"
-    ket_qua_moc = search(cau_moc, k=TOP_K)
+    ket_qua_moc = search(cau_moc, k=TOP_K, law_type=LAW_TYPE)
     articles_moc = [chunk_id_to_article.get(cid, "?") for cid, _ in ket_qua_moc]
     dat_moc = "Điều 25" in articles_moc
     print(f"Cau moc trong spec ('{cau_moc}') -> top-{TOP_K}: {articles_moc}  "
