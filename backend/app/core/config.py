@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     NEO4J_PASSWORD: str = "lexguard123"
 
     # ---------- 6. FAISS + embedding ----------
-    EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
+    EMBEDDING_MODEL: str = "paraphrase-multilingual-MiniLM-L12-v2"
     EMBEDDING_DIMENSION: int = 384
     FAISS_INDEX_PATH: str = "./data/faiss.index"
 
