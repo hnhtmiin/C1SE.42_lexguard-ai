@@ -16,12 +16,3 @@ RAG_VECTOR_TOP_K = settings.RAG_VECTOR_TOP_K
 RAG_GRAPH_MAX_HOP = settings.RAG_GRAPH_MAX_HOP
 RAG_GRAPH_PER_NODE = settings.RAG_GRAPH_PER_NODE
 RAG_MAX_CONTEXT = settings.RAG_MAX_CONTEXT
-
-# ---------- Bộ lọc loại luật cho vector_store.search(law_type=...) ----------
-# contract_type do NGƯỜI DÙNG chọn khi tải hợp đồng lên (bắt buộc — xem API_CONTRACT), không tự đoán
-# từ nội dung điều khoản. Giá trị bên phải là law_type của legal_documents ('labor' | 'civil').
-# Muốn cho hợp đồng lao động được dẫn thêm Bộ luật Dân sự thì thêm "civil" vào danh sách của "labor".
-CONTRACT_TYPE_TO_LAW_TYPES = {
-    "labor": ["labor"],
-    "lease": ["civil"],
-}
