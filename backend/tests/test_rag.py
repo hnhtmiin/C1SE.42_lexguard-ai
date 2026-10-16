@@ -1,8 +1,12 @@
-"""Kiểm thử truy xuất luật: câu hỏi mẫu phải ra đúng Điều luật mong đợi.
+"""Kiểm thử truy xuất luật: câu hỏi mẫu phải ra đúng Điều luật mong đợi (test tích hợp vector + graph).
 
-Chạy từ thư mực backend/: python -m pytest tests/test_rag.py -v -s
-(-s bắt buộc: thiếu nó thì ô nhập trên terminal không nhận chữ gõ)
+Cần Docker (PostgreSQL + Neo4j) và đã chạy graph_builder → đánh dấu `integration`.
+Chạy từ thư mục backend/:   python -m pytest tests/test_rag.py -m integration -v -s
+
+Muốn thử câu hỏi khác: đặt biến môi trường trước khi chạy (không còn hỏi bằng input()), ví dụ PowerShell:
+    $env:RAG_TEST_QUERY = "làm thêm giờ ngày thường"; $env:RAG_TEST_VECTOR = "Điều 98"
 """
+import os
 import sys
 from pathlib import Path
 
@@ -18,10 +22,16 @@ from app.core.database import SessionLocal
 from app.rag import vector_store
 from app.rag.graph_search import driver, tim_lien_quan
 
-# Nhập tay tại mỗi lần chạy — Enter rỗng = giữ giá trị mặc định (ví dụ của spec)
-QUERY = input("Nghi vấn? [mặc định: thời gian thử việc 90 ngày] > ") or "thời gian thử việc 90 ngày"
-VECTOR = input("Điều mong đợi trong top-3? [mặc định: Điều 25] > ") or "Điều 25"
-GRAPH = input("Điều mong đợi từ graph? [mặc định: Điều 24] > ") or "Điều 24"
+# Đọc từ biến môi trường — rỗng thì dùng ví dụ của spec (GRAPHRAG_SPEC.md mục 7, Bài 1 và Bài 3).
+# Trước đây dùng input() ngay khi import → `pytest tests` bị dừng với
+# "OSError: reading from stdin while output is captured" (lỗi L7).
+QUERY = os.getenv("RAG_TEST_QUERY") or "thời gian thử việc 90 ngày"
+VECTOR = os.getenv("RAG_TEST_VECTOR") or "Điều 25"
+GRAPH = os.getenv("RAG_TEST_GRAPH") or "Điều 24"
+# Chỉ tìm trong bộ luật này — đúng như khi chạy thật (hợp đồng lao động → luật 'labor').
+LAW_TYPE = os.getenv("RAG_TEST_LAW_TYPE") or "labor"
+
+pytestmark = pytest.mark.integration
 
 
 # Thử ping Neo4j (chạy "RETURN 1"): True = còn kết nối, False = chưa chạy
@@ -34,10 +44,11 @@ def _neo4j_ket_noi() -> bool:
         return False
 
 
-pytestmark = pytest.mark.skipif(
-    not _neo4j_ket_noi(),
-    reason="Neo4j chưa chạy — docker compose up -d trước đã",
-)
+@pytest.fixture(scope="module", autouse=True)
+# Kiểm Neo4j khi test thật sự chạy (không kiểm lúc nạp file) → `pytest -m "not integration"` không phải chờ kết nối
+def _can_neo4j():
+    if not _neo4j_ket_noi():
+        pytest.skip("Neo4j chưa chạy — docker compose up -d trước đã")
 
 
 @pytest.fixture(scope="module")
@@ -55,10 +66,10 @@ def map_ten():
 @pytest.fixture(scope="module")
 # Dựng index FAISS + chạy QUERY 1 lần, in top-3 ra terminal, trả về kết quả (cả 2 test dùng chung nên không dựng index 2 lần)
 def kq_vector(map_ten):
-    """Dựng index một lần, tìm top-3 cho QUERY, in ra để lấy kết quả cụ thể."""
+    """Dựng index một lần, tìm top-3 cho QUERY trong bộ luật LAW_TYPE, in ra để lấy kết quả cụ thể."""
     vector_store.build_index()
-    kq = vector_store.search(QUERY, k=3)
-    print("VECTOR top-3:")
+    kq = vector_store.search(QUERY, k=3, law_type=LAW_TYPE)
+    print(f"VECTOR top-3 ({LAW_TYPE}):")
     for chunk_id, score in kq:
         print(f"  {map_ten.get(chunk_id)}  {score:.4f}")
     return kq
@@ -96,4 +107,4 @@ def test_graph_ra_dieu_mong(kq_vector, map_ten):
 
 
 if __name__ == "__main__":
-    raise SystemExit(pytest.main([__file__, "-v", "-s"]))
+    raise SystemExit(pytest.main([__file__, "-m", "integration", "-v", "-s"]))

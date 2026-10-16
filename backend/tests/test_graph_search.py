@@ -26,10 +26,14 @@ def _neo4j_ket_noi() -> bool:
         return False
 
 
-pytestmark = pytest.mark.skipif(
-    not _neo4j_ket_noi(),
-    reason="Neo4j chưa chạy — docker compose up -d trước đã",
-)
+pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _can_neo4j():
+    """Kiểm Neo4j khi test thật sự chạy (không kiểm lúc nạp file) → `pytest -m "not integration"` không phải chờ kết nối."""
+    if not _neo4j_ket_noi():
+        pytest.skip("Neo4j chưa chạy — docker compose up -d trước đã")
 
 
 @pytest.fixture(scope="module")
