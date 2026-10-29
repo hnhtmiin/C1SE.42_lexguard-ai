@@ -25,9 +25,11 @@ from app.rag.graph_search import driver, tim_lien_quan
 # Đọc từ biến môi trường — rỗng thì dùng ví dụ của spec (GRAPHRAG_SPEC.md mục 7, Bài 1 và Bài 3).
 # Trước đây dùng input() ngay khi import → `pytest tests` bị dừng với
 # "OSError: reading from stdin while output is captured" (lỗi L7).
+# Lưu ý: ví dụ trong spec (Điều 25 dẫn chiếu Điều 24) là GIẢ ĐỊNH — nội dung thật Điều 25 BLLĐ 2019 không
+# nhắc Điều nào. Quan hệ thật trong kho: Điều 24 → Điều 21 (Điều 24 nằm trong top-3 vector của câu này).
 QUERY = os.getenv("RAG_TEST_QUERY") or "thời gian thử việc 90 ngày"
-VECTOR = os.getenv("RAG_TEST_VECTOR") or "Điều 25"
-GRAPH = os.getenv("RAG_TEST_GRAPH") or "Điều 24"
+VECTOR = os.getenv("RAG_TEST_VECTOR") or "Điều 24"
+GRAPH = os.getenv("RAG_TEST_GRAPH") or "Điều 21"
 # Chỉ tìm trong bộ luật này — đúng như khi chạy thật (hợp đồng lao động → luật 'labor').
 LAW_TYPE = os.getenv("RAG_TEST_LAW_TYPE") or "labor"
 
