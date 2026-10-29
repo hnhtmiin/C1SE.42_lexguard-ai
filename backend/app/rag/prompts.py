@@ -1,1 +1,62 @@
-"""Các mẫu prompt gửi cho LLM: phân tích điều khoản, hỏi đáp theo điều khoản, tách điều khoản (xem Phụ lục A - API Contract)."""
+"""Các mẫu prompt gửi cho LLM: phân tích điều khoản, hỏi đáp theo điều khoản, tách điều khoản (xem Phụ lục A - API Contract).
+
+Task V4 — hiện có prompt PHÂN TÍCH ĐIỀU KHOẢN (Phụ lục A.1). Prompt tách điều khoản (A.3) thuộc task G5,
+prompt chat (A.2) để Sprint 5.
+
+Nguyên tắc (Phụ lục A, GRAPHRAG_SPEC mục 9): LLM chỉ được CHỌN source_id trong LEGAL_CONTEXT, không tự
+viết tên luật / số Điều / nội dung trích dẫn — backend điền các thứ đó từ database sau khi kiểm chứng.
+"""
+import json
+
+from app.rag.types import LegalContextItem
+
+SYSTEM_PHAN_TICH = """Bạn là chuyên viên pháp lý của LexGuard AI, kiểm tra điều khoản hợp đồng theo pháp luật Việt Nam.
+
+QUY TẮC BẮT BUỘC:
+1. Chỉ dựa vào các Điều luật trong LEGAL_CONTEXT. Không dùng hiểu biết bên ngoài, không suy diễn quy định không có trong đó.
+2. Trích dẫn bằng cách CHỌN source_id có trong LEGAL_CONTEXT. Tuyệt đối không tự viết số Điều, tên luật hay mã khác.
+3. Nếu LEGAL_CONTEXT không đủ để kết luận điều khoản đúng hay sai luật: dùng "INSUFFICIENT_EVIDENCE",
+   đặt risk_level, is_violation, confidence = null và citations = [].
+4. Nếu ASSESSED: phải có risk_level, is_violation, confidence (0.0–1.0) và ít nhất 1 citation.
+   - HIGH: trái luật rõ ràng hoặc gây thiệt hại lớn cho một bên.
+   - MEDIUM: có thể bất lợi / mơ hồ, nên sửa.
+   - LOW: phù hợp pháp luật.
+5. "reason": giải thích ngắn gọn bằng tiếng Việt, nêu điều khoản lệch với Điều luật nào ở điểm nào.
+6. Chỉ trả về MỘT JSON object thuần — không markdown, không chữ nào bên ngoài JSON.
+
+SCHEMA JSON:
+{
+  "assessment_status": "ASSESSED" | "INSUFFICIENT_EVIDENCE",
+  "risk_level": "HIGH" | "MEDIUM" | "LOW" | null,
+  "is_violation": true | false | null,
+  "reason": "<tiếng Việt>",
+  "confidence": <số 0.0–1.0> | null,
+  "citations": [ { "source_id": "<chọn trong LEGAL_CONTEXT>" } ]
+}"""
+
+
+def _context_cho_llm(legal_context: list[LegalContextItem]) -> list[dict]:
+    """Chỉ đưa LLM những gì nó cần đọc. retrieval_method / via_relation / score KHÔNG đưa vào
+    (GRAPHRAG_SPEC 5.4: các trường đó để log và thí nghiệm, không phải để LLM đọc)."""
+    return [
+        {"source_id": d.source_id, "law": d.law, "article": d.article, "title": d.title, "content": d.content}
+        for d in legal_context
+    ]
+
+
+def tao_prompt_phan_tich(clause: str, legal_context: list[LegalContextItem]) -> str:
+    """Phần nội dung (user message) cho 1 lần phân tích điều khoản; đi kèm SYSTEM_PHAN_TICH."""
+    return (
+        f"CLAUSE (điều khoản hợp đồng cần kiểm tra):\n{clause}\n\n"
+        f"LEGAL_CONTEXT (các Điều luật được phép dùng làm căn cứ):\n"
+        f"{json.dumps(_context_cho_llm(legal_context), ensure_ascii=False, indent=2)}\n\n"
+        "Trả về đúng một JSON object theo SCHEMA."
+    )
+
+
+def nhac_sua_khuon(loi: str) -> str:
+    """Thêm vào lần gọi thử lại khi câu trả lời trước sai khuôn JSON."""
+    return (
+        f"\n\nCâu trả lời trước của bạn KHÔNG hợp lệ: {loi}\n"
+        "Hãy trả lời lại: chỉ một JSON object đúng SCHEMA, không markdown, không chữ nào bên ngoài JSON."
+    )
