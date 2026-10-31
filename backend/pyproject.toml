@@ -1,0 +1,96 @@
+[project]
+name = "lexguard-backend"
+version = "0.1.0"
+description = "Backend for LexGuard AI"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    # --- Web framework ---
+    "fastapi",
+    "uvicorn[standard]",
+    "python-multipart",
+    "pydantic-settings",
+
+    # --- Database ---
+    "sqlalchemy",
+    "alembic",
+    "psycopg2-binary",
+
+    # --- GraphRAG ---
+    "neo4j",
+    "sentence-transformers",
+
+    # --- LLM ---
+    "openai",
+
+    # --- RAG utilities ---
+    "tiktoken",
+    "tenacity",
+
+    # --- Document processing ---
+    "python-docx",
+    "pymupdf",
+    "pytesseract",
+    "opencv-python",
+
+    # --- Security ---
+    "python-jose[cryptography]",
+    "passlib[bcrypt]",
+    "google-auth",
+
+    # --- Background tasks ---
+    "celery",
+    "redis",
+]
+
+[project.optional-dependencies]
+# Máy không có NVIDIA GPU
+cpu = [
+    "torch",
+    "faiss-cpu",
+]
+
+# Máy có NVIDIA GPU
+# torch sẽ lấy wheel CUDA từ PyTorch index.
+# faiss-gpu cài riêng bằng Conda vì không phải package PyPI thông thường.
+gpu = [
+    "torch",
+    "faiss-gpu-cuvs",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "httpx",
+    "ragas",
+]
+
+[tool.uv]
+package = false
+
+# Không cho phép cài đồng thời hai môi trường CPU và GPU
+conflicts = [
+    [
+        { extra = "cpu" },
+        { extra = "gpu" },
+    ],
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu130", extra = "gpu" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[[tool.uv.index]]
+name = "nvidia"
+url = "https://pypi.nvidia.com"
