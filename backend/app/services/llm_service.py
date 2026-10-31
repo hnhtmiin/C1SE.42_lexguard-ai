@@ -8,9 +8,9 @@ Checklist Phụ lục A.5: JSON thuần · validate Pydantic ngay khi nhận · 
 lại 1 lần kèm thông báo lỗi; vẫn sai, hoặc lỗi mạng / hết hạn chờ / 429 / 5xx → LLMUnavailableError
 (backend đặt status = failed, error.code = LLM_SERVICE_UNAVAILABLE theo API_CONTRACT mục 4.2).
 """
+import http.client
 import json
 import logging
-import socket
 import time
 import urllib.error
 import urllib.request
@@ -70,11 +70,17 @@ def _goi_http(system: str, user: str) -> str:
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=settings.LLM_TIMEOUT_SECONDS) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as loi:
+            raw = resp.read()
+    except urllib.error.HTTPError as loi:  # phải bắt trước URLError/OSError (HTTPError là lớp con)
         raise LLMUnavailableError(f"LLM trả HTTP {loi.code}", code=_ma_loi_http(loi.code)) from loi
-    except (urllib.error.URLError, socket.timeout, TimeoutError) as loi:
+    except (OSError, http.client.HTTPException) as loi:
+        # OSError gồm URLError, hết hạn chờ (socket.timeout), mất kết nối giữa chừng (ConnectionResetError)
         raise LLMUnavailableError(f"Không kết nối được LLM: {loi}") from loi
+
+    try:
+        body = json.loads(raw.decode("utf-8"))
+    except ValueError as loi:  # vd cổng trung gian trả trang HTML với HTTP 200
+        raise LLMUnavailableError(f"Phản hồi LLM không phải JSON: {raw[:200]!r}") from loi
 
     try:
         if provider in _OPENAI:
@@ -89,6 +95,8 @@ def _doc_json(text: str) -> LLMClauseOutput:
     s = text.strip()
     if s.startswith("```"):
         s = s.removeprefix("```").removeprefix("json").removesuffix("```").strip()
+    if not s.startswith("{") and "{" in s and "}" in s:
+        s = s[s.index("{") : s.rindex("}") + 1]  # LLM lỡ viết câu dẫn trước/sau JSON → lấy phần object
     return LLMClauseOutput.model_validate_json(s)
 
 

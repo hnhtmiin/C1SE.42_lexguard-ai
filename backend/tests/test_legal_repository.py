@@ -22,7 +22,12 @@ def test_danh_sach_rong_hoac_toan_ma_sai_khong_cham_database():
 
 @pytest.mark.integration
 def test_lay_dung_noi_dung_va_ten_luat_cua_ca_hai_bo_luat():
-    kq = lay_dieu_theo_ids([ID_25, ID_474, ID_KHONG_TON_TAI, "ma-gia"])
+    from sqlalchemy.exc import OperationalError
+
+    try:
+        kq = lay_dieu_theo_ids([ID_25, ID_474, ID_KHONG_TON_TAI, "ma-gia"])
+    except OperationalError:
+        pytest.skip("PostgreSQL chưa chạy — docker compose up -d trước đã")
     if not kq:
         pytest.skip("DB chưa có dữ liệu luật — chạy load_laws.py trước")
     assert set(kq) == {ID_25, ID_474}  # mã không tồn tại / mã giả bị bỏ qua

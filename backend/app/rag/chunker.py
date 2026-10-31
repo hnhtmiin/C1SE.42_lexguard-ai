@@ -20,9 +20,14 @@ import unicodedata
 # giữa câu (vd "...theo quy định tại Điều 24...") bị hiểu nhầm thành một Điều mới.
 # [ \t]* thay cho \s* để KHÔNG nuốt qua dấu xuống dòng.
 _CHUONG_RE = re.compile(r"^Chương[ \t]+([IVXLC]+)\b.*$", re.MULTILINE | re.IGNORECASE)
-_DIEU_RE = re.compile(r"^Điều[ \t]+(\d+)([a-zđ]?)[ \t]*[.:]?[ \t]*(.*)$", re.MULTILINE | re.IGNORECASE)
+# Hậu tố "a" của "Điều 2a" chỉ nhận khi KHÔNG có chữ cái theo sau — tránh "Điều 25Thời gian" (OCR dính
+# chữ) bị đọc thành "Điều 25t" + "hời gian" rồi bị bỏ nhầm như dòng ngắt.
+_DIEU_RE = re.compile(r"^Điều[ \t]+(\d+)([a-zđ](?![^\W\d_]))?[ \t]*[.:]?[ \t]*(.*)$", re.MULTILINE | re.IGNORECASE)
 # Tiêu đề phân cấp KHÔNG thuộc nội dung Điều nào — bỏ qua cả dòng đó lẫn dòng tên (viết hoa) ngay dưới.
-_TIEU_DE_KHAC_RE = re.compile(r"^(?:Phần[ \t]+thứ|Tiểu[ \t]+mục|Mục)\b.*$", re.MULTILINE | re.IGNORECASE)
+# Bắt buộc có số/số La Mã sau "Mục": dòng nội dung "Mục đích thuê là…" KHÔNG phải tiêu đề.
+_TIEU_DE_KHAC_RE = re.compile(
+    r"^(?:Phần[ \t]+thứ[ \t]+\S+|(?:Tiểu[ \t]+)?mục[ \t]+(?:\d+|[IVXLC]+)\b).*$", re.MULTILINE | re.IGNORECASE
+)
 # Chân văn bản: từ dòng này trở đi không còn là nội dung luật.
 _CHAN_VAN_BAN_RE = re.compile(
     r"^(?:(?:Bộ[ \t]+)?luật[ \t]+này[ \t]+(?:đã[ \t]+)?được[ \t]+Quốc[ \t]+hội|Nơi[ \t]+nhận[ \t]*:)",
@@ -81,7 +86,7 @@ def chunk_law_text(raw_text: str) -> list[dict]:
             continue  # "Mục…", "Phần thứ…", "Tiểu mục…" + dòng tên bên dưới → không thuộc Điều nào
 
         # kind == "dieu"
-        so, hau_to, tieu_de_cung_dong = m.group(1), m.group(2).lower(), m.group(3).strip()
+        so, hau_to, tieu_de_cung_dong = m.group(1), (m.group(2) or "").lower(), m.group(3).strip()
         article_no = int(so)
 
         if tieu_de_cung_dong:

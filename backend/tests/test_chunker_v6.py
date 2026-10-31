@@ -129,3 +129,20 @@ def test_loc_khoang_va_dung_json_dung_dinh_dang_load_laws():
     assert set(j["articles"][0]) == {"chapter", "article_number", "article_no", "title", "content"}
     with pytest.raises(ValueError):
         tao_json_luat(ch, title="x", law_type="housing", version="v", effective_date=None, source=None)
+
+
+# ---------- Lỗi tìm thấy khi review lại (31/10) ----------
+
+
+def test_dong_noi_dung_muc_dich_khong_bi_coi_la_tieu_de_muc():
+    """Trước: 'Mục đích thuê…' khớp regex tiêu đề 'Mục' → mất phần nội dung phía sau."""
+    vb = "Chương XVI\n\nĐiều 480. Nghĩa vụ\n\nDòng đầu.\nMục đích thuê là để ở.\nKhoản cuối.\n"
+    assert chunk_law_text(vb)[0]["content"] == "Dòng đầu.\nMục đích thuê là để ở.\nKhoản cuối."
+    # tiêu đề Mục thật (có số / số La Mã) vẫn bị bỏ
+    assert chunk_law_text(vb.replace("Mục đích thuê là để ở.", "Mục IV\nTÊN MỤC"))[0]["content"] == "Dòng đầu."
+
+
+def test_ocr_dinh_chu_sau_so_dieu_khong_lam_mat_dieu():
+    """Trước: 'Điều 25Thời gian…' → hậu tố 't' + 'hời gian' (chữ thường) → bị bỏ như dòng ngắt → 0 chunk."""
+    ch = chunk_law_text("Chương III\n\nĐiều 25Thời gian thử việc\nNội dung.\n")
+    assert [(c["article_number"], c["title"]) for c in ch] == [("Điều 25", "Thời gian thử việc")]

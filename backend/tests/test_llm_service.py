@@ -158,3 +158,24 @@ def test_doc_phan_hoi_openai(cau_hinh, monkeypatch):
         lambda req, timeout: _PhanHoi(json.dumps({"choices": [{"message": {"content": _DUNG}}]}).encode()),
     )
     assert ls._goi_http("s", "u") == _DUNG
+
+
+# ---------- Lỗi tìm thấy khi review lại (31/10) ----------
+
+
+@pytest.mark.parametrize("mo", [
+    lambda req, timeout: _PhanHoi(b"<html>Bad gateway</html>"),               # HTTP 200 nhưng không phải JSON
+    lambda req, timeout: (_ for _ in ()).throw(ConnectionResetError("reset")),  # mất kết nối giữa chừng
+    lambda req, timeout: (_ for _ in ()).throw(TimeoutError("timed out")),      # hết hạn chờ
+])
+def test_moi_loi_mang_hoac_phan_hoi_hong_deu_thanh_llm_unavailable(cau_hinh, monkeypatch, mo):
+    """Trước: JSONDecodeError / ConnectionResetError lọt ra ngoài → backend không bắt được."""
+    cau_hinh()
+    monkeypatch.setattr(ls.urllib.request, "urlopen", mo)
+    with pytest.raises(LLMUnavailableError):
+        ls._goi_http("s", "u")
+
+
+def test_doc_duoc_json_co_cau_dan_truoc_sau(llm_gia):
+    llm_gia["tra_loi"] = ["Đây là kết quả phân tích:\n" + _DUNG + "\nHết."]
+    assert ls.danh_gia_dieu_khoan("x", _CONTEXT).risk_level == "HIGH" and llm_gia["so_lan"] == 1

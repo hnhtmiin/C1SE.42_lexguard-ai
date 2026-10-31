@@ -129,3 +129,43 @@ def test_graph_tra_dieu_khac_luat_bi_loai(gia):
 
 def test_khong_co_ket_qua_vector_thi_tra_rong(gia):
     assert hs.hybrid_search("x", "labor") == []
+
+
+# ---------- Kiểm chính dữ liệu GIẢ của graph (để mock không "nói dối") ----------
+
+
+def test_du_lieu_graph_gia_dung_hinh_dang_graph_hit():
+    from app.rag.types import GraphHit
+
+    for node in _ref("id-24", "id-21" if "id-21" in _KHO else "id-23"):
+        assert set(node) == set(GraphHit.__annotations__)
+
+
+def test_cho_thay_the_mock_goi_dung_ham_that_cua_graph(monkeypatch):
+    """Test dùng mock thay _mo_rong_graph — test này bảo đảm _mo_rong_graph thật gọi đúng
+    graph_search.tim_lien_quan(chunk_id, gioi_han) và trả nguyên kết quả."""
+    from app.rag import graph_search
+
+    goi = {}
+
+    def tim_lien_quan_gia(chunk_id, gioi_han):
+        goi["args"] = (chunk_id, gioi_han)
+        return _ref("id-24")
+
+    monkeypatch.setattr(graph_search, "tim_lien_quan", tim_lien_quan_gia)
+    assert hs._mo_rong_graph("id-25", 2) == _ref("id-24") and goi["args"] == ("id-25", 2)
+
+
+def test_thieu_thu_vien_neo4j_van_chay_bang_vector(monkeypatch, caplog):
+    """Van an toàn phủ cả lỗi IMPORT graph_search (vd máy chưa cài neo4j)."""
+    import sys
+
+    import app.rag
+
+    monkeypatch.setattr(hs.vector_store, "search", lambda clause, k, law_type=None: [("id-25", 0.9)])
+    monkeypatch.setattr(hs.legal_repository, "lay_dieu_theo_ids", lambda ids: {i: _KHO[i] for i in ids if i in _KHO})
+    monkeypatch.delattr(app.rag, "graph_search", raising=False)
+    monkeypatch.setitem(sys.modules, "app.rag.graph_search", None)  # import → ImportError
+    with caplog.at_level(logging.WARNING):
+        kq = hs.hybrid_search("x", "labor")
+    assert [d.source_id for d in kq] == ["id-25"] and "chỉ dùng vector" in caplog.text

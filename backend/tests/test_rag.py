@@ -12,6 +12,10 @@ from pathlib import Path
 
 import pytest
 
+# Console Windows mặc định cp1252 → chạy với -s (như hướng dẫn) sẽ lỗi UnicodeEncodeError khi in "Điều".
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 _BACKEND_DIR = Path(__file__).resolve().parents[2] / "backend"
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
@@ -110,3 +114,17 @@ def test_graph_ra_dieu_mong(kq_vector, map_ten):
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-m", "integration", "-v", "-s"]))
+
+
+# Test 3 (ghép thật): hybrid_search với FAISS + Neo4j + PostgreSQL thật — có Điều từ graph, không vượt trần
+def test_hybrid_search_that_co_dieu_tu_graph(kq_vector):
+    from app.rag.config import RAG_MAX_CONTEXT
+    from app.rag.hybrid_search import hybrid_search
+
+    ds = hybrid_search(QUERY, LAW_TYPE)
+    for d in ds:
+        print(f"  {d.article:<9} {d.retrieval_method:<6} {d.score:.3f}")
+    assert 0 < len(ds) <= RAG_MAX_CONTEXT
+    assert GRAPH in {d.article for d in ds if d.retrieval_method == "graph"}, (
+        f"hybrid_search không có {GRAPH} từ graph → kiểm tra Neo4j đã chạy graph_builder chưa"
+    )
