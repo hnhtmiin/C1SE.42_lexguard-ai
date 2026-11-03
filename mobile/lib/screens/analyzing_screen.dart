@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'risk_analysis_screen.dart';
 
 class AnalyzingScreen extends StatefulWidget {
   final String contractTitle;
@@ -10,35 +12,55 @@ class AnalyzingScreen extends StatefulWidget {
 }
 
 class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
+  int _currentStep = 1; // 1: Text extracted, 2: Splitting, 3: RAG, 4: Risk
+  Timer? _stepTimer;
 
   @override
   void initState() {
     super.initState();
-    // Hiệu ứng xoay vòng tròn trạng thái loading
-    _controller = AnimationController(
-      duration: const Duration(seconds: 3),
-      vsync: this,
-    )..repeat();
+    _startSimulatedProgress();
+  }
 
-    // Giả lập sau 5 giây tự động chuyển sang màn hình tiếp theo (hoặc kết quả phân tích)
-    Future.delayed(const Duration(seconds: 5), () {
-      if (mounted) {
-        // Navigator.pushNamed(context, '/result'); // Thay bằng màn hình kết quả của bạn
-      }
+  // Giả lập tiến trình AI thật: Mỗi bước có độ trễ riêng phù hợp với thời gian xử lý thực tế
+  void _startSimulatedProgress() {
+    // Bước 1 -> Bước 2 sau 1.2 giây (Splitting clauses)
+    _stepTimer = Timer(const Duration(milliseconds: 1200), () {
+      if (!mounted) return;
+      setState(() => _currentStep = 2);
+
+      // Bước 2 -> Bước 3 sau 1.8 giây (RAG Vector Database lookup)
+      _stepTimer = Timer(const Duration(milliseconds: 1800), () {
+        if (!mounted) return;
+        setState(() => _currentStep = 3);
+
+        // Bước 3 -> Bước 4 sau 2.0 giây (LLM Risk Analysis)
+        _stepTimer = Timer(const Duration(milliseconds: 2000), () {
+          if (!mounted) return;
+          setState(() => _currentStep = 4);
+
+          // Hoàn tất tất cả, chờ 1 giây rồi chuyển sang màn hình kết quả Risk Analysis
+          _stepTimer = Timer(const Duration(milliseconds: 1000), () {
+            if (!mounted) return;
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (context) => const RiskAnalysisScreen()),
+            );
+          });
+        });
+      });
     });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _stepTimer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F5F0), // Tông màu kem chủ đạo
+      backgroundColor: const Color(0xFFF7F5F0),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -60,16 +82,16 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Vòng tròn tiến trình với biểu tượng chiếc cân ở giữa
+            // Vòng tròn tiến trình tải
             Stack(
               alignment: Alignment.center,
               children: [
-                SizedBox(
+                const SizedBox(
                   width: 110,
                   height: 110,
                   child: CircularProgressIndicator(
-                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFD4A373)),
-                    backgroundColor: const Color(0xFFEAE5DC),
+                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFD4A373)),
+                    backgroundColor: Color(0xFFEAE5DC),
                     strokeWidth: 3.5,
                   ),
                 ),
@@ -82,7 +104,7 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
                   ),
                   child: const Center(
                     child: Icon(
-                      Icons.balance, // Biểu tượng chiếc cân pháp lý
+                      Icons.balance,
                       color: Color(0xFFD4A373),
                       size: 32,
                     ),
@@ -92,7 +114,6 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
             ),
             const SizedBox(height: 32),
 
-            // Tiêu đề trạng thái phân tích
             const Text(
               'Analyzing your contract...',
               style: TextStyle(
@@ -103,7 +124,6 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
             ),
             const SizedBox(height: 12),
 
-            // Mô tả chi tiết tiến trình
             const Text(
               'Splitting into clauses, retrieving the relevant law, and checking each one for risk. This usually takes under a minute.',
               textAlign: TextAlign.center,
@@ -115,33 +135,28 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
             ),
             const SizedBox(height: 40),
 
-            // Danh sách các bước kiểm tra
+            // Các bước kiểm tra chạy tuần tự theo logic AI thật
             _buildStepItem(
               title: 'Text extracted',
-              isCompleted: true,
-              isInProgress: false,
+              status: _getStepStatus(1),
             ),
             const SizedBox(height: 16),
             _buildStepItem(
               title: 'Splitting into clauses',
-              isCompleted: true,
-              isInProgress: false,
+              status: _getStepStatus(2),
             ),
             const SizedBox(height: 16),
             _buildStepItem(
               title: 'Retrieving relevant law (RAG)',
-              isCompleted: false,
-              isInProgress: true,
+              status: _getStepStatus(3),
             ),
             const SizedBox(height: 16),
             _buildStepItem(
               title: 'Classifying risk per clause',
-              isCompleted: false,
-              isInProgress: false,
+              status: _getStepStatus(4),
             ),
             const SizedBox(height: 48),
 
-            // Ghi chú phía dưới
             const Text(
               "You can leave this screen — we'll notify you when it's done",
               style: TextStyle(
@@ -155,16 +170,18 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
     );
   }
 
-  // Widget hiển thị từng bước trong quá trình phân tích
-  Widget _buildStepItem({
-    required String title,
-    required bool isCompleted,
-    required bool isInProgress,
-  }) {
-    Color textColor = const Color(0xFF151E32);
-    if (!isCompleted && !isInProgress) {
-      textColor = const Color(0xFF9E9484); // Màu mờ cho các bước chưa chạy
-    }
+  // Quy định trạng thái: 2 = Đã xong (Tích xanh), 1 = Đang xử lý (Chấm cam), 0 = Chờ đến lượt
+  int _getStepStatus(int stepIndex) {
+    if (_currentStep > stepIndex) return 2;
+    if (_currentStep == stepIndex) return 1;
+    return 0;
+  }
+
+  Widget _buildStepItem({required String title, required int status}) {
+    bool isCompleted = status == 2;
+    bool isInProgress = status == 1;
+
+    Color textColor = isCompleted || isInProgress ? const Color(0xFF151E32) : const Color(0xFF9E9484);
 
     return Row(
       children: [
