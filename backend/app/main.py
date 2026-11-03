@@ -1,7 +1,8 @@
+
 """Điểm khởi động FastAPI: khai báo app, gắn router, middleware CORS/RBAC.
 
-SPRINT 0 — Đây mới là KHUNG TỐI THIỂU để server chạy được.
-SPRINT 1 — Đã kích hoạt nhóm API xác thực.
+SPRINT 0 — Khởi tạo ứng dụng và các endpoint hệ thống.
+SPRINT 1 — Kích hoạt nhóm API xác thực.
 
 Nhiệm vụ các Sprint tiếp theo:
   1. Viết code trong app/api/*.py
@@ -23,10 +24,12 @@ app = FastAPI(
     version="0.1.0-sprint0",
 )
 
+
 # ---------- CORS ----------
 # Cho phép app di động và web admin gọi vào server.
-# Danh sách địa chỉ đọc từ biến CORS_ORIGINS trong file .env
-# (nhiều địa chỉ thì ngăn cách bằng dấu phẩy).
+# Danh sách địa chỉ đọc từ biến CORS_ORIGINS trong file .env.
+# Nhiều địa chỉ được ngăn cách bằng dấu phẩy.
+
 cors_origins = os.getenv(
     "CORS_ORIGINS",
     "http://localhost:3000",
@@ -35,9 +38,9 @@ cors_origins = os.getenv(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        o.strip()
-        for o in cors_origins.split(",")
-        if o.strip()
+        origin.strip()
+        for origin in cors_origins.split(",")
+        if origin.strip()
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -45,14 +48,11 @@ app.add_middleware(
 )
 
 
-# ---------- ENDPOINT KIỂM TRA SỨC KHOẺ ----------
+# ---------- ENDPOINT KIỂM TRA SỨC KHỎE ----------
+
 @app.get("/health", tags=["Hệ thống"])
 def health_check():
-    """Kiểm tra server còn sống không.
-
-    Dùng để xác nhận cài đặt thành công (docs/01) và cho CI về sau.
-    KHÔNG xoá endpoint này.
-    """
+    """Kiểm tra server còn hoạt động không."""
     return {
         "status": "ok",
         "service": "lexguard-ai-backend",
@@ -65,7 +65,7 @@ def health_check():
 
 @app.get("/", tags=["Hệ thống"])
 def root():
-    """Trang gốc — chỉ để chỉ đường tới tài liệu API."""
+    """Trang gốc — chỉ đường tới tài liệu API."""
     return {
         "message": "LexGuard AI backend đang chạy. Mở /docs để xem tài liệu API.",
         "docs": "/docs",
@@ -73,7 +73,10 @@ def root():
 
 
 # ---------- GẮN ROUTER ----------
+
 # Sprint 1: Authentication
+# auth.router không khai báo prefix, vì vậy prefix được khai báo tại đây.
+
 app.include_router(
     auth.router,
     prefix="/api/auth",
@@ -82,34 +85,34 @@ app.include_router(
 
 
 # ---------- CÁC ROUTER SPRINT TIẾP THEO ----------
-# Khi các router tương ứng hoàn thành, có thể bật từng nhóm.
-#
+# Chỉ kích hoạt khi các router tương ứng đã hoàn thành.
+
 # from app.api import contracts, analysis, chat, history, admin
-#
+
 # app.include_router(
 #     contracts.router,
 #     prefix="/api/contracts",
 #     tags=["Hợp đồng"],
 # )
-#
+
 # app.include_router(
 #     analysis.router,
 #     prefix="/api/analysis",
 #     tags=["Phân tích"],
 # )
-#
+
 # app.include_router(
 #     chat.router,
 #     prefix="/api/chat",
 #     tags=["Hỏi đáp"],
 # )
-#
+
 # app.include_router(
 #     history.router,
 #     prefix="/api/history",
 #     tags=["Lịch sử"],
 # )
-#
+
 # app.include_router(
 #     admin.router,
 #     prefix="/api/admin",

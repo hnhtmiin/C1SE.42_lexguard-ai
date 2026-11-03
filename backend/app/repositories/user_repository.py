@@ -1,13 +1,16 @@
-"""Truy vấn bảng users, refresh_tokens, audit_logs."""
+```python
+"""Repository xử lý User, RefreshToken, PasswordResetToken và AuditLog."""
 
 from datetime import datetime
+from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.models.user import (
     AuditLog,
     AuthProvider,
+    PasswordResetToken,
     RefreshToken,
     User,
     UserRole,
@@ -15,28 +18,20 @@ from app.models.user import (
 
 
 class UserRepository:
-    """
-    Repository xử lý các thao tác database liên quan đến
-    User, RefreshToken và AuditLog.
-    """
+    """Repository xử lý database liên quan đến xác thực người dùng."""
 
     def __init__(self, db: Session):
         self.db = db
 
+    # ==================== USER ====================
+
     def get_by_email(self, email: str) -> User | None:
         normalized_email = email.strip().lower()
-
-        statement = select(User).where(
-            User.email == normalized_email
-        )
-
+        statement = select(User).where(User.email == normalized_email)
         return self.db.scalar(statement)
 
-    def get_by_id(self, user_id: str) -> User | None:
-        statement = select(User).where(
-            User.id == user_id
-        )
-
+    def get_by_id(self, user_id: str | UUID) -> User | None:
+        statement = select(User).where(User.id == user_id)
         return self.db.scalar(statement)
 
     def get_by_provider_user_id(
@@ -48,7 +43,6 @@ class UserRepository:
             User.provider_user_id == provider_user_id,
             User.auth_provider == auth_provider,
         )
-
         return self.db.scalar(statement)
 
     def create_local_user(
@@ -64,10 +58,8 @@ class UserRepository:
             role=UserRole.user,
             is_active=True,
         )
-
         self.db.add(user)
         self.db.flush()
-
         return user
 
     def create_google_user(
@@ -83,15 +75,23 @@ class UserRepository:
             role=UserRole.user,
             is_active=True,
         )
-
         self.db.add(user)
         self.db.flush()
-
         return user
+
+    def update_password_hash(
+        self,
+        user: User,
+        password_hash: str,
+    ) -> None:
+        user.password_hash = password_hash
+        self.db.flush()
+
+    # ==================== REFRESH TOKEN ====================
 
     def create_refresh_token(
         self,
-        user_id: str,
+        user_id: str | UUID,
         token_hash: str,
         expires_at: datetime,
     ) -> RefreshToken:
@@ -101,10 +101,8 @@ class UserRepository:
             expires_at=expires_at,
             revoked=False,
         )
-
         self.db.add(refresh_token)
         self.db.flush()
-
         return refresh_token
 
     def get_refresh_token_by_hash(
@@ -115,7 +113,6 @@ class UserRepository:
             RefreshToken.token_hash == token_hash,
             RefreshToken.revoked.is_(False),
         )
-
         return self.db.scalar(statement)
 
     def revoke_refresh_token(
@@ -124,22 +121,93 @@ class UserRepository:
     ) -> RefreshToken:
         refresh_token.revoked = True
         self.db.flush()
-
         return refresh_token
+
+    def revoke_all_refresh_tokens(self, user_id: str | UUID) -> None:
+        statement = (
+            update(RefreshToken)
+            .where(
+                RefreshToken.user_id == user_id,
+                RefreshToken.revoked.is_(False),
+            )
+            .values(revoked=True)
+        )
+        self.db.execute(statement)
+        self.db.flush()
+
+    # ==================== PASSWORD RESET ====================
+
+    def create_reset_token(
+        self,
+        user_id: str | UUID,
+        token_hash: str,
+        expires_at: datetime,
+    ) -> PasswordResetToken:
+        record = PasswordResetToken(
+            user_id=user_id,
+            token_hash=token_hash,
+            expires_at=expires_at,
+            used=False,
+        )
+        self.db.add(record)
+        self.db.flush()
+        return record
+
+    def get_valid_reset_token(
+        self,
+        token_hash: str,
+    ) -> PasswordResetToken | None:
+        statement = select(PasswordResetToken).where(
+            PasswordResetToken.token_hash == token_hash,
+            PasswordResetToken.used.is_(False),
+            PasswordResetToken.expires_at > datetime.utcnow(),
+        )
+        return self.db.scalar(statement)
+
+    def mark_reset_token_used(
+        self,
+        record: PasswordResetToken,
+    ) -> None:
+        record.used = True
+        self.db.flush()
+
+    def invalidate_all_reset_tokens(self, user_id: str | UUID) -> None:
+        statement = (
+            update(PasswordResetToken)
+            .where(
+                PasswordResetToken.user_id == user_id,
+                PasswordResetToken.used.is_(False),
+            )
+            .values(used=True)
+        )
+        self.db.execute(statement)
+        self.db.flush()
+
+    # ==================== AUDIT LOG ====================
 
     def create_audit_log(
         self,
         action: str,
         entity: str,
-        user_id: str | None = None,
+        user_id: str | UUID | None = None,
     ) -> AuditLog:
         audit_log = AuditLog(
             user_id=user_id,
             action=action,
             entity=entity,
         )
-
         self.db.add(audit_log)
         self.db.flush()
-
         return audit_log
+
+    def write_audit_log(
+        self,
+        user_id: str | UUID | None,
+        action: str,
+    ) -> AuditLog:
+        return self.create_audit_log(
+            action=action,
+            entity="user",
+            user_id=user_id,
+        )
+```

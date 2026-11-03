@@ -1,9 +1,14 @@
-"""Xử lý nghiệp vụ đăng ký, đăng nhập và Google Login."""
 
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+"""Xử lý nghiệp vụ đăng ký, đăng nhập, Google Login và đặt lại mật khẩu."""
+
+import hashlib
+import secrets
+from datetime import datetime, timedelta
+
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import (
@@ -17,6 +22,27 @@ from app.core.security import (
 from app.models.user import AuthProvider, User
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import LoginRequest, RegisterRequest
+from app.services.email_service import send_password_reset_otp
+
+
+RESET_TOKEN_TTL_MINUTES = 15
+
+
+class AuthError(Exception):
+    """Lỗi nghiệp vụ xác thực và đặt lại mật khẩu."""
+
+    def __init__(self, code: str, message: str, status_code: int):
+        self.code = code
+        self.message = message
+        self.status_code = status_code
+        super().__init__(message)
+
+
+def _hash_otp(raw_otp: str, email: str) -> str:
+    """Hash OTP, kết hợp email để mã không dùng chéo giữa các tài khoản."""
+    return hashlib.sha256(
+        f"{email.strip().lower()}:{raw_otp}".encode()
+    ).hexdigest()
 
 
 class AuthService:
@@ -24,6 +50,10 @@ class AuthService:
 
     def __init__(self, db: Session):
         self.repository = UserRepository(db)
+
+    # =========================================================
+    # ĐĂNG KÝ
+    # =========================================================
 
     def register(self, request: RegisterRequest) -> User:
         email = request.email.strip().lower()
@@ -40,18 +70,21 @@ class AuthService:
                 email=email,
                 password_hash=password_hash,
             )
+            self.repository.db.commit()
+            self.repository.db.refresh(user)
+
         except IntegrityError:
             self.repository.db.rollback()
             raise ValueError("EMAIL_ALREADY_EXISTS")
 
-        self.repository.db.commit()
-        self.repository.db.refresh(user)
-
         return user
+
+    # =========================================================
+    # ĐĂNG NHẬP EMAIL / PASSWORD
+    # =========================================================
 
     def login(self, request: LoginRequest) -> dict:
         email = request.email.strip().lower()
-
         user = self.repository.get_by_email(email)
 
         if user is None:
@@ -63,19 +96,16 @@ class AuthService:
         if not user.password_hash:
             raise ValueError("INVALID_CREDENTIALS")
 
-        if not verify_password(
-            request.password,
-            user.password_hash,
-        ):
+        if not verify_password(request.password, user.password_hash):
             raise ValueError("INVALID_CREDENTIALS")
 
         return self._create_token_pair(user)
 
-    def google_login(self, google_id_token: str) -> dict:
-        """
-        Xác thực Google ID token, sau đó tìm hoặc tạo tài khoản Google.
-        """
+    # =========================================================
+    # ĐĂNG NHẬP GOOGLE
+    # =========================================================
 
+    def google_login(self, google_id_token: str) -> dict:
         if not settings.GOOGLE_CLIENT_ID:
             raise ValueError("GOOGLE_AUTH_NOT_CONFIGURED")
 
@@ -103,7 +133,6 @@ class AuthService:
 
         email = email.strip().lower()
 
-        # 1. Tìm theo Google provider_user_id.
         user = self.repository.get_by_provider_user_id(
             provider_user_id=google_sub,
             auth_provider=AuthProvider.google,
@@ -115,23 +144,22 @@ class AuthService:
 
             return self._create_token_pair(user)
 
-        # 2. Kiểm tra email đã tồn tại trong hệ thống.
         existing_user = self.repository.get_by_email(email)
 
         if existing_user is not None:
-            # Không tự động liên kết Google với tài khoản local.
             raise ValueError("GOOGLE_EMAIL_ALREADY_EXISTS")
 
-        # 3. Tạo tài khoản Google mới.
         try:
             user = self.repository.create_google_user(
                 email=email,
                 provider_user_id=google_sub,
             )
+            self.repository.db.commit()
+            self.repository.db.refresh(user)
+
         except IntegrityError:
             self.repository.db.rollback()
 
-            # Trường hợp request đồng thời tạo cùng Google account.
             user = self.repository.get_by_provider_user_id(
                 provider_user_id=google_sub,
                 auth_provider=AuthProvider.google,
@@ -140,14 +168,13 @@ class AuthService:
             if user is None:
                 raise ValueError("GOOGLE_ACCOUNT_ALREADY_EXISTS")
 
-        self.repository.db.commit()
-        self.repository.db.refresh(user)
-
         return self._create_token_pair(user)
 
-    def _create_token_pair(self, user: User) -> dict:
-        """Tạo access token + refresh token cho user."""
+    # =========================================================
+    # TẠO ACCESS TOKEN VÀ REFRESH TOKEN
+    # =========================================================
 
+    def _create_token_pair(self, user: User) -> dict:
         access_token = create_access_token(
             subject=str(user.id),
             extra_claims={
@@ -160,7 +187,7 @@ class AuthService:
         refresh_token_expiry = get_refresh_token_expiry()
 
         self.repository.create_refresh_token(
-            user_id=str(user.id),
+            user_id=user.id,
             token_hash=refresh_token_hash,
             expires_at=refresh_token_expiry,
         )
@@ -173,3 +200,146 @@ class AuthService:
             "expires_in": settings.ACCESS_TOKEN_MINUTES * 60,
             "user": user,
         }
+
+    # =========================================================
+    # QUÊN MẬT KHẨU - GỬI OTP
+    # =========================================================
+
+    def request_password_reset(self, email: str) -> None:
+        email = email.strip().lower()
+        user = self.repository.get_by_email(email)
+
+        # Không tiết lộ email có tồn tại hay không.
+        if user is None:
+            return
+
+        # Không gửi OTP cho tài khoản Google.
+        if user.auth_provider != AuthProvider.local:
+            return
+
+        try:
+            # Vô hiệu hóa các OTP cũ.
+            self.repository.invalidate_all_reset_tokens(user.id)
+
+            # Tạo OTP gồm 6 chữ số.
+            raw_otp = f"{secrets.randbelow(1_000_000):06d}"
+            token_hash = _hash_otp(raw_otp, email)
+
+            expires_at = datetime.utcnow() + timedelta(
+                minutes=RESET_TOKEN_TTL_MINUTES
+            )
+
+            self.repository.create_reset_token(
+                user.id,
+                token_hash,
+                expires_at,
+            )
+
+            self.repository.write_audit_log(
+                user.id,
+                "password_reset_requested",
+            )
+
+            self.repository.db.commit()
+
+        except Exception:
+            self.repository.db.rollback()
+            raise
+
+        # Gửi email sau khi OTP đã được lưu thành công.
+        send_password_reset_otp(user.email, raw_otp)
+
+    # =========================================================
+    # XÁC MINH OTP
+    # =========================================================
+
+    def verify_reset_otp(self, email: str, code: str) -> None:
+        email = email.strip().lower()
+        token_hash = _hash_otp(code, email)
+
+        record = self.repository.get_valid_reset_token(token_hash)
+
+        if record is None:
+            raise AuthError(
+                code="RESET_TOKEN_INVALID",
+                message="Mã xác nhận không đúng hoặc đã được sử dụng.",
+                status_code=401,
+            )
+
+        if record.expires_at < datetime.utcnow():
+            raise AuthError(
+                code="RESET_TOKEN_EXPIRED",
+                message="Mã xác nhận đã hết hạn. Vui lòng yêu cầu mã mới.",
+                status_code=410,
+            )
+
+        self.repository.write_audit_log(
+            record.user_id,
+            "password_reset_otp_verified",
+        )
+
+        self.repository.db.commit()
+
+    # =========================================================
+    # ĐẶT LẠI MẬT KHẨU
+    # =========================================================
+
+    def reset_password(
+        self,
+        email: str,
+        code: str,
+        new_password: str,
+    ) -> None:
+        email = email.strip().lower()
+        token_hash = _hash_otp(code, email)
+
+        record = self.repository.get_valid_reset_token(token_hash)
+
+        if record is None:
+            raise AuthError(
+                code="RESET_TOKEN_INVALID",
+                message="Mã xác nhận không đúng hoặc đã được sử dụng.",
+                status_code=401,
+            )
+
+        if record.expires_at < datetime.utcnow():
+            raise AuthError(
+                code="RESET_TOKEN_EXPIRED",
+                message="Mã xác nhận đã hết hạn. Vui lòng yêu cầu mã mới.",
+                status_code=410,
+            )
+
+        user = self.repository.get_by_id(record.user_id)
+
+        if user is None:
+            raise AuthError(
+                code="USER_NOT_FOUND",
+                message="Không tìm thấy tài khoản.",
+                status_code=404,
+            )
+
+        try:
+            new_password_hash = hash_password(new_password)
+
+            self.repository.update_password_hash(
+                user,
+                new_password_hash,
+            )
+
+            # Đánh dấu OTP đã sử dụng.
+            self.repository.mark_reset_token_used(record)
+
+            # Thu hồi toàn bộ refresh token cũ.
+            self.repository.revoke_all_refresh_tokens(user.id)
+
+            # Ghi nhật ký bảo mật.
+            self.repository.write_audit_log(
+                user.id,
+                "password_reset_completed",
+            )
+
+            self.repository.db.commit()
+
+        except Exception:
+            self.repository.db.rollback()
+            raise

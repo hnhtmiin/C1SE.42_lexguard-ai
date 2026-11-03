@@ -1,4 +1,6 @@
-// Đăng nhập thường, đăng nhập Google và đăng ký tài khoản.
+
+// Đăng nhập, đăng ký, Google OAuth, quên mật khẩu và đổi mật khẩu.
+
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'api_client.dart';
@@ -57,24 +59,18 @@ class UserInfo {
 class AuthService {
   final ApiClient _apiClient;
 
-  AuthService({
-    ApiClient? apiClient,
-  }) : _apiClient = apiClient ?? ApiClient();
+  AuthService({ApiClient? apiClient})
+      : _apiClient = apiClient ?? ApiClient();
 
-  // Web OAuth Client ID.
-  //
-  // Đây là serverClientId dùng để lấy ID token
-  // mà Backend có thể verify bằng GOOGLE_CLIENT_ID.
   static const String _serverClientId =
       '393854530730-pof9uubp8or4srldu290utq55ckj3jhs.apps.googleusercontent.com';
 
   late final GoogleSignIn _googleSignIn = GoogleSignIn(
-    scopes: <String>[
-      'email',
-    ],
+    scopes: <String>['email'],
     serverClientId: _serverClientId,
   );
 
+  // Đăng nhập bằng email và mật khẩu.
   Future<LoginResult> login({
     required String email,
     required String password,
@@ -90,6 +86,7 @@ class AuthService {
     return LoginResult.fromJson(response);
   }
 
+  // Đăng ký tài khoản.
   Future<void> register({
     required String email,
     required String password,
@@ -103,12 +100,11 @@ class AuthService {
     );
   }
 
+  // Đăng nhập Google.
   Future<LoginResult?> loginWithGoogle() async {
-    // Mở Google account picker.
     final GoogleSignInAccount? googleUser =
         await _googleSignIn.signIn();
 
-    // Người dùng đóng account picker hoặc bấm Cancel.
     if (googleUser == null) {
       return null;
     }
@@ -126,18 +122,13 @@ class AuthService {
     }
 
     try {
-      // Gửi ID token sang Backend.
       final response = await _apiClient.post(
         '/api/auth/google',
-        body: {
-          'id_token': idToken,
-        },
+        body: {'id_token': idToken},
       );
 
       return LoginResult.fromJson(response);
     } catch (_) {
-      // Backend từ chối token hoặc xảy ra lỗi.
-      // Sign out để lần sau có thể chọn lại tài khoản.
       await _googleSignIn.signOut();
       rethrow;
     }
@@ -145,5 +136,59 @@ class AuthService {
 
   Future<void> signOutGoogle() async {
     await _googleSignIn.signOut();
+  }
+
+  // Gửi mã OTP quên mật khẩu.
+  Future<void> requestPasswordResetOtp(String email) async {
+    await _apiClient.post(
+      '/api/auth/forgot-password',
+      body: {'email': email.trim()},
+    );
+  }
+
+  // Xác thực OTP.
+  Future<void> verifyPasswordResetOtp({
+    required String email,
+    required String otp,
+  }) async {
+    await _apiClient.post(
+      '/api/auth/verify-reset-otp',
+      body: {
+        'email': email.trim(),
+        'code': otp.trim(),
+      },
+    );
+  }
+
+  // Đặt lại mật khẩu sau khi quên.
+  Future<void> resetPassword({
+    required String email,
+    required String otp,
+    required String newPassword,
+  }) async {
+    await _apiClient.post(
+      '/api/auth/reset-password',
+      body: {
+        'email': email.trim(),
+        'code': otp.trim(),
+        'new_password': newPassword,
+      },
+    );
+  }
+
+  // Đổi mật khẩu khi đã đăng nhập.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String accessToken,
+  }) async {
+    await _apiClient.patch(
+      '/api/auth/password',
+      accessToken: accessToken,
+      body: {
+        'current_password': currentPassword,
+        'new_password': newPassword,
+      },
+    );
   }
 }

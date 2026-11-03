@@ -1,4 +1,5 @@
-// Lớp gọi HTTP dùng chung: gắn token, xử lý khuôn lỗi thống nhất.
+
+// Lớp gọi HTTP dùng chung: gắn token, xử lý lỗi thống nhất.
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,43 +13,68 @@ class ApiException implements Exception {
   });
 
   @override
-  String toString() {
-    return 'ApiException($statusCode): $message';
-  }
+  String toString() => 'ApiException($statusCode): $message';
 }
 
 class ApiClient {
-  // Android Emulator:
-  // 10.0.2.2 trỏ tới máy Windows đang chạy FastAPI.
   static const String baseUrl = 'http://10.0.2.2:8000';
 
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
+  }) {
+    return _send('POST', path, body: body);
+  }
+
+  Future<Map<String, dynamic>> patch(
+    String path, {
+    Map<String, dynamic>? body,
+    String? accessToken,
+  }) {
+    return _send(
+      'PATCH',
+      path,
+      body: body,
+      accessToken: accessToken,
+    );
+  }
+
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    String? accessToken,
   }) async {
     final client = HttpClient();
 
     try {
       final uri = Uri.parse('$baseUrl$path');
-
-      final request = await client.postUrl(uri);
+      final request = method == 'PATCH'
+          ? await client.patchUrl(uri)
+          : await client.postUrl(uri);
 
       request.headers.contentType = ContentType.json;
+
+      if (accessToken != null && accessToken.isNotEmpty) {
+        request.headers.set(
+          HttpHeaders.authorizationHeader,
+          'Bearer $accessToken',
+        );
+      }
 
       if (body != null) {
         request.write(jsonEncode(body));
       }
 
       final response = await request.close();
-
-      final responseBody = await response.transform(utf8.decoder).join();
+      final responseBody =
+          await response.transform(utf8.decoder).join();
 
       Map<String, dynamic> data = {};
 
       if (responseBody.isNotEmpty) {
         try {
           final decoded = jsonDecode(responseBody);
-
           if (decoded is Map<String, dynamic>) {
             data = decoded;
           }
@@ -60,15 +86,19 @@ class ApiClient {
         }
       }
 
-      if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300) {
         String message = 'Có lỗi xảy ra.';
 
         final detail = data['detail'];
+        final error = data['error'];
 
         if (detail is String && detail.isNotEmpty) {
           message = detail;
         } else if (detail is List && detail.isNotEmpty) {
           message = detail.first.toString();
+        } else if (error is Map<String, dynamic>) {
+          message = error['message'] as String? ?? message;
         }
 
         throw ApiException(

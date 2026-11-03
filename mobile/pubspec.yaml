@@ -1,7 +1,7 @@
-name: lexguard_mobile
-description: LexGuard AI — ứng dụng kiểm tra rủi ro hợp đồng cho người dùng cuối.
 
-# publish_to: none  → chặn lỡ tay publish app lên pub.dev (đây là app nội bộ).
+name: lexguard_mobile
+description: LexGuard AI - Ứng dụng kiểm tra rủi ro hợp đồng cho người dùng cuối.
+
 publish_to: "none"
 
 version: 0.1.0+1
@@ -13,29 +13,31 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # --- Giao diện ---
+  # Giao diện
   cupertino_icons: ^1.0.6
 
-  # --- Gọi API tới backend ---
+  # Gọi API
   http: ^1.2.0
 
-  # --- Quản lý trạng thái ---
+  # Quản lý trạng thái
   provider: ^6.1.2
 
-  # --- Đọc file .env ---
+  # Đọc file .env
   flutter_dotenv: ^5.1.0
 
-  # --- Lưu token đăng nhập an toàn trên máy ---
-  flutter_secure_storage: ^9.0.0
+  # Lưu token đăng nhập
+  flutter_secure_storage: ^11.2.0
 
-  # --- Chọn / chụp ảnh hợp đồng ---
+  # Chọn và chụp ảnh hợp đồng
   image_picker: ^1.0.7
-  file_picker: ^8.1.0
 
-  # --- Mở file PDF báo cáo ---
+  # Chọn file
+  file_picker: ^13.3.2
+
+  # Mở file PDF
   open_filex: ^4.3.4
 
-  # --- Đăng nhập bằng Google ---
+  # Đăng nhập Google
   google_sign_in: ^6.2.1
 
 dev_dependencies:
@@ -46,6 +48,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # Thư mục assets đã có sẵn trong repo.
   assets:
     - assets/

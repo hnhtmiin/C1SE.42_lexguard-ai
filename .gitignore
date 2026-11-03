@@ -19,6 +19,13 @@ mobile/.dart_tool/
 mobile/build/
 mobile/.flutter-plugins*
 *.apk
+mobile/android/
+mobile/windows/
+mobile/web/
+mobile/test/
+mobile/macos/
+mobile/linux/
+mobile/ios/
 
 # --- Next.js / Admin ---
 admin/node_modules/
