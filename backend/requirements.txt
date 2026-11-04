@@ -14,8 +14,9 @@ psycopg2-binary           # driver PostgreSQL
 
 # --- GraphRAG ---
 neo4j                     # driver kết nối Neo4j
-faiss-cpu                 # chỉ mục vector (lưu ra file, không cần server)
-sentence-transformers     # tạo embedding, chạy tại máy, miễn phí
+faiss-cpu>=1.7.3          # chỉ mục vector (lưu ra file, không cần server)
+sentence-transformers>=3  # tạo embedding, chạy tại máy, miễn phí
+transformers>=4.51        # Qwen3 cần >=4.51 (tokenizer/model)
 
 # --- LLM ---
 openai                    # hoặc: anthropic — tuỳ nhóm chốt

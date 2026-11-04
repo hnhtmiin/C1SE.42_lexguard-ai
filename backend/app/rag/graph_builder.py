@@ -9,6 +9,13 @@ from app.rag.graph_search import _get_driver
 def lay_so_dieu(article_number: str) -> int:
     return int(re.search(r"\d+", article_number).group())
 
+PATTERN_CHUONG = re.compile(r"Chương\s+([IVXLC]+)")
+
+def so_la_ma(chapter: str) -> str:
+    """'Chương III' → 'III' (spec GRAPHRAG 2.2). Không khớp thì giữ nguyên."""
+    m = PATTERN_CHUONG.search(chapter)
+    return m.group(1) if m else chapter
+
 def build_graph() -> None:
     # ===== Bước 0: đọc PostgreSQL =====
     db = SessionLocal()
@@ -30,13 +37,17 @@ def build_graph() -> None:
 
  # ===== Bước 1: tạo node =====
     with _get_driver().session() as neo:
+        # Nội dung/chương có thể đã đổi → dựng lại quan hệ từ đầu
+        neo.run(
+            "MATCH ()-[r]->() WHERE type(r) IN ['REFERENCES','PART_OF','CONTAINS'] DELETE r"
+        ).consume()
+
         # Node LegalDocument (1 dòng)
         for doc in documents:
             neo.run(
                 """
                 MERGE (d:LegalDocument {doc_id: $doc_id})
-                ON CREATE SET
-                    d.title    = $title,
+                SET d.title    = $title,
                     d.law_type = $law_type,
                     d.version  = $version
                 RETURN d.doc_id
@@ -53,8 +64,7 @@ def build_graph() -> None:
             neo.run(
                 """
                 MERGE (a:Article {chunk_id: $chunk_id})
-                ON CREATE SET
-                    a.doc_id         = $doc_id,
+                SET a.doc_id         = $doc_id,
                     a.article_number = $article_number,
                     a.article_no     = $article_no,
                     a.title          = $title
@@ -68,6 +78,16 @@ def build_graph() -> None:
             ).consume()
         print(f"Tạo {len(chunks)} node :Article")
 
+        # ===== Bước 2: dọn node mồ côi (đã xoá khỏi PostgreSQL) =====
+        neo.run(
+            "MATCH (a:Article) WHERE NOT a.chunk_id IN $ids DETACH DELETE a",
+            ids=[str(c.id) for c in chunks],
+        ).consume()
+        neo.run(
+            "MATCH (d:LegalDocument) WHERE NOT d.doc_id IN $ids DETACH DELETE d",
+            ids=[str(d.id) for d in documents],
+        ).consume()
+
         # Chapter + PART_OF + CONTAINS (bước 2)
         so_chunk_co_chuong = 0
         for chunk in chunks:
@@ -76,9 +96,9 @@ def build_graph() -> None:
             so_chunk_co_chuong += 1
             neo.run(
                 """
-                MERGE (c:Chapter {doc_id: $doc_id, number: $chapter})
+                MERGE (c:Chapter {doc_id: $doc_id, number: $number})
                 WITH c
-                SET c.title = $chapter
+                SET c.title = $title
                 WITH c
                 MATCH (a:Article {chunk_id: $chunk_id})
                 MERGE (a)-[:PART_OF]->(c)
@@ -87,10 +107,16 @@ def build_graph() -> None:
                 MERGE (d)-[:CONTAINS]->(c)
                 """,
                 doc_id=str(chunk.legal_document_id),
-                chapter=chunk.chapter,
+                number=so_la_ma(chunk.chapter),
+                title=chunk.chapter,
                 chunk_id=str(chunk.id),
             ).consume()
         print(f"Tạo PART_OF/CONTAINS cho {so_chunk_co_chuong} chunks (chapter không rỗng)")
+
+        # Chapter không còn Điều nào → mồ côi
+        neo.run(
+            "MATCH (c:Chapter) WHERE NOT (:Article)-[:PART_OF]->(c) DETACH DELETE c"
+        ).consume()
 
         # ===== Bước 3 — REFERENCES =====
         so_references_tao = 0
