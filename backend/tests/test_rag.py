@@ -24,7 +24,7 @@ from sqlalchemy import text
 
 from app.core.database import SessionLocal
 from app.rag import vector_store
-from app.rag.graph_search import driver, tim_lien_quan
+from app.rag.graph_search import _get_driver, tim_lien_quan
 
 # Đọc từ biến môi trường — rỗng thì dùng ví dụ của spec (GRAPHRAG_SPEC.md mục 7, Bài 1 và Bài 3).
 # Trước đây dùng input() ngay khi import → `pytest tests` bị dừng với
@@ -43,7 +43,7 @@ pytestmark = pytest.mark.integration
 # Thử ping Neo4j (chạy "RETURN 1"): True = còn kết nối, False = chưa chạy
 def _neo4j_ket_noi() -> bool:
     try:
-        with driver.session() as neo:
+        with _get_driver().session() as neo:
             neo.run("RETURN 1").single()
         return True
     except Exception:

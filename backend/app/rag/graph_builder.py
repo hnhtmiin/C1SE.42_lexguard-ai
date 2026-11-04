@@ -1,13 +1,10 @@
 """Dựng knowledge graph trong Neo4j: tạo node Article/Chapter/LegalDocument và quan hệ REFERENCES/PART_OF. Có đối chiếu PostgreSQL trước khi tạo quan hệ."""
 import re
-from neo4j import GraphDatabase
 
 from app.core.database import SessionLocal
 from app.models.legal import LegalChunk, LegalDocument
-from app.rag.config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
 from app.rag.entity_extractor import extract_entities
-
-driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
+from app.rag.graph_search import _get_driver
 
 def lay_so_dieu(article_number: str) -> int:
     return int(re.search(r"\d+", article_number).group())
@@ -32,7 +29,7 @@ def build_graph() -> None:
     print(f"Đã đọc {len(chunks)} chunks, {len(documents)} legal_documents từ PostgreSQL")
 
  # ===== Bước 1: tạo node =====
-    with driver.session() as neo:
+    with _get_driver().session() as neo:
         # Node LegalDocument (1 dòng)
         for doc in documents:
             neo.run(
@@ -124,7 +121,7 @@ def build_graph() -> None:
         print(f"Tạo {so_references_tao} quan hệ REFERENCES, {so_khong_ton_tai} lần bỏ qua (không trong kho)")
 
     # ===== Kiểm tra cuối: đếm node/quan hệ thật trong Neo4j =====
-    with driver.session() as neo:
+    with _get_driver().session() as neo:
         so_article = neo.run("MATCH (a:Article) RETURN count(a)").single()["count(a)"]
         so_chapter = neo.run("MATCH (c:Chapter) RETURN count(c)").single()["count(c)"]
         so_doc = neo.run("MATCH (d:LegalDocument) RETURN count(d)").single()["count(d)"]
