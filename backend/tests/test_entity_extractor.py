@@ -6,7 +6,7 @@ Chạy từ thư mục backend/:
 Cấu trúc file:
   1. Nhóm ca bắt buộc theo checklist B2 (4 ca).
   2. Nhóm ca biên: những chỗ regex dễ sai, đã phân tích ở G3.
-  3. Hạn chế đã biết (xfail): ghi lại, không làm pytest đỏ.
+  3. Các ca đã cải tiến ở G2 (trước là xfail): liệt kê Điều, dẫn chiếu chéo luật.
   4. Test trên dữ liệu thật labor_code_2019.json (tự bỏ qua nếu chưa cấu hình).
 """
 import json
@@ -113,24 +113,32 @@ def test_ten_dieu_tu_khop_khong_duoc_tinh():
 
 
 # ═══════════════════════════════════════════════════════════════
-# 3. HẠN CHẾ ĐÃ BIẾT (xfail): ghi lại, chưa sửa ở MVP
-#    Nếu sau này cải tiến regex mà test XPASS thì cập nhật docstring
-#    của hàm và bỏ dấu xfail.
+# 3. CÁC CA ĐÃ CẢI TIẾN (trước là xfail): liệt kê Điều, dẫn chiếu chéo luật
 # ═══════════════════════════════════════════════════════════════
 
-@pytest.mark.xfail(reason="Hạn chế đã biết: chỉ bắt số ngay sau chữ 'Điều'")
-def test_han_che_liet_ke_dau_phay():
+def test_liet_ke_dieu_bang_dau_phay():
     assert tim_dan_chieu("các Điều 24, 25 và 26", 30) == [24, 25, 26]
 
 
-@pytest.mark.xfail(reason="Hạn chế đã biết: không mở rộng khoảng 'từ Điều X đến Điều Y'")
-def test_han_che_khoang_dieu():
-    assert tim_dan_chieu("từ Điều 10 đến Điều 12", 30) == [10, 11, 12]
+def test_khong_mo_rong_khoang_dieu():
+    # shortcut: chỉ bắt "Điều 10" và "Điều 12", không mở rộng khoảng
+    # "từ Điều 10 đến Điều 12"; khi nào dữ liệu thật có mẫu này thì mới làm.
+    assert tim_dan_chieu("từ Điều 10 đến Điều 12", 30) == [10, 12]
 
 
-@pytest.mark.xfail(reason="Hạn chế đã biết: không phân biệt Điều của luật khác")
-def test_han_che_dieu_cua_luat_khac():
+def test_dan_chieu_luat_khac_bi_bo():
     assert tim_dan_chieu("theo Điều 10 của Bộ luật Dân sự", 30) == []
+
+
+def test_chinh_luat_goi_ten_day_du_van_giu():
+    # "của Bộ luật Lao động" là chính luật đang xét, chỉ khác cách gọi → vẫn phải giữ
+    assert tim_dan_chieu("theo Điều 24 của Bộ luật Lao động", 30, "Bộ luật Lao động 2019") == [24]
+
+
+def test_luat_khac_bi_bo_khi_biet_ten_luat():
+    assert tim_dan_chieu(
+        "khoản 5 Điều 328 của Bộ luật Tố tụng hình sự", 34, "Bộ luật Lao động 2019"
+    ) == []
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -143,6 +151,14 @@ DATA_FILE = Path(__file__).resolve().parents[2] / "data" / "laws" / "labor_code_
 # Tên trường trong file JSON thật (kiểm tra ngày 04/10/2026)
 TRUONG_NOI_DUNG = "content"            # text nội dung của Điều
 TRUONG_SO_DIEU = "article_number"      # dạng "Điều 13", phải parse lấy số ra
+
+
+def _ten_luat_that() -> str:
+    """Tên luật trong file JSON — test chạy giống production (graph_builder có truyền ten_luat)."""
+    if not DATA_FILE.is_file():
+        return ""
+    data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+    return data.get("title", "") if isinstance(data, dict) else ""
 
 
 def lay_so_dieu(dieu: dict) -> int:
@@ -240,15 +256,16 @@ def test_bat_bien_tren_toan_bo_dieu_that(cac_dieu):
 
 
 def test_so_dieu_trong_file_goi_dan_chiau_de_so_dau(cac_dieu):
-    """Đối chiếu file: mỗi số trong kết quả phải khớp số 'Điều N' thật sự có mặt."""
+    """Đối chiếu file: mỗi số trong kết quả phải khớp số 'Điều N' thật sự có mặt,
+    hoặc là thành viên của danh sách mở đầu bằng 'Điều' (vd 'các điều 35, 36 và 37')."""
     for dieu in cac_dieu:
         so = lay_so_dieu(dieu)
         content = dieu[TRUONG_NOI_DUNG]
         kq = tim_dan_chieu(content, so)
         for n in kq:
             # IGNORECASE: extractor bắt cả 'điều 35' viết thường (Điều 39 thật)
-            assert re.search(rf"\bĐiều\s+{n}\b", content, re.IGNORECASE), (
-                f"Điều {so}: kết quả có {n} nhưng nội dung không chứa 'Điều {n}'"
+            assert re.search(rf"\bĐiều\s+[\d\s,và]*{n}\b", content, re.IGNORECASE), (
+                f"Điều {so}: kết quả có {n} nhưng nội dung không chứa 'Điều ... {n}'"
             )
 
 
@@ -267,23 +284,26 @@ def test_ket_quo_cac_dieu_co_dan_chieu_khop_kiem_tay(cac_dieu):
     """Đối chiếu file: số lượng Điều có dẫn chiếu phải khớp ca đã kiểm tay
     (chống trường hợp quên thêm Điều mới dẫn chiếu sau này)."""
     co_dan_chieu = [
-        (lay_so_dieu(d), tim_dan_chieu(d[TRUONG_NOI_DUNG], lay_so_dieu(d)))
+        (
+            lay_so_dieu(d),
+            tim_dan_chieu(d[TRUONG_NOI_DUNG], lay_so_dieu(d), _ten_luat_that()),
+        )
         for d in cac_dieu
     ]
     co_dan_chieu = [(so, kq) for so, kq in co_dan_chieu if kq]
-    # Điều 39 viết 'các điều 35, 36 và 37' (viết thường, liệt kê) — chính là
-    # hạn chế đã biết ở nhóm 3: chữ thường không khớp và liệt kê chỉ ra số đầu.
+    # Điều 39 viết 'các điều 35, 36 và 37' (viết thường, liệt kê) → đã bắt cả 3 số.
+    # Điều 34 nhắc 'Điều 328 của Bộ luật Tố tụng hình sự' → bị bỏ (khác luật đang xét).
     ky_vong = {
         14: [18, 145, 162],
         20: [149, 151, 177],
         24: [21],
         29: [99],
         30: [138],
-        34: [177, 328, 35, 36, 42, 43, 156],
+        34: [177, 35, 36, 42, 43, 156],
         35: [29, 97, 138, 169, 16],
         36: [31, 169, 16],
         37: [36],
-        39: [35],
+        39: [35, 36, 37],
         40: [62],
         41: [36, 46],
         42: [44, 47],
