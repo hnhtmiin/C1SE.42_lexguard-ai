@@ -16,7 +16,6 @@ RAG_VECTOR_TOP_K = settings.RAG_VECTOR_TOP_K
 RAG_GRAPH_MAX_HOP = settings.RAG_GRAPH_MAX_HOP
 RAG_GRAPH_PER_NODE = settings.RAG_GRAPH_PER_NODE
 RAG_MAX_CONTEXT = settings.RAG_MAX_CONTEXT
-RAG_MIN_SCORE = settings.RAG_MIN_SCORE
 
 # ---------- Bộ lọc loại luật cho vector_store.search(law_type=...) ----------
 # contract_type do NGƯỜI DÙNG chọn khi tải hợp đồng lên (bắt buộc — xem API_CONTRACT), không tự đoán
