@@ -33,6 +33,9 @@ def build_graph() -> None:
             so_dieu_to_chunk[doc_key] = {}
         so_dieu_to_chunk[doc_key][lay_so_dieu(chunk.article_number)] = str(chunk.id)
 
+    # Tên luật theo doc_id — để phân biệt "của Bộ luật này" / tên đầy đủ với dẫn chiếu luật khác
+    ten_luat_theo_doc = {str(d.id): d.title for d in documents}
+
     print(f"Đã đọc {len(chunks)} chunks, {len(documents)} legal_documents từ PostgreSQL")
 
  # ===== Bước 1: tạo node =====
@@ -123,9 +126,9 @@ def build_graph() -> None:
         so_khong_ton_tai = 0
         for chunk in chunks:
             so_noi = lay_so_dieu(chunk.article_number)
-            numbers = extract_entities(chunk.content, so_noi)
             doc_key = str(chunk.legal_document_id)
             doc_map = so_dieu_to_chunk.get(doc_key, {})
+            numbers = extract_entities(chunk.content, so_noi, ten_luat=ten_luat_theo_doc.get(doc_key, ""))
 
             for so in numbers:
                 dich_chunk_id = doc_map.get(so)
