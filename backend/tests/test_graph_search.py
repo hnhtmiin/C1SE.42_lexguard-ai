@@ -12,14 +12,14 @@ _BACKEND_DIR = Path(__file__).resolve().parents[2] / "backend"
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
-from app.rag.graph_search import driver, tim_lien_quan
+from app.rag.graph_search import _get_driver, tim_lien_quan
 
 CHUNK_ID_NHA_MAO = "00000000-0000-0000-0000-00000000dead"
 
 
 def _neo4j_ket_noi() -> bool:
     try:
-        with driver.session() as neo:
+        with _get_driver().session() as neo:
             neo.run("RETURN 1").single()
         return True
     except Exception:
@@ -39,7 +39,7 @@ def _can_neo4j():
 @pytest.fixture(scope="module")
 def chunk_id_co_quan_he():
     """Trả về chunk_id thật có REFERENCES, hoặc skip nếu chưa có dữ liệu."""
-    with driver.session() as neo:
+    with _get_driver().session() as neo:
         record = neo.run(
             """
             MATCH (a:Article)-[:REFERENCES]-(b:Article)
