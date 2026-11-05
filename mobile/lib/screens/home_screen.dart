@@ -13,8 +13,7 @@ class HomeScreen extends StatefulWidget {
   });
 
   @override
-  State<HomeScreen> createState() =>
-      _HomeScreenState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
@@ -33,15 +32,12 @@ class _HomeScreenState extends State<HomeScreen> {
         index: _currentIndex,
         children: _screens,
       ),
-      bottomNavigationBar:
-          BottomNavigationBar(
+      bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
-        selectedItemColor:
-            const Color(0xFFD4A373),
+        selectedItemColor: const Color(0xFFD4A373),
         unselectedItemColor: Colors.grey,
         backgroundColor: Colors.white,
-        type:
-            BottomNavigationBarType.fixed,
+        type: BottomNavigationBarType.fixed,
         onTap: (index) {
           setState(() {
             _currentIndex = index;
@@ -49,24 +45,18 @@ class _HomeScreenState extends State<HomeScreen> {
         },
         items: const [
           BottomNavigationBarItem(
-            icon:
-                Icon(Icons.home_outlined),
-            activeIcon:
-                Icon(Icons.home),
+            icon: Icon(Icons.home_outlined),
+            activeIcon: Icon(Icons.home),
             label: 'Home',
           ),
           BottomNavigationBarItem(
-            icon: Icon(
-                Icons.history_outlined),
-            activeIcon:
-                Icon(Icons.history),
+            icon: Icon(Icons.history_outlined),
+            activeIcon: Icon(Icons.history),
             label: 'History',
           ),
           BottomNavigationBarItem(
-            icon: Icon(
-                Icons.person_outline),
-            activeIcon:
-                Icon(Icons.person),
+            icon: Icon(Icons.person_outline),
+            activeIcon: Icon(Icons.person),
             label: 'Profile',
           ),
         ],
@@ -81,14 +71,11 @@ class HomeContentTab extends StatefulWidget {
   });
 
   @override
-  State<HomeContentTab> createState() =>
-      _HomeContentTabState();
+  State<HomeContentTab> createState() => _HomeContentTabState();
 }
 
-class _HomeContentTabState
-    extends State<HomeContentTab> {
-  final AuthService _authService =
-      AuthService();
+class _HomeContentTabState extends State<HomeContentTab> {
+  final AuthService _authService = AuthService();
 
   String _email = 'User';
 
@@ -100,8 +87,7 @@ class _HomeContentTabState
 
   Future<void> _loadCurrentUser() async {
     try {
-      final user =
-          await _authService.getCurrentUser();
+      final user = await _authService.getCurrentUser();
 
       if (!mounted) {
         return;
@@ -118,8 +104,7 @@ class _HomeContentTabState
       if (error.statusCode == 401) {
         ApiClient.clearAccessToken();
 
-        Navigator.of(context)
-            .pushNamedAndRemoveUntil(
+        Navigator.of(context).pushNamedAndRemoveUntil(
           '/',
           (route) => false,
         );
@@ -136,8 +121,7 @@ class _HomeContentTabState
       return 'User';
     }
 
-    final localPart =
-        email.split('@').first.trim();
+    final localPart = email.split('@').first.trim();
 
     if (localPart.isEmpty) {
       return 'User';
@@ -148,45 +132,33 @@ class _HomeContentTabState
 
   @override
   Widget build(BuildContext context) {
-    final displayName =
-        _displayNameFromEmail(_email);
+    final displayName = _displayNameFromEmail(_email);
 
     return Scaffold(
-      backgroundColor:
-          const Color(0xFF151E32),
+      backgroundColor: const Color(0xFF151E32),
       body: SafeArea(
         child: Column(
-          crossAxisAlignment:
-              CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Header chào hỏi.
             Padding(
-              padding:
-                  const EdgeInsets.all(20.0),
+              padding: const EdgeInsets.all(20.0),
               child: Row(
-                mainAxisAlignment:
-                    MainAxisAlignment
-                        .spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
                     children: [
                       Container(
-                        padding:
-                            const EdgeInsets.all(8),
-                        decoration:
-                            BoxDecoration(
-                          color:
-                              const Color(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(
                             0xFFD4A373,
                           ),
-                          borderRadius:
-                              BorderRadius
-                                  .circular(10),
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Icon(
                           Icons.check,
-                          color:
-                              Colors.white,
+                          color: Colors.white,
                           size: 20,
                         ),
                       ),
@@ -194,28 +166,20 @@ class _HomeContentTabState
                         width: 12,
                       ),
                       Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment
-                                .start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Hi, $displayName',
-                            style:
-                                const TextStyle(
-                              color:
-                                  Colors.white,
+                            style: const TextStyle(
+                              color: Colors.white,
                               fontSize: 18,
-                              fontWeight:
-                                  FontWeight
-                                      .bold,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                           const Text(
                             'Review your contracts',
-                            style:
-                                TextStyle(
-                              color:
-                                  Colors.grey,
+                            style: TextStyle(
+                              color: Colors.grey,
                               fontSize: 12,
                             ),
                           ),
@@ -224,8 +188,7 @@ class _HomeContentTabState
                     ],
                   ),
                   const Icon(
-                    Icons
-                        .notifications_outlined,
+                    Icons.notifications_outlined,
                     color: Colors.white,
                   ),
                 ],
@@ -236,52 +199,36 @@ class _HomeContentTabState
             Expanded(
               child: Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.all(
+                padding: const EdgeInsets.all(
                   20.0,
                 ),
-                decoration:
-                    const BoxDecoration(
-                  color:
-                      Color(0xFFF7F5F0),
-                  borderRadius:
-                      BorderRadius.only(
-                    topLeft:
-                        Radius.circular(30),
-                    topRight:
-                        Radius.circular(30),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF7F5F0),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(30),
+                    topRight: Radius.circular(30),
                   ),
                 ),
-                child:
-                    SingleChildScrollView(
+                child: SingleChildScrollView(
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment
-                            .start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
                           Expanded(
-                            child:
-                                GestureDetector(
+                            child: GestureDetector(
                               onTap: () {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder:
-                                        (context) =>
-                                            const UploadScreen(),
+                                    builder: (context) => const UploadScreen(),
                                   ),
                                 );
                               },
-                              child:
-                                  _buildActionCard(
-                                icon:
-                                    Icons.add,
-                                title:
-                                    'New scan',
-                                subtitle:
-                                    'Upload or photograph a contract',
+                              child: _buildActionCard(
+                                icon: Icons.add,
+                                title: 'New scan',
+                                subtitle: 'Upload or photograph a contract',
                               ),
                             ),
                           ),
@@ -289,68 +236,49 @@ class _HomeContentTabState
                             width: 16,
                           ),
                           Expanded(
-                            child:
-                                GestureDetector(
+                            child: GestureDetector(
                               onTap: () {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder:
-                                        (context) =>
-                                            const CreateContractScreen(),
+                                    builder: (context) =>
+                                        const CreateContractScreen(),
                                   ),
                                 );
                               },
-                              child:
-                                  _buildActionCard(
-                                icon: Icons
-                                    .description_outlined,
-                                title:
-                                    'Create contract',
-                                subtitle:
-                                    'Fill a template, export or analyze',
+                              child: _buildActionCard(
+                                icon: Icons.description_outlined,
+                                title: 'Create contract',
+                                subtitle: 'Fill a template, export or analyze',
                               ),
                             ),
                           ),
                         ],
                       ),
-
                       const SizedBox(
                         height: 24,
                       ),
-
                       const Text(
                         'Recent',
-                        style:
-                            TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
-                          fontWeight:
-                              FontWeight
-                                  .bold,
-                          color: Color(
-                              0xFF151E32),
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF151E32),
                         ),
                       ),
-
                       const SizedBox(
                         height: 12,
                       ),
-
                       const Center(
                         child: Padding(
-                          padding:
-                              EdgeInsets
-                                  .symmetric(
+                          padding: EdgeInsets.symmetric(
                             vertical: 40,
                           ),
                           child: Text(
                             'Chưa có hợp đồng gần đây.',
-                            style:
-                                TextStyle(
-                              color:
-                                  Colors.grey,
-                              fontSize:
-                                  13,
+                            style: TextStyle(
+                              color: Colors.grey,
+                              fontSize: 13,
                             ),
                           ),
                         ),
@@ -372,35 +300,26 @@ class _HomeContentTabState
     required String subtitle,
   }) {
     return Container(
-      padding:
-          const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius:
-            BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color:
-              const Color(0xFFE5E0D5),
+          color: const Color(0xFFE5E0D5),
         ),
       ),
       child: Column(
-        crossAxisAlignment:
-            CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding:
-                const EdgeInsets.all(8),
-            decoration:
-                BoxDecoration(
-              color:
-                  const Color(0xFFF7F5F0),
-              borderRadius:
-                  BorderRadius.circular(8),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF7F5F0),
+              borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(
               icon,
-              color:
-                  const Color(0xFFD4A373),
+              color: const Color(0xFFD4A373),
             ),
           ),
           const SizedBox(
@@ -408,13 +327,10 @@ class _HomeContentTabState
           ),
           Text(
             title,
-            style:
-                const TextStyle(
-              fontWeight:
-                  FontWeight.bold,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
               fontSize: 15,
-              color:
-                  Color(0xFF151E32),
+              color: Color(0xFF151E32),
             ),
           ),
           const SizedBox(
@@ -422,8 +338,7 @@ class _HomeContentTabState
           ),
           Text(
             subtitle,
-            style:
-                const TextStyle(
+            style: const TextStyle(
               color: Colors.grey,
               fontSize: 11,
             ),

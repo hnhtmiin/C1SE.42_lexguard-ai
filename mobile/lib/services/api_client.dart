@@ -33,11 +33,10 @@ class ApiException implements Exception {
 
 class ApiClient {
   const ApiClient();
-  // Một nguồn duy nhất cho địa chỉ backend (xem ApiConfig). Auth dùng path
-  // tương đối '/api/...' nên ở đây chỉ cần origin, không kèm '/api'.
-  static final String baseUrl = ApiConfig.apiOrigin;
-
+  // URL gốc đọc từ `.env` qua ApiConfig, không hardcode IP.
   // Dùng static để mọi ApiClient trong app dùng chung access token.
+  static String get baseUrl => ApiConfig.baseUrl;
+
   static String? _accessToken;
 
   static void setAccessToken(String token) {

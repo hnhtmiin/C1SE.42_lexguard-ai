@@ -4,6 +4,9 @@ import hashlib
 import secrets
 from datetime import date, datetime, timedelta
 
+from fastapi import BackgroundTasks
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 from sqlalchemy.exc import IntegrityError
@@ -23,7 +26,7 @@ from app.repositories.user_repository import UserRepository
 from app.schemas.auth import LoginRequest, RegisterRequest
 from app.services.email_service import send_password_reset_otp
 
-
+# OTP hết hạn sau 15 phút (chuẩn bảo mật).
 RESET_TOKEN_TTL_MINUTES = 15
 
 
@@ -263,15 +266,37 @@ class AuthService:
             "user": user,
         }
 
-    # =========================================================
-    # QUÊN MẬT KHẨU - GỬI OTP
-    # =========================================================
 
-    def request_password_reset(self, email: str) -> None:
+    def verify_reset_otp(self, email: str, code: str) -> None:
+        token_hash = _hash_otp(code, email)
+        record = self.repository.get_valid_reset_token(token_hash)
+        if record is None:
+            raise AuthError(
+                code="RESET_TOKEN_INVALID",
+                message="Mã xác nhận không đúng hoặc đã được sử dụng.",
+                status_code=401,
+            )
+        if record.expires_at < datetime.utcnow():
+            raise AuthError(
+                code="RESET_TOKEN_EXPIRED",
+                message="Mã xác nhận đã hết hạn. Vui lòng yêu cầu mã mới.",
+                status_code=410,
+            )
+        self.repository.create_audit_log(
+            action="password_reset_otp_verified",
+            entity="users",
+            user_id=str(record.user_id),
+        )
+        self.repository.db.commit()
+
+    # --- muc 2.9 — POST /auth/forgot-password ---
+    def request_password_reset(
+        self, 
+        email: str, 
+        background_tasks: BackgroundTasks | None = None
+    ) -> None:
         email = email.strip().lower()
         user = self.repository.get_by_email(email)
-
-        # Không tiết lộ email có tồn tại hay không.
         if user is None:
             return
 
@@ -297,9 +322,11 @@ class AuthService:
                 expires_at,
             )
 
-            self.repository.write_audit_log(
-                user.id,
-                "password_reset_requested",
+            # Ghi nhật ký bảo mật.
+            self.repository.create_audit_log(
+                action="password_reset_requested",
+                entity="users",
+                user_id=str(user.id),
             )
 
             self.repository.db.commit()
@@ -309,7 +336,14 @@ class AuthService:
             raise
 
         # Gửi email sau khi OTP đã được lưu thành công.
-        send_password_reset_otp(user.email, raw_otp)
+        if background_tasks is not None:
+            background_tasks.add_task(
+                send_password_reset_otp,
+                user.email,
+                raw_otp,
+            )
+        else:
+            send_password_reset_otp(user.email, raw_otp)
 
     # =========================================================
     # XÁC MINH OTP
@@ -318,9 +352,7 @@ class AuthService:
     def verify_reset_otp(self, email: str, code: str) -> None:
         email = email.strip().lower()
         token_hash = _hash_otp(code, email)
-
         record = self.repository.get_valid_reset_token(token_hash)
-
         if record is None:
             raise AuthError(
                 code="RESET_TOKEN_INVALID",

@@ -8,6 +8,7 @@
 // - CreateContractScreen
 
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'screens/create_contract_screen.dart';
 import 'screens/forgot_password_screen.dart';
@@ -16,7 +17,9 @@ import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
+  // Load cấu hình (API_BASE_URL) trước khi dựng UI.
+  await dotenv.load(fileName: '.env');
   runApp(const LexGuardApp());
 }
 
