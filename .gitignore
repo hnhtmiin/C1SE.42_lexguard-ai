@@ -30,6 +30,7 @@ admin/out/
 # Hợp đồng thật của người dùng KHÔNG bao giờ được commit
 data/evaluation/contracts/*
 !data/evaluation/contracts/.gitkeep
+data/evaluation/ket_qua_danh_gia_dau_cuoi.json
 
 # --- Hệ điều hành / IDE ---
 .DS_Store
