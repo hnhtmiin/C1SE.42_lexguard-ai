@@ -1,5 +1,4 @@
-
-"""Schema đăng ký, đăng nhập, Google Login và đặt lại mật khẩu."""
+"""Schema đăng ký, đăng nhập, Google Login, token, thông tin tài khoản và đặt lại mật khẩu."""
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 

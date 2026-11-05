@@ -1,11 +1,18 @@
+"""Nhóm 1 — Xác thực: register, login, google, password reset, logout, me, delete."""
 
-"""Nhóm 1 — Xác thực: register, login, google và password reset."""
-
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Response,
+    status,
+)
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.security import decode_access_token
 from app.schemas.auth import (
     ForgotPasswordRequest,
     GoogleLoginRequest,
@@ -22,6 +29,67 @@ from app.services.auth_service import AuthError, AuthService
 
 
 router = APIRouter()
+
+security = HTTPBearer()
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+):
+    """
+    Xác thực Bearer access token và trả về user hiện tại.
+
+    Flutter không cần gửi user_id/email.
+    User được xác định từ claim `sub` trong JWT.
+    """
+
+    token = credentials.credentials
+
+    payload = decode_access_token(token)
+
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Access token không hợp lệ hoặc đã hết hạn.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user_id = payload.get("sub")
+
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Access token không chứa thông tin người dùng.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    service = AuthService(db)
+
+    try:
+        return service.get_current_user(user_id)
+
+    except ValueError as exc:
+        error_code = str(exc)
+
+        if error_code == "USER_NOT_FOUND":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Tài khoản không tồn tại.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        if error_code == "FORBIDDEN":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tài khoản đã bị vô hiệu hóa.",
+            )
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Không thể xác thực tài khoản.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 @router.post(
@@ -254,3 +322,64 @@ def verify_reset_otp(
         )
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/me",
+    response_model=UserResponse,
+)
+def get_me(
+    user=Depends(get_current_user),
+):
+    """Lấy thông tin tài khoản hiện tại."""
+
+    return UserResponse(
+        id=str(user.id),
+        email=user.email,
+        role=user.role.value,
+        is_active=user.is_active,
+    )
+
+
+@router.post(
+    "/logout",
+    response_model=MessageResponse,
+)
+def logout(
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Đăng xuất tài khoản hiện tại."""
+
+    service = AuthService(db)
+
+    service.logout(user)
+
+    return MessageResponse(
+        message="Đăng xuất thành công.",
+    )
+
+
+@router.delete(
+    "/me",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_account(
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Xóa vĩnh viễn tài khoản hiện tại."""
+
+    service = AuthService(db)
+
+    try:
+        service.delete_account(user)
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Không thể xóa tài khoản.",
+        )
+
+    return None

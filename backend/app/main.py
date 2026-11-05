@@ -1,12 +1,9 @@
+"""Điểm khởi động FastAPI: khai báo app, gắn router, middleware CORS.
 
-"""Điểm khởi động FastAPI: khai báo app, gắn router, middleware CORS/RBAC.
+Sprint hiện tại:
+- Sprint 1: Authentication
+- Sprint 2: Contract Generation
 
-SPRINT 0 — Khởi tạo ứng dụng và các endpoint hệ thống.
-SPRINT 1 — Kích hoạt nhóm API xác thực.
-
-Nhiệm vụ các Sprint tiếp theo:
-  1. Viết code trong app/api/*.py
-  2. Gắn từng router vào ứng dụng khi hoàn thành.
 Xem: docs/thiet-ke/API_CONTRACT_LexGuardAI.md
 """
 
@@ -15,12 +12,15 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth
+from app.api import auth, contracts
 
 
 app = FastAPI(
     title="LexGuard AI API",
-    description="Phân tích rủi ro hợp đồng lao động / thuê nhà theo pháp luật Việt Nam.",
+    description=(
+        "Phân tích rủi ro hợp đồng lao động / thuê nhà "
+        "theo pháp luật Việt Nam."
+    ),
     version="0.1.0-sprint0",
 )
 
@@ -53,6 +53,7 @@ app.add_middleware(
 @app.get("/health", tags=["Hệ thống"])
 def health_check():
     """Kiểm tra server còn hoạt động không."""
+
     return {
         "status": "ok",
         "service": "lexguard-ai-backend",
@@ -66,8 +67,12 @@ def health_check():
 @app.get("/", tags=["Hệ thống"])
 def root():
     """Trang gốc — chỉ đường tới tài liệu API."""
+
     return {
-        "message": "LexGuard AI backend đang chạy. Mở /docs để xem tài liệu API.",
+        "message": (
+            "LexGuard AI backend đang chạy. "
+            "Mở /docs để xem tài liệu API."
+        ),
         "docs": "/docs",
     }
 
@@ -76,7 +81,6 @@ def root():
 
 # Sprint 1: Authentication
 # auth.router không khai báo prefix, vì vậy prefix được khai báo tại đây.
-
 app.include_router(
     auth.router,
     prefix="/api/auth",
@@ -84,16 +88,25 @@ app.include_router(
 )
 
 
+# ---------- CONTRACT ----------
+#
+# API Contract hiện tại quy định:
+#   GET  /api/contract-templates
+#   POST /api/contracts/generate
+#
+# Vì hai endpoint có prefix khác nhau,
+# router được gắn tại /api thay vì /api/contracts.
+app.include_router(
+    contracts.router,
+    prefix="/api",
+    tags=["Hợp đồng"],
+)
+
+
 # ---------- CÁC ROUTER SPRINT TIẾP THEO ----------
 # Chỉ kích hoạt khi các router tương ứng đã hoàn thành.
 
-# from app.api import contracts, analysis, chat, history, admin
-
-# app.include_router(
-#     contracts.router,
-#     prefix="/api/contracts",
-#     tags=["Hợp đồng"],
-# )
+# from app.api import analysis, chat, history, admin
 
 # app.include_router(
 #     analysis.router,

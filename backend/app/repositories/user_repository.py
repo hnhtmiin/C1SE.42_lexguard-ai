@@ -1,4 +1,3 @@
-```python
 """Repository xử lý User, RefreshToken, PasswordResetToken và AuditLog."""
 
 from datetime import datetime
@@ -85,6 +84,13 @@ class UserRepository:
         password_hash: str,
     ) -> None:
         user.password_hash = password_hash
+        self.db.flush()
+
+    def delete_user(
+        self,
+        user: User,
+    ) -> None:
+        self.db.delete(user)
         self.db.flush()
 
     # ==================== REFRESH TOKEN ====================
@@ -210,4 +216,3 @@ class UserRepository:
             entity="user",
             user_id=user_id,
         )
-```

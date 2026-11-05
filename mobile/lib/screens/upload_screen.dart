@@ -1,1 +1,711 @@
-// Chọn loại hợp đồng và tải lên/chụp ảnh.
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import 'camera_screen.dart' as camera_screen;
+import 'review_edit_screen.dart' as review_edit_screen;
+
+class UploadItem {
+  final File file;
+  final String name;
+  final bool isImage;
+  final String? fileSize;
+
+  UploadItem({
+    required this.file,
+    required this.name,
+    required this.isImage,
+    this.fileSize,
+  });
+}
+
+class UploadScreen extends StatefulWidget {
+  const UploadScreen({
+    super.key,
+  });
+
+  @override
+  State<UploadScreen> createState() => _UploadScreenState();
+}
+
+class _UploadScreenState extends State<UploadScreen> {
+  String _contractType = 'labor';
+
+  final List<UploadItem> _selectedItems = [];
+
+  bool _isLoading = false;
+
+  // Cho phép chọn cả file tài liệu lẫn ảnh.
+  Future<void> _chooseFile() async {
+    final FilePickerResult? result =
+        await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: [
+        'pdf',
+        'docx',
+        'jpg',
+        'jpeg',
+        'png',
+      ],
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    if (result == null ||
+        result.files.single.path == null) {
+      return;
+    }
+
+    final file = File(result.files.single.path!);
+    final bytes = await file.length();
+
+    if (!mounted) {
+      return;
+    }
+
+    if (bytes > 10 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Kích thước file vượt quá 10MB '
+            'giới hạn cho phép.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final fileName = result.files.single.name;
+    final extension =
+        fileName.split('.').last.toLowerCase();
+
+    final isImage = [
+      'jpg',
+      'jpeg',
+      'png',
+    ].contains(extension);
+
+    setState(() {
+      _selectedItems.add(
+        UploadItem(
+          file: file,
+          name: fileName,
+          isImage: isImage,
+          fileSize:
+              '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB',
+        ),
+      );
+    });
+  }
+
+  // Mở màn hình CameraScreen để chụp ảnh.
+  Future<void> _takePhoto() async {
+    final String? imagePath =
+        await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (context) =>
+            const camera_screen.CameraScreen(),
+      ),
+    );
+
+    if (!mounted || imagePath == null) {
+      return;
+    }
+
+    final file = File(imagePath);
+
+    final int pageNumber =
+        _selectedItems
+                .where((item) => item.isImage)
+                .length +
+            1;
+
+    setState(() {
+      _selectedItems.add(
+        UploadItem(
+          file: file,
+          name: 'Page $pageNumber',
+          isImage: true,
+        ),
+      );
+    });
+  }
+
+  Future<void> _uploadAndContinue() async {
+    if (_selectedItems.isEmpty) {
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      // Lưu ý:
+      // Endpoint này hiện chưa tồn tại trong backend hiện tại.
+      // Chỉ giữ lại để chờ backend Upload/OCR được triển khai.
+      final uri = Uri.parse(
+        'http://10.0.2.2:8000/api/contracts/upload',
+      );
+
+      final request = http.MultipartRequest(
+        'POST',
+        uri,
+      );
+
+      request.fields['contract_type'] =
+          _contractType;
+
+      for (final item in _selectedItems) {
+        final multipartFile =
+            await http.MultipartFile.fromPath(
+          'files',
+          item.file.path,
+        );
+
+        request.files.add(multipartFile);
+      }
+
+      final streamedResponse =
+          await request.send();
+
+      final response =
+          await http.Response.fromStream(
+        streamedResponse,
+      );
+
+      if (response.statusCode == 200 ||
+          response.statusCode == 201) {
+        if (!mounted) {
+          return;
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Tải lên tệp thành công! '
+              'Đang chuyển sang phân tích...',
+            ),
+          ),
+        );
+
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) =>
+                const review_edit_screen.ReviewEditScreen(
+              imagePath: 'assets/sample.jpg',
+            ),
+          ),
+        );
+      } else {
+        throw Exception(
+          'Lỗi server: ${response.statusCode}',
+        );
+      }
+    } catch (e) {
+      if (!mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Không thể kết nối đến server: $e',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F5F0),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_ios,
+            color: Color(0xFF151E32),
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          'New scan',
+          style: TextStyle(
+            color: Color(0xFF151E32),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          crossAxisAlignment:
+              CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Contract type',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF151E32),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFECE6),
+                borderRadius:
+                    BorderRadius.circular(30),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _contractType = 'labor';
+                        });
+                      },
+                      child: Container(
+                        padding:
+                            const EdgeInsets.symmetric(
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              _contractType == 'labor'
+                                  ? Colors.white
+                                  : Colors.transparent,
+                          borderRadius:
+                              BorderRadius.circular(24),
+                          boxShadow:
+                              _contractType == 'labor'
+                                  ? [
+                                      BoxShadow(
+                                        color: Colors
+                                            .black
+                                            .withValues(
+                                          alpha: 0.05,
+                                        ),
+                                        blurRadius: 4,
+                                      ),
+                                    ]
+                                  : [],
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Labor contract',
+                          style: TextStyle(
+                            fontWeight:
+                                FontWeight.bold,
+                            color:
+                                _contractType ==
+                                        'labor'
+                                    ? const Color(
+                                        0xFF151E32,
+                                      )
+                                    : Colors.grey,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _contractType = 'lease';
+                        });
+                      },
+                      child: Container(
+                        padding:
+                            const EdgeInsets.symmetric(
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              _contractType == 'lease'
+                                  ? Colors.white
+                                  : Colors.transparent,
+                          borderRadius:
+                              BorderRadius.circular(24),
+                          boxShadow:
+                              _contractType == 'lease'
+                                  ? [
+                                      BoxShadow(
+                                        color: Colors
+                                            .black
+                                            .withValues(
+                                          alpha: 0.05,
+                                        ),
+                                        blurRadius: 4,
+                                      ),
+                                    ]
+                                  : [],
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'House lease',
+                          style: TextStyle(
+                            fontWeight:
+                                FontWeight.bold,
+                            color:
+                                _contractType ==
+                                        'lease'
+                                    ? const Color(
+                                        0xFF151E32,
+                                      )
+                                    : Colors.grey,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
+            const Text(
+              'Add your contract',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF151E32),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: _takePhoto,
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(
+                        vertical: 24,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius:
+                            BorderRadius.circular(16),
+                        border: Border.all(
+                          color: Colors.grey.shade200,
+                        ),
+                      ),
+                      child: const Column(
+                        children: [
+                          Icon(
+                            Icons.camera_alt_outlined,
+                            size: 32,
+                            color: Color(0xFFD4A373),
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            'Take photo',
+                            style: TextStyle(
+                              fontWeight:
+                                  FontWeight.bold,
+                              color:
+                                  Color(0xFF151E32),
+                            ),
+                          ),
+                          Text(
+                            'Use camera',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(width: 16),
+
+                Expanded(
+                  child: GestureDetector(
+                    onTap: _chooseFile,
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(
+                        vertical: 24,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius:
+                            BorderRadius.circular(16),
+                        border: Border.all(
+                          color: Colors.grey.shade200,
+                        ),
+                      ),
+                      child: const Column(
+                        children: [
+                          Icon(
+                            Icons.folder_open_outlined,
+                            size: 32,
+                            color: Color(0xFFD4A373),
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            'Choose file',
+                            style: TextStyle(
+                              fontWeight:
+                                  FontWeight.bold,
+                              color:
+                                  Color(0xFF151E32),
+                            ),
+                          ),
+                          Text(
+                            'PDF or DOCX',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 24),
+
+            if (_selectedItems.isNotEmpty) ...[
+              const Text(
+                'Selected file',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF151E32),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              GridView.builder(
+                shrinkWrap: true,
+                physics:
+                    const NeverScrollableScrollPhysics(),
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 0.75,
+                ),
+                itemCount: _selectedItems.length,
+                itemBuilder: (context, index) {
+                  final item =
+                      _selectedItems[index];
+
+                  return Stack(
+                    children: [
+                      Container(
+                        padding:
+                            const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius:
+                              BorderRadius.circular(16),
+                          border: Border.all(
+                            color: index ==
+                                    _selectedItems
+                                            .length -
+                                        1
+                                ? const Color(
+                                    0xFFD4A373,
+                                  )
+                                : Colors.grey.shade300,
+                            width: index ==
+                                    _selectedItems
+                                            .length -
+                                        1
+                                ? 1.5
+                                : 1,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment:
+                              MainAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: item.isImage
+                                  ? ClipRRect(
+                                      borderRadius:
+                                          BorderRadius
+                                              .circular(8),
+                                      child: Image.file(
+                                        item.file,
+                                        fit: BoxFit.cover,
+                                        width:
+                                            double.infinity,
+                                      ),
+                                    )
+                                  : Container(
+                                      decoration:
+                                          BoxDecoration(
+                                        color:
+                                            const Color(
+                                          0xFFF7F5F0,
+                                        ),
+                                        borderRadius:
+                                            BorderRadius
+                                                .circular(
+                                          8,
+                                        ),
+                                      ),
+                                      child:
+                                          const Center(
+                                        child: Icon(
+                                          Icons
+                                              .description_outlined,
+                                          color: Color(
+                                            0xFF151E32,
+                                          ),
+                                          size: 32,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+
+                            const SizedBox(height: 8),
+
+                            Text(
+                              item.name,
+                              maxLines: 1,
+                              overflow:
+                                  TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight:
+                                    FontWeight.bold,
+                                fontSize: 11,
+                                color:
+                                    Color(0xFF151E32),
+                              ),
+                              textAlign:
+                                  TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      Positioned(
+                        top: 2,
+                        right: 2,
+                        child: GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              _selectedItems
+                                  .removeAt(index);
+                            });
+                          },
+                          child: Container(
+                            padding:
+                                const EdgeInsets.all(2),
+                            decoration:
+                                const BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.close,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+
+            const SizedBox(height: 32),
+
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFDF8F3),
+                borderRadius:
+                    BorderRadius.circular(8),
+                border: const Border(
+                  left: BorderSide(
+                    color: Color(0xFFD4A373),
+                    width: 4,
+                  ),
+                ),
+              ),
+              child: const Text(
+                'Max file size 10MB. Supported: '
+                'PDF, DOCX, JPG, PNG.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF8A7968),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor:
+                      const Color(0xFF151E32),
+                  shape: RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.circular(16),
+                  ),
+                  elevation: 0,
+                ),
+                onPressed:
+                    (_selectedItems.isNotEmpty &&
+                            !_isLoading)
+                        ? _uploadAndContinue
+                        : null,
+                child: _isLoading
+                    ? const CircularProgressIndicator(
+                        color: Colors.white,
+                      )
+                    : const Text(
+                        'Upload & continue',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight:
+                              FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
