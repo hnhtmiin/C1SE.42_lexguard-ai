@@ -39,8 +39,7 @@ class _UploadScreenState extends State<UploadScreen> {
 
   // Cho phép chọn cả file tài liệu lẫn ảnh.
   Future<void> _chooseFile() async {
-    final FilePickerResult? result =
-        await FilePicker.platform.pickFiles(
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: [
         'pdf',
@@ -55,12 +54,13 @@ class _UploadScreenState extends State<UploadScreen> {
       return;
     }
 
-    if (result == null ||
-        result.files.single.path == null) {
+    // Người dùng hủy chọn -> danh sách rỗng.
+    if (files.isEmpty || files.first.path == null) {
       return;
     }
 
-    final file = File(result.files.single.path!);
+    final picked = files.first;
+    final file = File(picked.path!);
     final bytes = await file.length();
 
     if (!mounted) {
@@ -79,7 +79,7 @@ class _UploadScreenState extends State<UploadScreen> {
       return;
     }
 
-    final fileName = result.files.single.name;
+    final fileName = picked.name;
     final extension =
         fileName.split('.').last.toLowerCase();
 
