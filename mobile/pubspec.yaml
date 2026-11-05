@@ -40,9 +40,9 @@ dependencies:
   # Định dạng ngày tháng
   intl: ^0.19.0
 
-  # Chọn file
+  # Chọn file (bản 8.x, khớp với upload_screen.dart)
   file_picker: ^13.3.2
-
+  
   # Mở file PDF
   open_filex: ^4.3.4
 

@@ -1,8 +1,9 @@
-"""Schema cho Contract Generation.
+"""Schema cho Contract Generation và Contract Upload.
 
 Nhóm API:
 - GET /api/contract-templates
 - POST /api/contracts/generate
+- POST /api/contracts/upload
 """
 
 from datetime import datetime
@@ -65,3 +66,27 @@ class GenerateContractResponse(BaseModel):
     status: str
     text: str
     expires_at: datetime
+
+
+# =========================================================
+# UPLOAD / LỊCH SỬ (từ nhánh Thanh)
+# =========================================================
+
+class ContractUploadResponse(BaseModel):
+    session_id: str
+    filename: str
+    contract_type: str
+    status: str
+    message: str
+
+
+class ContractSummary(BaseModel):
+    id: str
+    filename: str
+    status: str  # ví dụ: 'HIGH RISK', 'LOW RISK', 'ANALYZING...'
+    created_at: datetime
+
+
+class RecentContractsResponse(BaseModel):
+    success: bool
+    data: list[ContractSummary]
