@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,7 +8,6 @@ import '../services/api_client.dart';
 
 import '../widgets/center_toast.dart';
 import 'change_password_screen.dart';
-import 'login_screen.dart';
 
 enum ForgotPasswordStep { email, otp }
 
@@ -32,11 +33,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   ForgotPasswordStep _step = ForgotPasswordStep.email;
   bool _isSendingOtp = false;
   bool _isVerifyingOtp = false;
+  Timer? _resendTimer;
+  int _countdownSeconds = 0;
 
+  bool get _canResend => _countdownSeconds <= 0 && !_isSendingOtp;
   String get _otpValue => _otpControllers.map((c) => c.text).join();
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _emailController.dispose();
     for (final c in _otpControllers) {
       c.dispose();
@@ -45,6 +50,23 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       f.dispose();
     }
     super.dispose();
+  }
+
+  void _startResendTimer() {
+    _resendTimer?.cancel();
+    setState(() => _countdownSeconds = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_countdownSeconds <= 1) {
+        timer.cancel();
+        setState(() => _countdownSeconds = 0);
+      } else {
+        setState(() => _countdownSeconds--);
+      }
+    });
   }
 
   Future<void> _requestOtp() async {
@@ -58,6 +80,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     try {
       await _service.requestPasswordResetOtp(email);
       if (!mounted) return;
+      _startResendTimer();
       // Hiện thông báo nổi vài giây, đồng thời chuyển sang màn nhập OTP.
       await showCenterToast(
         context,
@@ -365,16 +388,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           const Spacer(),
           Center(
             child: GestureDetector(
-              onTap: () {
-                for (final c in _otpControllers) {
-                  c.clear();
-                }
-                setState(() {});
-                _requestOtp();
-              },
-              child: const Text(
-                'Gửi lại mã',
-                style: TextStyle(color: _primary, fontWeight: FontWeight.w600),
+              onTap: _canResend
+                  ? () {
+                      for (final c in _otpControllers) {
+                        c.clear();
+                      }
+                      setState(() {});
+                      _requestOtp();
+                    }
+                  : null,
+              child: Text(
+                _canResend ? 'Gửi lại mã' : 'Gửi lại mã (${_countdownSeconds}s)',
+                style: TextStyle(
+                  color: _canResend ? _primary : Colors.grey,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),

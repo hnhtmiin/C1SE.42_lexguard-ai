@@ -52,3 +52,4 @@ flutter:
   # hoặc tạm thời thêm dấu # ở đầu hai dòng dưới.
   assets:
     - assets/
+    - .env

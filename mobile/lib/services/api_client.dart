@@ -9,6 +9,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../config/api_config.dart';
+
 class ApiException implements Exception {
   final String code;
   final String message;
@@ -29,8 +31,8 @@ class ApiException implements Exception {
 class ApiClient {
   const ApiClient();
 
-  // Android Emulator: 10.0.2.2 trỏ tới máy Windows đang chạy FastAPI.
-  static const String baseUrl = 'http://10.0.2.2:8000';
+  // URL gốc đọc từ `.env` qua ApiConfig — không hardcode IP ở đây nữa.
+  static String get baseUrl => ApiConfig.baseUrl;
 
   // ---------------- Nhóm dùng package:http (Analysis / Chat) ----------------
 

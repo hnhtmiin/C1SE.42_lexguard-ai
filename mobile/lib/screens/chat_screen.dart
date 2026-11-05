@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../models/analysis.dart';
+import '../services/analysis_service.dart';
 import '../services/api_client.dart';
 import '../services/chat_service.dart';
 import '../widgets/citation_card.dart';
+import 'analyzing_screen.dart';
 import 'legal_article_screen.dart';
 import 'session_expired_screen.dart';
 
@@ -44,10 +46,11 @@ class _ChatScreenState extends State<ChatScreen> {
   List<ChatMessage> _messages = [];
   bool _loading = true;
   bool _sending = false;
+  bool _isReanalyzing = false;
   String? _error;
-  int _remainingQuestions = 0;
+  int? _remainingQuestions; // null = chưa load xong
 
-  bool get _limitReached => _remainingQuestions <= 0;
+  bool get _limitReached => _remainingQuestions != null && _remainingQuestions! <= 0;
   String get _riskLabel => widget.clauseRiskLevel.toUpperCase();
 
   @override
@@ -223,7 +226,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  '$_remainingQuestions/${widget.maxQuestions} questions left',
+                  _remainingQuestions == null
+                      ? '...'
+                      : '$_remainingQuestions/${widget.maxQuestions} questions left',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -342,6 +347,28 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Future<void> _startNewAnalysis() async {
+    if (_isReanalyzing) return;
+    setState(() => _isReanalyzing = true);
+    try {
+      await const AnalysisService().reAnalyze(
+        accessToken: widget.accessToken,
+        sessionId: widget.sessionId,
+      );
+    } catch (_) {
+      // Tiếp tục điều hướng sang màn AnalyzingScreen để thực hiện polling
+    }
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => AnalyzingScreen(
+          sessionId: widget.sessionId,
+          accessToken: widget.accessToken,
+        ),
+      ),
+    );
+  }
+
   Widget _buildLimitReachedCard() {
     return Container(
       width: double.infinity,
@@ -365,42 +392,35 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'for this session. Export the report or start a new analysis to keep going.',
+            'Start a new analysis to keep going.',
             textAlign: TextAlign.center,
             style:
                 TextStyle(color: Color(0xFF8A8A8A), fontSize: 16, height: 1.35),
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () {},
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _ink,
-                    side: const BorderSide(color: Color(0xFFD2CCBC)),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                  child: const Text('Export report'),
-                ),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _isReanalyzing ? null : _startNewAnalysis,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _ink,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+                padding: const EdgeInsets.symmetric(vertical: 16),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _ink,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                  child: const Text('New analysis'),
-                ),
-              ),
-            ],
+              child: _isReanalyzing
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Text(
+                      'New analysis',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+            ),
           ),
         ],
       ),

@@ -32,3 +32,16 @@ def get_legal_chunk(chunk_id: UUID, db: Session = Depends(get_db), _: UUID = Dep
         return service.get_legal_chunk(chunk_id)
     except AppError as err:
         return error_response(err)
+
+
+@router.post("/analysis/{session_id}/re-analyze", status_code=202)
+def re_analyze(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    user_id: UUID = Depends(get_current_user_id),
+):
+    service = AnalysisService(AnalysisRepository(db))
+    try:
+        return service.re_analyze(session_id=session_id, user_id=user_id)
+    except AppError as err:
+        return error_response(err)

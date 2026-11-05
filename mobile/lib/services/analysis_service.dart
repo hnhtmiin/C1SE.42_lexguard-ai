@@ -28,4 +28,14 @@ class AnalysisService {
     );
     return LegalArticle.fromJson(json);
   }
+
+  Future<void> reAnalyze({
+    required String accessToken,
+    required String sessionId,
+  }) async {
+    await _client.postJson(
+      ApiConfig.reAnalyze(sessionId),
+      accessToken: accessToken,
+    );
+  }
 }

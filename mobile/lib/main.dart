@@ -6,6 +6,7 @@
 //   3. Bọc app bằng MultiProvider (lib/providers/) để quản lý trạng thái
 // Xem: docs/03-GIAI-THICH-TUNG-FILE.md
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'screens/forgot_password_screen.dart';
 import 'screens/home_screen.dart';
@@ -13,7 +14,9 @@ import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
+  // Load cấu hình (API_BASE_URL) trước khi dựng UI.
+  await dotenv.load(fileName: '.env');
   runApp(const LexGuardApp());
 }
 

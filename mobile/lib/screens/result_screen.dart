@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../models/analysis.dart';
+import '../widgets/citation_card.dart';
 import '../widgets/risk_badge.dart';
 import 'chat_screen.dart';
+import 'legal_article_screen.dart';
 
 class ResultScreen extends StatelessWidget {
   const ResultScreen({
@@ -45,7 +47,18 @@ class ResultScreen extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: ListView.separated(
+            child: result.clauses.isEmpty
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'Không có điều khoản nào để hiển thị.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Color(0xFF6B6B6B)),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               itemCount: result.clauses.length,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
@@ -89,6 +102,30 @@ class ResultScreen extends StatelessWidget {
                           height: 1.4,
                         ),
                       ),
+                      if (clause.citations.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: clause.citations
+                              .map(
+                                (citation) => CitationCard(
+                                  citation: citation,
+                                  onTap: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => LegalArticleScreen(
+                                          chunkId: citation.legalChunkId,
+                                          accessToken: accessToken,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       SizedBox(
                         width: double.infinity,

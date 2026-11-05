@@ -1,6 +1,6 @@
 """Nhóm 1 — Xác thực: register, login, google, refresh, logout, me, password, delete."""
 
-from fastapi import APIRouter, Depends, HTTPException, status ,Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 from fastapi.responses import JSONResponse
 from app.core.database import get_db
@@ -189,9 +189,13 @@ def google_login(
     )
 
 @router.post("/forgot-password", response_model=MessageResponse, status_code=200)
-def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     service = AuthService(db)
-    service.request_password_reset(payload.email)
+    service.request_password_reset(payload.email, background_tasks=background_tasks)
     return MessageResponse(
         message="Nếu email tồn tại, chúng tôi đã gửi mã xác nhận đặt lại mật khẩu."
     )

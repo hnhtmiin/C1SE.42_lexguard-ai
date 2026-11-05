@@ -9,6 +9,19 @@ from app.models.analysis import MessageRole, SessionStatus
 from app.repositories.analysis_repository import AnalysisRepository
 from app.schemas.analysis import ChatMessageOut, ChatMessagesPageOut, ChatReplyOut, CitationOut
 
+# ---------------------------------------------------------------------------
+# TRẢ LỜI MOCK — dùng tạm khi CHƯA nối LLM/RAG thật.
+# Khi nào llm_service + rag_service hoàn thành thì bỏ 2 hằng này và gọi LLM.
+# Quy ước test:
+#   • Hỏi nội dung LIÊN QUAN điều khoản/luật  -> trả MOCK_LEGAL_ANSWER
+#   • Hỏi KHÔNG liên quan luật                -> trả MOCK_OUT_OF_SCOPE_ANSWER
+# ---------------------------------------------------------------------------
+MOCK_LEGAL_ANSWER = (
+    "Đây là câu trả lời mẫu (dữ liệu AI đang được giả lập): câu hỏi của bạn "
+    "liên quan đến điều khoản đang rà soát và quy định pháp luật liên quan."
+)
+MOCK_OUT_OF_SCOPE_ANSWER = "Câu hỏi của bạn không liên quan đến luật."
+
 
 class ChatService:
     def __init__(self, repo: AnalysisRepository):
@@ -54,7 +67,7 @@ class ChatService:
         message: str,
     ) -> ChatReplyOut:
         self._validate_session(session_id, user_id)
-        clause = self._validate_clause(session_id, clause_id)
+        self._validate_clause(session_id, clause_id)
 
         remaining_before = self._remaining_questions(session_id, clause_id)
         if remaining_before <= 0:
@@ -78,18 +91,20 @@ class ChatService:
         answer: str
         citation_ids: list[str]
 
-        if not valid_citations:
+        if self._is_out_of_scope(message):
+            # Nhánh 2 — câu hỏi KHÔNG liên quan luật: từ chối rõ ràng.
+            answer_status = "OUT_OF_SCOPE"
+            answer = MOCK_OUT_OF_SCOPE_ANSWER
+            citation_ids = []
+        elif not valid_citations:
+            # Liên quan nhưng phiên không có trích dẫn để dựa vào.
             answer_status = "INSUFFICIENT_EVIDENCE"
             answer = "Không đủ căn cứ trong kho luật để trả lời câu hỏi này."
             citation_ids = []
-        elif self._is_out_of_scope(message):
-            answer_status = "OUT_OF_SCOPE"
-            answer = "Câu hỏi này nằm ngoài phạm vi điều khoản đang rà soát."
-            citation_ids = []
         else:
+            # Nhánh 1 — câu hỏi LIÊN QUAN điều khoản/luật: trả câu mẫu.
             answer_status = "ANSWERED"
-            reason = (clause.reason or "").strip()
-            answer = reason or "Dựa trên căn cứ pháp lý hiện có, điều khoản này cần được điều chỉnh để giảm rủi ro."
+            answer = MOCK_LEGAL_ANSWER
             citation_ids = [str(c.legal_chunk_id) for c in valid_citations[:2]]
 
         assistant = self.repo.create_message(
@@ -180,6 +195,23 @@ class ChatService:
 
     @staticmethod
     def _is_out_of_scope(message: str) -> bool:
+        """Phân loại thô (mock): câu hỏi có chứa từ khóa ngoài phạm vi
+        rà soát hợp đồng lao động/thuê nhà hay không.
+
+        Khi nối LLM thật, bước này sẽ được thay bằng phân loại IN_SCOPE/
+        OUT_OF_SCOPE trong prompt (API Contract mục 4B.1).
+        """
         text = message.lower()
-        out_scope_terms = ("ly hôn", "hình sự", "thuế", "đất đai", "thừa kế")
+        out_scope_terms = (
+            "ly hôn",
+            "ly dị",
+            "hôn nhân",
+            "hình sự",
+            "thuế",
+            "đất đai",
+            "bất động sản",
+            "thừa kế",
+            "ma túy",
+            "đánh nhau",
+        )
         return any(term in text for term in out_scope_terms)
