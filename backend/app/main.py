@@ -2,17 +2,18 @@
 
 Sprint hiện tại:
 - Sprint 1: Authentication
-- Sprint 2: Contract Generation
+- Sprint 2: Contract Generation, Analysis, Chat
 
 Xem: docs/thiet-ke/API_CONTRACT_LexGuardAI.md
 """
 
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
-from app.api import auth, contracts
+from app.api import analysis, auth, chat, contracts
 
 
 app = FastAPI(
@@ -23,6 +24,32 @@ app = FastAPI(
     ),
     version="0.1.0-sprint0",
 )
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(_: Request, exc: HTTPException):
+    detail = exc.detail
+    if isinstance(detail, dict) and "code" in detail and "message" in detail:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": {
+                    "code": detail["code"],
+                    "message": detail["message"],
+                    "details": {},
+                }
+            },
+        )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "error": {
+                "code": "HTTP_ERROR",
+                "message": str(detail),
+                "details": {},
+            }
+        },
+    )
 
 
 # ---------- CORS ----------
@@ -57,10 +84,7 @@ def health_check():
     return {
         "status": "ok",
         "service": "lexguard-ai-backend",
-        "environment": os.getenv(
-            "ENVIRONMENT",
-            "development",
-        ),
+        "environment": os.getenv("ENVIRONMENT", "development"),
     }
 
 
@@ -87,6 +111,11 @@ app.include_router(
     tags=["Xác thực"],
 )
 
+# Sprint 2: Analysis (trạng thái/kết quả, xem điều luật) + Chat theo điều khoản.
+# Hai router này tự khai báo đường dẫn đầy đủ.
+app.include_router(analysis.router, tags=["Phân tích"])
+app.include_router(chat.router, tags=["Hỏi đáp"])
+
 
 # ---------- CONTRACT ----------
 #
@@ -104,30 +133,7 @@ app.include_router(
 
 
 # ---------- CÁC ROUTER SPRINT TIẾP THEO ----------
-# Chỉ kích hoạt khi các router tương ứng đã hoàn thành.
-
-# from app.api import analysis, chat, history, admin
-
-# app.include_router(
-#     analysis.router,
-#     prefix="/api/analysis",
-#     tags=["Phân tích"],
-# )
-
-# app.include_router(
-#     chat.router,
-#     prefix="/api/chat",
-#     tags=["Hỏi đáp"],
-# )
-
-# app.include_router(
-#     history.router,
-#     prefix="/api/history",
-#     tags=["Lịch sử"],
-# )
-
-# app.include_router(
-#     admin.router,
-#     prefix="/api/admin",
-#     tags=["Quản trị"],
-# )
+# from app.api import history, admin
+#
+# app.include_router(history.router, prefix="/api/history", tags=["Lịch sử"])
+# app.include_router(admin.router,   prefix="/api/admin",   tags=["Quản trị"])

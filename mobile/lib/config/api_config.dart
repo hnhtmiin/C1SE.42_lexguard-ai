@@ -14,4 +14,19 @@ class ApiConfig {
 
   // --- Auth: Đổi mật khẩu (khi đã đăng nhập) ---
   static const String changePassword = '$apiBaseUrl/auth/password';
+
+  // --- Analysis ---
+  static String analysisBySession(String sessionId) =>
+      '$apiBaseUrl/analysis/$sessionId';
+  static String analysisReport(String sessionId) =>
+      '$apiBaseUrl/analysis/$sessionId/report';
+  static String legalChunkById(String chunkId) =>
+      '$apiBaseUrl/legal-chunks/$chunkId';
+
+  // --- Chat ---
+  static String clauseChat(String sessionId, String clauseId) =>
+      '$apiBaseUrl/analysis/$sessionId/clauses/$clauseId/chat';
+
+  static String clauseMessages(String sessionId, String clauseId) =>
+      '$apiBaseUrl/analysis/$sessionId/clauses/$clauseId/messages';
 }

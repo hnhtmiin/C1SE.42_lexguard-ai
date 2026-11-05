@@ -1,25 +1,37 @@
-// Lớp gọi HTTP dùng chung.
-// Hỗ trợ GET, POST, PATCH, DELETE và tự động gắn Bearer token.
+// Lớp gọi HTTP dùng chung: gắn token, xử lý khuôn lỗi thống nhất.
+//
+// Hai nhóm hàm:
+// - get/post/patch/delete (dart:io, đường dẫn tương đối): dùng cho Auth,
+//   tự gắn Bearer token đã lưu bằng setAccessToken.
+// - getJson/postJson (package:http, URL đầy đủ trong ApiConfig): dùng cho
+//   Analysis và Chat, truyền accessToken từng lần gọi.
 
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
+
 class ApiException implements Exception {
-  final int statusCode;
+  final String code;
   final String message;
+  final Map<String, dynamic> fields;
+  final int? statusCode;
 
   const ApiException({
-    required this.statusCode,
     required this.message,
+    this.code = 'UNKNOWN_ERROR',
+    this.fields = const {},
+    this.statusCode,
   });
 
   @override
-  String toString() => 'ApiException($statusCode): $message';
+  String toString() => message;
 }
 
 class ApiClient {
-  // Android Emulator:
-  // 10.0.2.2 trỏ tới máy Windows đang chạy FastAPI.
+  const ApiClient();
+
+  // Android Emulator: 10.0.2.2 trỏ tới máy Windows đang chạy FastAPI.
   static const String baseUrl = 'http://10.0.2.2:8000';
 
   // Dùng static để mọi ApiClient trong app dùng chung access token.
@@ -34,6 +46,42 @@ class ApiClient {
   }
 
   static String? get accessToken => _accessToken;
+
+  // ---------------- Nhóm dùng package:http (Analysis / Chat) ----------------
+
+  Future<Map<String, dynamic>> getJson(
+    String url, {
+    String? accessToken,
+  }) async {
+    final res = await http.get(
+      Uri.parse(url),
+      headers: _jsonHeaders(accessToken: accessToken),
+    );
+    return _handle(res.statusCode, res.body);
+  }
+
+  Future<Map<String, dynamic>> postJson(
+    String url, {
+    String? accessToken,
+    Map<String, dynamic>? body,
+  }) async {
+    final res = await http.post(
+      Uri.parse(url),
+      headers: _jsonHeaders(accessToken: accessToken),
+      body: jsonEncode(body ?? const {}),
+    );
+    return _handle(res.statusCode, res.body);
+  }
+
+  Map<String, String> _jsonHeaders({String? accessToken}) {
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (accessToken != null && accessToken.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $accessToken';
+    }
+    return headers;
+  }
+
+  // ---------------- Nhóm dùng dart:io (Auth) ----------------
 
   Future<Map<String, dynamic>> get(String path) {
     return _send('GET', path);
@@ -59,10 +107,7 @@ class ApiClient {
     );
   }
 
-  /// Gửi DELETE request.
-  ///
-  /// Dùng cho:
-  /// DELETE /api/auth/me
+  /// Dùng cho: DELETE /api/auth/me
   Future<Map<String, dynamic>> delete(String path) {
     return _send('DELETE', path);
   }
@@ -103,8 +148,9 @@ class ApiClient {
       }
 
       final response = await request.close();
+      final responseBody = await response.transform(utf8.decoder).join();
 
-      return await _parseResponse(response);
+      return _handle(response.statusCode, responseBody);
     } on ApiException {
       rethrow;
     } on SocketException {
@@ -147,49 +193,78 @@ class ApiClient {
     }
   }
 
-  Future<Map<String, dynamic>> _parseResponse(
-    HttpClientResponse response,
-  ) async {
-    final responseBody = await response.transform(utf8.decoder).join();
+  // ---------------- Xử lý response chung ----------------
 
+  Map<String, dynamic> _handle(int status, String body) {
     Map<String, dynamic> data = {};
 
-    // 204 No Content không có response body.
-    if (responseBody.isNotEmpty) {
+    // 204 No Content không có body.
+    if (body.trim().isNotEmpty) {
       try {
-        final decoded = jsonDecode(responseBody);
-
+        final decoded = jsonDecode(body);
         if (decoded is Map<String, dynamic>) {
           data = decoded;
         }
       } catch (_) {
-        throw const ApiException(
-          statusCode: 500,
-          message: 'Server trả về dữ liệu không hợp lệ.',
-        );
+        // Body không phải JSON (lỗi 500 dạng plain text, HTML từ proxy...).
+        if (status < 200 || status >= 300) {
+          throw ApiException(
+            statusCode: status,
+            message:
+                'Máy chủ gặp sự cố ($status). Hãy kiểm tra backend và database đang chạy.',
+          );
+        }
       }
     }
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      String message = 'Có lỗi xảy ra.';
-
-      final detail = data['detail'];
-      final error = data['error'];
-
-      if (detail is String && detail.isNotEmpty) {
-        message = detail;
-      } else if (detail is List && detail.isNotEmpty) {
-        message = detail.first.toString();
-      } else if (error is Map<String, dynamic>) {
-        message = error['message'] as String? ?? message;
-      }
-
-      throw ApiException(
-        statusCode: response.statusCode,
-        message: message,
-      );
+    if (status < 200 || status >= 300) {
+      throw _errorFromMap(status, data);
     }
 
     return data;
   }
+}
+
+/// Chuyển body lỗi thành ApiException.
+/// Chấp nhận khuôn lỗi của dự án {"error": {"code", "message", "details"}}
+/// và khuôn mặc định của FastAPI {"detail": "..."}.
+ApiException parseApiError(int statusCode, String body) {
+  try {
+    final decoded = jsonDecode(body);
+    if (decoded is Map<String, dynamic>) {
+      return _errorFromMap(statusCode, decoded);
+    }
+  } catch (_) {}
+
+  return ApiException(
+    statusCode: statusCode,
+    message: 'Có lỗi xảy ra. Vui lòng thử lại.',
+  );
+}
+
+ApiException _errorFromMap(int statusCode, Map<String, dynamic> data) {
+  final error = data['error'];
+
+  if (error is Map<String, dynamic>) {
+    final details = error['details'];
+    final fields = details is Map<String, dynamic> ? details['fields'] : null;
+
+    return ApiException(
+      statusCode: statusCode,
+      code: (error['code'] as String?) ?? 'UNKNOWN_ERROR',
+      message: (error['message'] as String?) ?? 'Có lỗi xảy ra. Vui lòng thử lại.',
+      fields: fields is Map ? Map<String, dynamic>.from(fields) : const {},
+    );
+  }
+
+  final detail = data['detail'];
+  String message = 'Có lỗi xảy ra.';
+
+  if (detail is String && detail.isNotEmpty) {
+    message = detail;
+  } else if (detail is List && detail.isNotEmpty) {
+    message = detail.first.toString();
+  }
+
+  return ApiException(statusCode: statusCode, message: message);
 }

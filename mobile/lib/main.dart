@@ -10,10 +10,10 @@
 import 'package:flutter/material.dart';
 
 import 'screens/create_contract_screen.dart';
+import 'screens/forgot_password_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
-import 'screens/forgot_password_screen.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -33,10 +33,7 @@ class LexGuardApp extends StatelessWidget {
       routes: {
         '/register': (context) => const RegisterScreen(),
         '/forgot-password': (context) => const ForgotPasswordScreen(),
-
-        // Dùng HomeScreen thật trong screens/home_screen.dart.
         '/home': (context) => const HomeScreen(),
-
         '/create-contract': (context) => const CreateContractScreen(),
       },
     );
