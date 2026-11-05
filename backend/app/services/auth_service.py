@@ -1,26 +1,22 @@
-"""Đăng ký/đăng nhập, cấp và thu hồi token, xử lý tài khoản Google.
+"""Xử lý nghiệp vụ đăng ký, đăng nhập và Google Login."""
 
-TODO (người làm task đăng ký/đăng nhập): thêm register(), login(),
-login_google(), refresh(), logout() theo mục 2.1–2.5 của API Contract.
-
-Nếu file này ĐÃ có code, đừng ghi đè — chỉ thêm 2 phương thức
-request_password_reset() / reset_password() và class AuthError dưới đây vào
-class AuthService đã có (đổi tên constructor cho khớp __init__ đã có sẵn).
-"""
-import hashlib
-import secrets
-from datetime import datetime, timedelta
-
-from passlib.context import CryptContext
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
 
+from app.core.config import settings
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    get_refresh_token_expiry,
+    hash_password,
+    hash_refresh_token,
+    verify_password,
+)
+from app.models.user import AuthProvider, User
 from app.repositories.user_repository import UserRepository
-from app.services.email_service import send_password_reset_otp
-
-RESET_TOKEN_TTL_MINUTES = 15  # đọc từ .env qua core/config.py nếu team đã cấu hình
-
-_pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
+from app.schemas.auth import LoginRequest, RegisterRequest
 
 class AuthError(Exception):
     """Router bắt lỗi này và chuyển thành khuôn lỗi thống nhất (mục 1.5 contract)."""
@@ -37,10 +33,161 @@ def _hash_otp(raw_otp: str, email: str) -> str:
     return hashlib.sha256(f"{email}:{raw_otp}".encode()).hexdigest()
 
 
+
 class AuthService:
+    """Xử lý nghiệp vụ xác thực người dùng."""
+
     def __init__(self, db: Session):
-        self.db = db
-        self.repo = UserRepository(db)
+        self.repository = UserRepository(db)
+
+    def register(self, request: RegisterRequest) -> User:
+        email = request.email.strip().lower()
+
+        existing_user = self.repository.get_by_email(email)
+
+        if existing_user is not None:
+            raise ValueError("EMAIL_ALREADY_EXISTS")
+
+        password_hash = hash_password(request.password)
+
+        try:
+            user = self.repository.create_local_user(
+                email=email,
+                password_hash=password_hash,
+            )
+        except IntegrityError:
+            self.repository.db.rollback()
+            raise ValueError("EMAIL_ALREADY_EXISTS")
+
+        self.repository.db.commit()
+        self.repository.db.refresh(user)
+
+        return user
+
+    def login(self, request: LoginRequest) -> dict:
+        email = request.email.strip().lower()
+
+        user = self.repository.get_by_email(email)
+
+        if user is None:
+            raise ValueError("INVALID_CREDENTIALS")
+
+        if not user.is_active:
+            raise ValueError("FORBIDDEN")
+
+        if not user.password_hash:
+            raise ValueError("INVALID_CREDENTIALS")
+
+        if not verify_password(
+            request.password,
+            user.password_hash,
+        ):
+            raise ValueError("INVALID_CREDENTIALS")
+
+        return self._create_token_pair(user)
+
+    def google_login(self, google_id_token: str) -> dict:
+        """
+        Xác thực Google ID token, sau đó tìm hoặc tạo tài khoản Google.
+        """
+
+        if not settings.GOOGLE_CLIENT_ID:
+            raise ValueError("GOOGLE_AUTH_NOT_CONFIGURED")
+
+        try:
+            google_user = id_token.verify_oauth2_token(
+                google_id_token,
+                google_requests.Request(),
+                settings.GOOGLE_CLIENT_ID,
+            )
+        except ValueError:
+            raise ValueError("INVALID_GOOGLE_TOKEN")
+
+        google_sub = google_user.get("sub")
+        email = google_user.get("email")
+        email_verified = google_user.get("email_verified")
+
+        if not google_sub:
+            raise ValueError("INVALID_GOOGLE_TOKEN")
+
+        if not email:
+            raise ValueError("GOOGLE_EMAIL_NOT_FOUND")
+
+        if email_verified is not True:
+            raise ValueError("GOOGLE_EMAIL_NOT_VERIFIED")
+
+        email = email.strip().lower()
+
+        # 1. Tìm theo Google provider_user_id.
+        user = self.repository.get_by_provider_user_id(
+            provider_user_id=google_sub,
+            auth_provider=AuthProvider.google,
+        )
+
+        if user is not None:
+            if not user.is_active:
+                raise ValueError("FORBIDDEN")
+
+            return self._create_token_pair(user)
+
+        # 2. Kiểm tra email đã tồn tại trong hệ thống.
+        existing_user = self.repository.get_by_email(email)
+
+        if existing_user is not None:
+            # Không tự động liên kết Google với tài khoản local.
+            raise ValueError("GOOGLE_EMAIL_ALREADY_EXISTS")
+
+        # 3. Tạo tài khoản Google mới.
+        try:
+            user = self.repository.create_google_user(
+                email=email,
+                provider_user_id=google_sub,
+            )
+        except IntegrityError:
+            self.repository.db.rollback()
+
+            # Trường hợp request đồng thời tạo cùng Google account.
+            user = self.repository.get_by_provider_user_id(
+                provider_user_id=google_sub,
+                auth_provider=AuthProvider.google,
+            )
+
+            if user is None:
+                raise ValueError("GOOGLE_ACCOUNT_ALREADY_EXISTS")
+
+        self.repository.db.commit()
+        self.repository.db.refresh(user)
+
+        return self._create_token_pair(user)
+
+    def _create_token_pair(self, user: User) -> dict:
+        """Tạo access token + refresh token cho user."""
+
+        access_token = create_access_token(
+            subject=str(user.id),
+            extra_claims={
+                "role": user.role.value,
+            },
+        )
+
+        refresh_token = create_refresh_token()
+        refresh_token_hash = hash_refresh_token(refresh_token)
+        refresh_token_expiry = get_refresh_token_expiry()
+
+        self.repository.create_refresh_token(
+            user_id=str(user.id),
+            token_hash=refresh_token_hash,
+            expires_at=refresh_token_expiry,
+        )
+
+        self.repository.db.commit()
+
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "expires_in": settings.ACCESS_TOKEN_MINUTES * 60,
+            "user": user,
+        }
 
     def verify_reset_otp(self, email: str, code: str) -> None:
         token_hash = _hash_otp(code, email)

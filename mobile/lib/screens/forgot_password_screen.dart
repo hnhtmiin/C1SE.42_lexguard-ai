@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/auth_service.dart';
+import '../services/api_client.dart';
+
 import '../widgets/center_toast.dart';
 import 'change_password_screen.dart';
 import 'login_screen.dart';
@@ -25,7 +27,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   List.generate(6, (_) => TextEditingController());
   final List<FocusNode> _otpFocusNodes = List.generate(6, (_) => FocusNode());
 
-  final _service = const AuthService();
+  final _service = AuthService();
 
   ForgotPasswordStep _step = ForgotPasswordStep.email;
   bool _isSendingOtp = false;

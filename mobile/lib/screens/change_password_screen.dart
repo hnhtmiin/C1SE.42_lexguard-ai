@@ -5,7 +5,7 @@
 //      → truyền `email` + `otp` (đã xác thực OTP thật ở màn trước)
 //        → ẩn ô "mật khẩu hiện tại"
 import 'package:flutter/material.dart';
-
+import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../widgets/center_toast.dart';
 import 'login_screen.dart';
@@ -38,7 +38,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   static const _primary = Color(0xFF1B2D4E);
   static const _bg = Color(0xFFF4F2EE);
 
-  final _service = const AuthService();
+  final _service =  AuthService();
   final _currentController = TextEditingController();
   final _newController = TextEditingController();
   final _confirmController = TextEditingController();
@@ -98,7 +98,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         Navigator.of(context).pop();
       } else {
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const loginScreen()),
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
               (route) => false,
         );
       }

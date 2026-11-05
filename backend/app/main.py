@@ -9,16 +9,37 @@ Xem: docs/thiet-ke/API_CONTRACT_LexGuardAI.md
 
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
-from app.api import auth
+from app.api import analysis, auth, chat
 
 app = FastAPI(
     title="LexGuard AI API",
     description="Phân tích rủi ro hợp đồng lao động / thuê nhà theo pháp luật Việt Nam.",
     version="0.1.0-sprint0",
 )
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(_: Request, exc: HTTPException):
+    detail = exc.detail
+    if isinstance(detail, dict) and "code" in detail and "message" in detail:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": {"code": detail["code"], "message": detail["message"], "details": {}}},
+        )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "error": {
+                "code": "HTTP_ERROR",
+                "message": str(detail),
+                "details": {},
+            }
+        },
+    )
 
 # ---------- CORS ----------
 # Cho phép app di động và web admin gọi vào server.
@@ -59,15 +80,17 @@ def root():
     }
 
 
-# ---------- GẮN ROUTER (Sprint 1 trở đi) ----------
-# Khi đã viết xong router trong app/api/, bỏ dấu # ở dòng tương ứng.
-# Tiền tố /api đã được quy định trong API Contract, không tự đổi.
+# ---------- GẮN ROUTER ----------
+# Sprint 1: Authentication.
+# Sprint 2: Analysis (trạng thái/kết quả, xem điều luật) + Chat theo điều khoản.
+# Các router còn lại bật dần khi hoàn thành.
+app.include_router(auth.router, prefix="/api/auth", tags=["Xác thực"])
+app.include_router(analysis.router, tags=["Phân tích"])
+app.include_router(chat.router, tags=["Hỏi đáp"])
+
+# ---------- CÁC ROUTER SPRINT TIẾP THEO ----------
+# from app.api import contracts, history, admin
 #
-#from app.api import auth , contracts, analysis, chat, history, admin
-#
-app.include_router(auth.router)
 # app.include_router(contracts.router, prefix="/api/contracts", tags=["Hợp đồng"])
-# app.include_router(analysis.router,  prefix="/api/analysis",  tags=["Phân tích"])
-# app.include_router(chat.router,      prefix="/api/chat",      tags=["Hỏi đáp"])
 # app.include_router(history.router,   prefix="/api/history",   tags=["Lịch sử"])
 # app.include_router(admin.router,     prefix="/api/admin",     tags=["Quản trị"])

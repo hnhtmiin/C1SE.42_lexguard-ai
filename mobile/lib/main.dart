@@ -1,15 +1,17 @@
 // Điểm khởi động ứng dụng Flutter: khai báo route và theme.
 //
-// SPRINT 0 — Đây mới là KHUNG TỐI THIỂU để `flutter run` chạy được.
-// Màn hình dưới đây chỉ để xác nhận cài đặt thành công, sẽ bị thay thế ở Sprint 1.
-//
 // Nhiệm vụ Sprint 1 trở đi:
 //   1. Viết code trong lib/screens/ (mỗi file một màn hình)
 //   2. Thay `home:` bằng `routes:` trỏ tới các màn hình thật
 //   3. Bọc app bằng MultiProvider (lib/providers/) để quản lý trạng thái
 // Xem: docs/03-GIAI-THICH-TUNG-FILE.md
-import 'screens/forgot_password_screen.dart';
 import 'package:flutter/material.dart';
+
+import 'screens/forgot_password_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
+import 'screens/register_screen.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   runApp(const LexGuardApp());
@@ -23,14 +25,24 @@ class LexGuardApp extends StatelessWidget {
     return MaterialApp(
       title: 'LexGuard AI',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1E5EFF)),
-        useMaterial3: true,
-      ),
-      // TODO (Sprint 1): thay bằng LoginScreen / HomeScreen thật
-      home: const ForgotPasswordScreen(),
+
+      // Dùng theme chung của LexGuard AI.
+      theme: AppTheme.light(),
+
+      // Màn hình đầu tiên khi mở app.
+      home: const LoginScreen(),
+
+      // Các route của ứng dụng.
+      routes: {
+        // Register screen đã được triển khai.
+        '/register': (context) => const RegisterScreen(),
+
+        // Quên mật khẩu (gửi OTP + đặt lại mật khẩu).
+        '/forgot-password': (context) => const ForgotPasswordScreen(),
+
+        // Trang chủ (tạm) — có nút mở màn Chat để kiểm thử luồng.
+        '/home': (context) => const HomeScreen(),
+      },
     );
   }
 }
-
-

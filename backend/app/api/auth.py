@@ -1,38 +1,192 @@
 """Nhóm 1 — Xác thực: register, login, google, refresh, logout, me, password, delete."""
-"""8 endpoint xác thực: đăng ký, đăng nhập, đăng nhập Google, làm mới token,
-đăng xuất, xem thông tin, đổi mật khẩu, xoá tài khoản.
 
-+ Đề xuất thêm 2 endpoint quên mật khẩu (mục 2.9/2.10 — xem
-docs/CONTRACT_ADDENDUM_forgot_password.md, chờ 3 nhóm duyệt trước khi ghi
-chính thức vào API_CONTRACT_LexGuardAI.md v1.6).
-
-Nếu file này ĐÃ có `router = APIRouter(...)` và các route khác, đừng ghi đè —
-chỉ thêm 2 hàm forgot_password() / reset_password() dưới đây vào cuối file,
-dùng lại đúng biến `router` đã có.
-"""
-from fastapi import APIRouter, Depends, Response
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, HTTPException, status ,Response
 from sqlalchemy.orm import Session
-
+from fastapi.responses import JSONResponse
 from app.core.database import get_db
 from app.schemas.auth import (
-                            ForgotPasswordRequest, MessageResponse, ResetPasswordRequest,
-                             VerifyResetOtpRequest,
-                         )
-from app.services.auth_service import AuthError, AuthService
+    GoogleLoginRequest,
+    LoginRequest,
+    RegisterRequest,
+    RegisterResponse,
+    TokenResponse,
+    UserResponse,
+    ForgotPasswordRequest, MessageResponse, ResetPasswordRequest,
+                                 VerifyResetOtpRequest,
+)
+from app.services.auth_service import AuthService,AuthError
 
-router = APIRouter(prefix="/api/auth", tags=["auth"])
 
-# TODO (người làm task đăng ký/đăng nhập): thêm các route sau theo mục 2.1–2.8:
-#   POST   /register        (2.1)
-#   POST   /login            (2.2)
-#   POST   /google           (2.3)
-#   POST   /refresh          (2.4)
-#   POST   /logout           (2.5)
-#   GET    /me                (2.6)
-#   PATCH  /password         (2.7)
-#   DELETE /me                (2.8)
+router = APIRouter()
 
+
+@router.post(
+    "/register",
+    response_model=RegisterResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def register(
+    request: RegisterRequest,
+    db: Session = Depends(get_db),
+):
+    service = AuthService(db)
+
+    try:
+        user = service.register(request)
+
+    except ValueError as exc:
+        if str(exc) == "EMAIL_ALREADY_EXISTS":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email đã được sử dụng.",
+            )
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        )
+
+    return RegisterResponse(
+        id=str(user.id),
+        email=user.email,
+        role=user.role.value,
+        message="Đăng ký tài khoản thành công.",
+    )
+
+
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+)
+def login(
+    request: LoginRequest,
+    db: Session = Depends(get_db),
+):
+    service = AuthService(db)
+
+    try:
+        result = service.login(request)
+
+    except ValueError as exc:
+        error_code = str(exc)
+
+        if error_code == "INVALID_CREDENTIALS":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Email hoặc mật khẩu không chính xác.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        if error_code == "FORBIDDEN":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tài khoản đã bị vô hiệu hóa.",
+            )
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=error_code,
+        )
+
+    user = result["user"]
+
+    return TokenResponse(
+        access_token=result["access_token"],
+        refresh_token=result["refresh_token"],
+        token_type="bearer",
+        expires_in=result["expires_in"],
+        user=UserResponse(
+            id=str(user.id),
+            email=user.email,
+            role=user.role.value,
+            is_active=user.is_active,
+        ),
+    )
+
+
+@router.post(
+    "/google",
+    response_model=TokenResponse,
+)
+def google_login(
+    request: GoogleLoginRequest,
+    db: Session = Depends(get_db),
+):
+    service = AuthService(db)
+
+    try:
+        result = service.google_login(
+            request.id_token,
+        )
+
+    except ValueError as exc:
+        error_code = str(exc)
+
+        if error_code == "INVALID_GOOGLE_TOKEN":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Google ID token không hợp lệ hoặc đã hết hạn.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        if error_code == "GOOGLE_EMAIL_NOT_FOUND":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Không lấy được email từ tài khoản Google.",
+            )
+
+        if error_code == "GOOGLE_EMAIL_NOT_VERIFIED":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Email Google chưa được xác thực.",
+            )
+
+        if error_code == "GOOGLE_EMAIL_ALREADY_EXISTS":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Email Google đã tồn tại dưới dạng tài khoản "
+                    "đăng ký bằng email và mật khẩu."
+                ),
+            )
+
+        if error_code == "GOOGLE_ACCOUNT_ALREADY_EXISTS":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Tài khoản Google đã tồn tại.",
+            )
+
+        if error_code == "GOOGLE_AUTH_NOT_CONFIGURED":
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Google Login chưa được cấu hình trên Backend.",
+            )
+
+        if error_code == "FORBIDDEN":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tài khoản đã bị vô hiệu hóa.",
+            )
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=error_code,
+        )
+
+    user = result["user"]
+
+    return TokenResponse(
+        access_token=result["access_token"],
+        refresh_token=result["refresh_token"],
+        token_type="bearer",
+        expires_in=result["expires_in"],
+        user=UserResponse(
+            id=str(user.id),
+            email=user.email,
+            role=user.role.value,
+            is_active=user.is_active,
+        ),
+    )
 
 @router.post("/forgot-password", response_model=MessageResponse, status_code=200)
 def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
