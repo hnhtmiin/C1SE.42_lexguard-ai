@@ -90,3 +90,23 @@ class LegalChunkOut(BaseModel):
     content: str
     effective_date: str | None = None
     source: str | None = None
+
+class AdminAnalysisItemOut(BaseModel):
+    session_id: UUID
+    contract_type: str
+    source_type: str
+    status: str
+    created_at: datetime
+    completed_at: datetime | None = None
+    total_clauses: int
+    high_risk: int
+    medium_risk: int
+    low_risk: int
+
+
+class AdminAnalysisListOut(BaseModel):
+    items: list[AdminAnalysisItemOut]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int

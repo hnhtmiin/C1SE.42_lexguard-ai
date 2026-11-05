@@ -33,6 +33,40 @@ class UserRepository:
         statement = select(User).where(User.id == user_id)
         return self.db.scalar(statement)
 
+    def list_admin_accounts(
+        self,
+        *,
+        page: int,
+        page_size: int,
+        search: str | None = None,
+        role: UserRole | None = None,
+        is_active: bool | None = None,
+    ):
+        """List user accounts for administrator management."""
+
+        query = self.db.query(User)
+
+        if search:
+            query = query.filter(User.email.ilike(f"%{search.strip()}%"))
+
+        if role is not None:
+            query = query.filter(User.role == role)
+
+        if is_active is not None:
+            query = query.filter(User.is_active == is_active)
+
+        total = query.count()
+
+        items = (
+            query
+            .order_by(User.created_at.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+            .all()
+        )
+
+        return items, total
+
     def get_by_provider_user_id(
         self,
         provider_user_id: str,

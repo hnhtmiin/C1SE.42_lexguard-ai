@@ -1,11 +1,5 @@
-"""Điểm khởi động FastAPI: khai báo app, gắn router, middleware CORS.
 
-Sprint hiện tại:
-- Sprint 1: Authentication
-- Sprint 2: Contract Generation, Analysis, Chat
-
-Xem: docs/thiet-ke/API_CONTRACT_LexGuardAI.md
-"""
+"""Main FastAPI application."""
 
 import os
 
@@ -13,14 +7,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import analysis, auth, chat, contracts
+from app.api import admin, analysis, auth, chat, contracts
 
 
 app = FastAPI(
     title="LexGuard AI API",
     description=(
-        "Phân tích rủi ro hợp đồng lao động / thuê nhà "
-        "theo pháp luật Việt Nam."
+        "Analyze risks in Vietnamese labor and rental contracts "
+        "according to Vietnamese law."
     ),
     version="0.1.0-sprint0",
 )
@@ -29,6 +23,7 @@ app = FastAPI(
 @app.exception_handler(HTTPException)
 async def http_exception_handler(_: Request, exc: HTTPException):
     detail = exc.detail
+
     if isinstance(detail, dict) and "code" in detail and "message" in detail:
         return JSONResponse(
             status_code=exc.status_code,
@@ -40,6 +35,7 @@ async def http_exception_handler(_: Request, exc: HTTPException):
                 }
             },
         )
+
     return JSONResponse(
         status_code=exc.status_code,
         content={
@@ -53,9 +49,6 @@ async def http_exception_handler(_: Request, exc: HTTPException):
 
 
 # ---------- CORS ----------
-# Cho phép app di động và web admin gọi vào server.
-# Danh sách địa chỉ đọc từ biến CORS_ORIGINS trong file .env.
-# Nhiều địa chỉ được ngăn cách bằng dấu phẩy.
 
 cors_origins = os.getenv(
     "CORS_ORIGINS",
@@ -75,12 +68,10 @@ app.add_middleware(
 )
 
 
-# ---------- ENDPOINT KIỂM TRA SỨC KHỎE ----------
+# ---------- HEALTH CHECK ----------
 
-@app.get("/health", tags=["Hệ thống"])
+@app.get("/health", tags=["System"])
 def health_check():
-    """Kiểm tra server còn hoạt động không."""
-
     return {
         "status": "ok",
         "service": "lexguard-ai-backend",
@@ -88,52 +79,48 @@ def health_check():
     }
 
 
-@app.get("/", tags=["Hệ thống"])
+@app.get("/", tags=["System"])
 def root():
-    """Trang gốc — chỉ đường tới tài liệu API."""
-
     return {
-        "message": (
-            "LexGuard AI backend đang chạy. "
-            "Mở /docs để xem tài liệu API."
-        ),
+        "message": "LexGuard AI backend is running.",
         "docs": "/docs",
     }
 
 
-# ---------- GẮN ROUTER ----------
+# ---------- AUTHENTICATION ----------
 
-# Sprint 1: Authentication
-# auth.router không khai báo prefix, vì vậy prefix được khai báo tại đây.
 app.include_router(
     auth.router,
     prefix="/api/auth",
-    tags=["Xác thực"],
+    tags=["Authentication"],
 )
 
-# Sprint 2: Analysis (trạng thái/kết quả, xem điều luật) + Chat theo điều khoản.
-# Hai router này tự khai báo đường dẫn đầy đủ.
-app.include_router(analysis.router, tags=["Phân tích"])
-app.include_router(chat.router, tags=["Hỏi đáp"])
+
+# ---------- ANALYSIS AND CHAT ----------
+
+app.include_router(
+    analysis.router,
+    tags=["analysis"],
+)
+
+app.include_router(
+    chat.router,
+    tags=["chat"],
+)
 
 
 # ---------- CONTRACT ----------
-#
-# API Contract hiện tại quy định:
-#   GET  /api/contract-templates
-#   POST /api/contracts/generate
-#
-# Vì hai endpoint có prefix khác nhau,
-# router được gắn tại /api thay vì /api/contracts.
+
 app.include_router(
     contracts.router,
     prefix="/api",
-    tags=["Hợp đồng"],
+    tags=["Contracts"],
 )
 
 
-# ---------- CÁC ROUTER SPRINT TIẾP THEO ----------
-# from app.api import history, admin
-#
-# app.include_router(history.router, prefix="/api/history", tags=["Lịch sử"])
-# app.include_router(admin.router,   prefix="/api/admin",   tags=["Quản trị"])
+# ---------- ADMIN STATISTICS ----------
+
+app.include_router(
+    admin.router,
+    tags=["Admin Statistics"],
+)

@@ -4,10 +4,17 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import func
+from sqlalchemy import case, cast, func, String
 from sqlalchemy.orm import Session
 
-from app.models.analysis import AnalysisClause, AnalysisMessage, AnalysisSession, ClauseCitation, MessageRole
+from app.models.analysis import (
+    AnalysisClause,
+    AnalysisMessage,
+    AnalysisSession,
+    ClauseCitation,
+    MessageRole,
+    RiskLevel,
+)
 from app.models.legal import LegalChunk, LegalDocument
 
 
@@ -126,3 +133,89 @@ class AnalysisRepository:
             .filter(LegalChunk.id == chunk_id)
             .first()
         )
+
+    def list_admin_analyses(
+        self,
+        *,
+        page: int,
+        page_size: int,
+        search: str | None = None,
+        status: str | None = None,
+        contract_type: str | None = None,
+    ):
+        """List analysis sessions with anonymous clause risk statistics."""
+
+        clause_stats = (
+            self.db.query(
+                AnalysisClause.session_id.label("session_id"),
+                func.count(AnalysisClause.id).label("total_clauses"),
+                func.sum(
+                    case(
+                        (AnalysisClause.risk_level == RiskLevel.HIGH, 1),
+                        else_=0,
+                    )
+                ).label("high_risk"),
+                func.sum(
+                    case(
+                        (AnalysisClause.risk_level == RiskLevel.MEDIUM, 1),
+                        else_=0,
+                    )
+                ).label("medium_risk"),
+                func.sum(
+                    case(
+                        (AnalysisClause.risk_level == RiskLevel.LOW, 1),
+                        else_=0,
+                    )
+                ).label("low_risk"),
+            )
+            .group_by(AnalysisClause.session_id)
+            .subquery()
+        )
+
+        query = (
+            self.db.query(
+                AnalysisSession,
+                func.coalesce(clause_stats.c.total_clauses, 0).label(
+                    "total_clauses"
+                ),
+                func.coalesce(clause_stats.c.high_risk, 0).label(
+                    "high_risk"
+                ),
+                func.coalesce(clause_stats.c.medium_risk, 0).label(
+                    "medium_risk"
+                ),
+                func.coalesce(clause_stats.c.low_risk, 0).label(
+                    "low_risk"
+                ),
+            )
+            .outerjoin(
+                clause_stats,
+                AnalysisSession.id == clause_stats.c.session_id,
+            )
+        )
+
+        if search:
+            query = query.filter(
+                cast(AnalysisSession.id, String).ilike(
+                    f"%{search.strip()}%"
+                )
+            )
+
+        if status:
+            query = query.filter(AnalysisSession.status == status)
+
+        if contract_type:
+            query = query.filter(
+                AnalysisSession.contract_type == contract_type
+            )
+
+        total = query.count()
+
+        rows = (
+            query.order_by(AnalysisSession.created_at.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+            .all()
+        )
+
+        return rows, total
