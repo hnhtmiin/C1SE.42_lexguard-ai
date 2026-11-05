@@ -1,0 +1,118 @@
+{
+  "contract_id": "lao_dong_04",
+  "contract_type": "labor",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Công việc: Bên B làm công nhân đóng gói tại xưởng sản xuất trong Khu công nghiệp Tân Tạo, quận Bình Tân.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 21"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Thời giờ làm việc: 10 giờ/ngày, 52 giờ/tuần.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 105"
+        }
+      ],
+      "expected_risk": "HIGH",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 105 quy định tối đa 8 giờ/ngày và 48 giờ/tuần"
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Tiền lương làm thêm giờ: trả bằng 100% tiền lương của ngày làm việc bình thường.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 98"
+        }
+      ],
+      "expected_risk": "HIGH",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 98 yêu cầu tối thiểu 150% vào ngày thường"
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Mức lương: 4.200.000 đồng/tháng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 91"
+        }
+      ],
+      "expected_risk": "HIGH",
+      "co_vi_pham": true,
+      "ghi_chu": "thấp hơn mức lương tối thiểu vùng"
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Kỳ hạn trả lương: Bên A có thể trả chậm tối đa 45 ngày so với kỳ hạn đã thỏa thuận.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 95"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 95 yêu cầu trả lương đầy đủ, đúng hạn"
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Trường hợp phải ngừng việc vì lỗi của Bên A, Bên B không được trả lương cho thời gian ngừng việc.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 99"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 99: ngừng việc do lỗi người sử dụng lao động thì phải trả đủ lương"
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Thời gian thử việc: 06 ngày làm việc.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 25"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Loại hợp đồng: Hợp đồng lao động xác định thời hạn 36 tháng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 20"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Nghỉ hằng năm: Bên B được nghỉ 12 ngày làm việc mỗi năm.",
+      "expected": [],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": "Điều 113 Bộ luật Lao động chưa có trong kho hiện tại"
+    }
+  ]
+}

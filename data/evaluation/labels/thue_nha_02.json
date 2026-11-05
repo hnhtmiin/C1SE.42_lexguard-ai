@@ -1,0 +1,131 @@
+{
+  "contract_id": "thue_nha_02",
+  "contract_type": "lease",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Bên A cho Bên B thuê nhà ở tại số 45/2 đường Lê Văn Việt, quận 9, thành phố Hồ Chí Minh.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 472"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Bên B được tự do cho thuê lại nhà ở cho người khác mà không cần sự đồng ý của Bên A.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 475"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 475: bên thuê chỉ được cho thuê lại khi được bên cho thuê đồng ý"
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Giá thuê: 6.500.000 đồng/tháng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 473"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Thời hạn thuê: 24 tháng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 474"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Khi nhà bị dột hoặc hư hỏng kết cấu, Bên A không có trách nhiệm sửa chữa.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 477"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 477: bên cho thuê phải bảo đảm giá trị sử dụng của tài sản thuê"
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Bên B có nghĩa vụ bảo quản nhà ở và các trang thiết bị đi kèm.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 479"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Bên B sử dụng nhà ở đúng mục đích là để ở.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 480"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Bên B trả tiền thuê đầy đủ, đúng kỳ hạn vào ngày 01 hằng tháng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 481"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Hết thời hạn thuê, Bên B trả lại nhà ở trong tình trạng bình thường.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 482"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 10,
+      "content": "Điều 10. Bên nào vi phạm hợp đồng phải chịu phạt 02 tháng tiền thuê.",
+      "expected": [],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": "phạt vi phạm hợp đồng theo Điều 418 Bộ luật Dân sự, chưa có trong kho hiện tại"
+    }
+  ]
+}

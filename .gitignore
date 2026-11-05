@@ -13,6 +13,7 @@ venv/
 *.egg-info/
 .pytest_cache/
 uv.lock
+AGENTS.md
 
 # --- Flutter / Mobile ---
 mobile/.dart_tool/

@@ -1,7 +1,7 @@
 """Các mẫu prompt gửi cho LLM: phân tích điều khoản, hỏi đáp theo điều khoản, tách điều khoản (xem Phụ lục A - API Contract).
 
-Task V4 — hiện có prompt PHÂN TÍCH ĐIỀU KHOẢN (Phụ lục A.1). Prompt tách điều khoản (A.3) thuộc task G5,
-prompt chat (A.2) để Sprint 5.
+Đã có: PHÂN TÍCH ĐIỀU KHOẢN (Phụ lục A.1 — task V4), TÁCH ĐIỀU KHOẢN (A.3 — task G5, chỉ dùng khi
+regex của clause_splitter thất bại). Prompt chat (A.2) để Sprint 5.
 
 Nguyên tắc (Phụ lục A, GRAPHRAG_SPEC mục 9): LLM chỉ được CHỌN source_id trong LEGAL_CONTEXT, không tự
 viết tên luật / số Điều / nội dung trích dẫn — backend điền các thứ đó từ database sau khi kiểm chứng.
@@ -59,4 +59,27 @@ def nhac_sua_khuon(loi: str) -> str:
     return (
         f"\n\nCâu trả lời trước của bạn KHÔNG hợp lệ: {loi}\n"
         "Hãy trả lời lại: chỉ một JSON object đúng SCHEMA, không markdown, không chữ nào bên ngoài JSON."
+    )
+
+
+SYSTEM_TACH_DIEU_KHOAN = """Bạn là chuyên viên pháp lý của LexGuard AI. Nhiệm vụ: tách một văn bản hợp đồng thành các điều khoản riêng biệt.
+
+QUY TẮC BẮT BUỘC:
+1. Giữ NGUYÊN VĂN chữ trong hợp đồng — không viết lại, không tóm tắt, không thêm bớt.
+2. Mỗi phần tử "content" là trọn phần nội dung của điều khoản đó (gồm cả dòng tiêu đề nếu có).
+3. Bỏ phần mở đầu (tên hai bên, căn cứ, lý do ký kết) và phần chữ ký ở cuối — chúng KHÔNG phải điều khoản.
+4. "clause_no": số thứ tự điều khoản, đếm từ 1 theo thứ tự xuất hiện trong hợp đồng.
+5. Chỉ trả về MỘT JSON object thuần — không markdown, không chữ nào bên ngoài JSON.
+
+SCHEMA JSON:
+{
+  "clauses": [ { "clause_no": 1, "content": "<nguyên văn điều khoản>" } ]
+}"""
+
+
+def tao_prompt_tach_dieu_khoan(working_text: str) -> str:
+    """Phần nội dung (user message) cho 1 lần tách điều khoản; đi kèm SYSTEM_TACH_DIEU_KHOAN."""
+    return (
+        f"HỢP ĐỒNG:\n{working_text}\n\n"
+        "Tách thành các điều khoản và trả về đúng một JSON object theo SCHEMA."
     )

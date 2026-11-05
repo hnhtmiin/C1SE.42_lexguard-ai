@@ -1,0 +1,144 @@
+{
+  "contract_id": "thue_nha_05",
+  "contract_type": "lease",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Bên A cho Bên B thuê nhà xưởng tại lô B5 Khu công nghiệp Long Hậu, huyện Cần Giuộc, tỉnh Long An.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 472"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Giá thuê: 60.000.000 đồng/tháng, điều chỉnh tăng không quá 10% mỗi năm.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 473"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Thời hạn thuê: 36 tháng; hai bên thỏa thuận gia hạn khi hết hạn.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 474"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Bên A giao nhà xưởng cho Bên B đúng thời hạn, kèm bản vẽ và giấy tờ liên quan.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 476"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Bên A có trách nhiệm sửa chữa các hư hỏng lớn về kết cấu trong thời hạn thuê.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 477"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Bên A cam kết có quyền cho thuê nhà xưởng và bảo đảm quyền sử dụng cho Bên B.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 478"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Bên B có nghĩa vụ bảo quản nhà xưởng, không đục phá kết cấu chịu lực.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 479"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Bên B sử dụng nhà xưởng đúng công dụng để sản xuất cơ khí.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 480"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Bên B trả tiền thuê vào ngày 05 hằng tháng; chậm quá 15 ngày thì Bên A có quyền đơn phương chấm dứt hợp đồng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 481"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 10,
+      "content": "Điều 10. Nếu Bên A chuyển nhượng nhà xưởng cho người khác, Bên B tiếp tục trả tiền thuê cho chủ sở hữu mới.",
+      "expected": [],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": "chuyển nhượng tài sản đang cho thuê (Điều 486 Bộ luật Dân sự) chưa có trong kho hiện tại"
+    },
+    {
+      "clause_no": 11,
+      "content": "Điều 11. Hết thời hạn thuê, Bên B trả lại nhà xưởng trong tình trạng đã thỏa thuận.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 482"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    }
+  ]
+}

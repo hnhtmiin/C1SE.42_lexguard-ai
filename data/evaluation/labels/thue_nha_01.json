@@ -1,0 +1,144 @@
+{
+  "contract_id": "thue_nha_01",
+  "contract_type": "lease",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Bên A cho Bên B thuê căn hộ số 1205 tại tòa nhà Sunrise, phường Dịch Vọng, quận Cầu Giấy, thành phố Hà Nội.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 472"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Giá thuê: 8.000.000 đồng/tháng, do hai bên thỏa thuận và cố định trong suốt thời hạn thuê.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 473"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Thời hạn thuê: 12 tháng, kể từ ngày 01/02/2026 đến ngày 31/01/2027.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 474"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Bên A giao căn hộ cho Bên B đúng thời hạn, đúng hiện trạng, kèm danh mục nội thất đã liệt kê.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 476"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Bên A bảo đảm quyền sử dụng căn hộ cho Bên B trong suốt thời hạn thuê.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 478"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Bên B có nghĩa vụ bảo quản căn hộ như tài sản của chính mình.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 479"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Bên B sử dụng căn hộ đúng công dụng là để ở, không sử dụng vào mục đích khác.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 480"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Bên B trả tiền thuê đầy đủ, đúng kỳ hạn vào ngày 05 hằng tháng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 481"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Hết thời hạn thuê, Bên B trả lại căn hộ cho Bên A theo đúng hiện trạng đã nhận.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 482"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 10,
+      "content": "Điều 10. Bên B không được cho thuê lại căn hộ nếu không có sự đồng ý bằng văn bản của Bên A.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 475"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 11,
+      "content": "Điều 11. Bên B đặt cọc cho Bên A 16.000.000 đồng; khi hết hạn hợp đồng Bên A hoàn trả đủ tiền đặt cọc.",
+      "expected": [],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": "đặt cọc theo Điều 328 Bộ luật Dân sự, chưa có trong kho hiện tại"
+    }
+  ]
+}

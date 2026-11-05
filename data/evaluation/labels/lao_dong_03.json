@@ -1,0 +1,136 @@
+{
+  "contract_id": "lao_dong_03",
+  "contract_type": "labor",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Công việc và địa điểm làm việc: Bên B làm nhân viên bán hàng tại cửa hàng số 12 Trần Phú, thành phố Đà Nẵng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 21"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Loại hợp đồng: Hợp đồng lao động không xác định thời hạn.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 20"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Bên B phải nộp cho Bên A số tiền bảo đảm 5.000.000 đồng ngay khi ký hợp đồng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 17"
+        }
+      ],
+      "expected_risk": "HIGH",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 17 cấm yêu cầu người lao động bảo đảm bằng tiền"
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Thời gian thử việc: 30 ngày.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 25"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Tiền lương thử việc bằng 85% mức lương của công việc theo hợp đồng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 26"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Mức lương: 7.500.000 đồng/tháng, không thấp hơn mức lương tối thiểu vùng do Chính phủ quy định.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 91"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Kỳ hạn trả lương: trả hai lần trong tháng vào ngày 05 và ngày 20.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 97"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Chi phí đào tạo nghề: Bên B cam kết làm việc 24 tháng sau khóa đào tạo; nếu nghỉ trước hạn thì phải hoàn trả chi phí đào tạo theo hợp đồng đào tạo nghề.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 62"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Nếu Bên B đơn phương chấm dứt hợp đồng lao động trái pháp luật thì phải bồi thường cho Bên A theo quy định.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 40"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 10,
+      "content": "Điều 10. Khi chấm dứt hợp đồng lao động, Bên A có trách nhiệm hoàn thành các thủ tục và thanh toán đầy đủ các khoản cho Bên B trong thời hạn luật định.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 48"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    }
+  ]
+}

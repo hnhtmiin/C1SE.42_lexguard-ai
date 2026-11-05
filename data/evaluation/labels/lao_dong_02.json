@@ -1,0 +1,118 @@
+{
+  "contract_id": "lao_dong_02",
+  "contract_type": "labor",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Công việc và địa điểm làm việc: Bên B làm nhân viên kinh doanh tại số 8 Nguyễn Huệ, quận 1, thành phố Hồ Chí Minh.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 21"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Loại hợp đồng: Hợp đồng lao động xác định thời hạn 12 tháng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 20"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Thời gian thử việc: 90 ngày.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 25"
+        }
+      ],
+      "expected_risk": "HIGH",
+      "co_vi_pham": true,
+      "ghi_chu": "vị trí yêu cầu trình độ cao đẳng trở lên nên thử việc tối đa 60 ngày theo Điều 25"
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Tiền lương thử việc: bằng 80% mức lương của công việc theo hợp đồng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 26"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 26 yêu cầu tối thiểu 85%"
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Bên A giữ bản chính bằng tốt nghiệp đại học của Bên B trong suốt thời gian thực hiện hợp đồng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 17"
+        }
+      ],
+      "expected_risk": "HIGH",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 17 cấm giữ bản chính văn bằng, chứng chỉ của người lao động"
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Kỳ hạn trả lương: ngày 10 hằng tháng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 97"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Thời giờ làm việc: 8 giờ/ngày, 48 giờ/tuần.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 105"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Trong 02 tháng thử việc, Bên A không đóng bảo hiểm xã hội cho Bên B.",
+      "expected": [],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "trái nghĩa vụ đóng bảo hiểm xã hội; kho luật hiện tại không có Điều tương ứng"
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Trợ cấp thôi việc: Bên B được hưởng 1/2 tháng tiền lương cho mỗi năm làm việc.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 46"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    }
+  ]
+}
