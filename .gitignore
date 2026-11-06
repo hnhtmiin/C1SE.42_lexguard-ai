@@ -60,3 +60,6 @@ data/evaluation/ket_qua_danh_gia_dau_cuoi.json
 # --- Chỉ mục FAISS (sinh ra được, không commit) ---
 backend/data/*.faiss
 backend/data/*.pickle
+
+# Ignore project documentation folder
+/img/

@@ -120,6 +120,21 @@ class UserRepository:
         user.password_hash = password_hash
         self.db.flush()
 
+
+    def update_profile(
+        self,
+        user: User,
+        name: str,
+        gender: str | None,
+        birth_date,
+    ) -> User:
+        user.name = name
+        user.gender = gender
+        user.birth_date = birth_date
+
+        self.db.flush()
+        return user
+
     def delete_user(
         self,
         user: User,

@@ -1,7 +1,7 @@
 // Lớp gọi HTTP dùng chung: gắn token, xử lý khuôn lỗi thống nhất.
 //
 // Hai nhóm hàm:
-// - get/post/patch/delete (dart:io, đường dẫn tương đối): dùng cho Auth,
+// - get/post/put/patch/delete (dart:io, đường dẫn tương đối): dùng cho Auth,
 //   tự gắn Bearer token đã lưu bằng setAccessToken.
 // - getJson/postJson/putJson/postMultipart (package:http, URL đầy đủ trong
 //   ApiConfig): dùng cho Analysis, Contract và Chat, truyền accessToken từng
@@ -33,7 +33,6 @@ class ApiException implements Exception {
 
 class ApiClient {
   const ApiClient();
-
   // Một nguồn duy nhất cho địa chỉ backend (xem ApiConfig). Auth dùng path
   // tương đối '/api/...' nên ở đây chỉ cần origin, không kèm '/api'.
   static final String baseUrl = ApiConfig.apiOrigin;
@@ -150,6 +149,14 @@ class ApiClient {
     return _send('POST', path, body: body);
   }
 
+  // PUT: dùng để cập nhật thông tin cá nhân.
+  Future<Map<String, dynamic>> put(
+    String path, {
+    Map<String, dynamic>? body,
+  }) {
+    return _send('PUT', path, body: body);
+  }
+
   Future<Map<String, dynamic>> patch(
     String path, {
     Map<String, dynamic>? body,
@@ -189,6 +196,9 @@ class ApiClient {
           break;
         case 'POST':
           request = await client.postUrl(uri);
+          break;
+        case 'PUT':
+          request = await client.putUrl(uri);
           break;
         case 'PATCH':
           request = await client.patchUrl(uri);
@@ -311,7 +321,8 @@ ApiException _errorFromMap(int statusCode, Map<String, dynamic> data) {
     return ApiException(
       statusCode: statusCode,
       code: (error['code'] as String?) ?? 'UNKNOWN_ERROR',
-      message: (error['message'] as String?) ?? 'Có lỗi xảy ra. Vui lòng thử lại.',
+      message:
+          (error['message'] as String?) ?? 'Có lỗi xảy ra. Vui lòng thử lại.',
       fields: fields is Map ? Map<String, dynamic>.from(fields) : const {},
     );
   }

@@ -1,5 +1,5 @@
 // Đăng nhập thường, đăng nhập Google, đăng ký, lấy thông tin người dùng,
-// đăng xuất, xóa tài khoản, quên mật khẩu và đổi mật khẩu.
+// cập nhật hồ sơ, đăng xuất, xóa tài khoản, quên mật khẩu và đổi mật khẩu.
 
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -60,7 +60,7 @@ class AuthService {
   final ApiClient _apiClient;
 
   AuthService({ApiClient? apiClient})
-      : _apiClient = apiClient ?? ApiClient();
+      : _apiClient = apiClient ?? const ApiClient();
 
   static const String _serverClientId =
       '393854530730-pof9uubp8or4srldu290utq55ckj3jhs.apps.googleusercontent.com';
@@ -152,6 +152,39 @@ class AuthService {
     return UserInfo.fromJson(response);
   }
 
+  // ---------------- Hồ sơ cá nhân ----------------
+
+  /// Lấy hồ sơ cá nhân của tài khoản đang đăng nhập.
+  ///
+  /// Backend:
+  /// GET /api/auth/profile
+  Future<Map<String, dynamic>> getProfile() async {
+    return await _apiClient.get('/api/auth/profile');
+  }
+
+  /// Cập nhật hồ sơ cá nhân.
+  ///
+  /// Backend:
+  /// PUT /api/auth/profile
+  ///
+  /// birthDate phải có định dạng YYYY-MM-DD.
+  Future<Map<String, dynamic>> updateProfile({
+    required String name,
+    String? gender,
+    String? birthDate,
+  }) async {
+    return await _apiClient.put(
+      '/api/auth/profile',
+      body: {
+        'name': name,
+        'gender': gender,
+        'birth_date': birthDate,
+      },
+    );
+  }
+
+  // ---------------- Đăng xuất và xóa tài khoản ----------------
+
   /// Đăng xuất khỏi phiên hiện tại.
   ///
   /// Backend:
@@ -185,6 +218,8 @@ class AuthService {
   Future<void> signOutGoogle() async {
     await _googleSignIn.signOut();
   }
+
+  // ---------------- Quên mật khẩu ----------------
 
   // Gửi mã OTP quên mật khẩu.
   Future<void> requestPasswordResetOtp(String email) async {
@@ -224,6 +259,8 @@ class AuthService {
     );
   }
 
+  // ---------------- Đổi mật khẩu ----------------
+
   // Đổi mật khẩu khi đã đăng nhập.
   Future<void> changePassword({
     required String currentPassword,
@@ -240,6 +277,7 @@ class AuthService {
     );
   }
 
+  // Xóa access token khỏi bộ nhớ ứng dụng.
   void clearSession() {
     ApiClient.clearAccessToken();
   }

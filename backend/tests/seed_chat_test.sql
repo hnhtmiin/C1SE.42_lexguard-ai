@@ -1,153 +1,126 @@
 -- ============================================================
---  SEED TEST — dữ liệu giả để kiểm thử màn Chat
---  Mục đích: tạo sẵn 1 user + 1 phiên đã "completed" (có điều khoản +
---  trích dẫn) + 1 phiên đã hết hạn, vì luồng POST /analyze chưa được code
---  nên chưa thể sinh session completed từ app.
---
---  Cách chạy (từ thư mục gốc repo):
---    docker compose exec -T db psql -U lexguard -d lexguard < backend/tests/seed_chat_test.sql
---
---  Tài khoản demo:  demo@lexguard.test  /  Test@1234
+--  lệnh chạy : Get-Content -Raw .\tests\seed_chat_test.sql | docker exec -i c1se42_lexguard-ai-db-1 psql -v ON_ERROR_STOP=1 -U lexguard -d lexguard
+--  Tài khoản demo:  user1@example.com  /  MatKhau@123
+--  Tài khoản admin:  admin@lexguard.vn  /  MatKhau@123
+--  Tài khoản Google: google@gmail.com / không có mk
+--  lệnh kiểm tra bảng : docker exec -it c1se42_lexguard-ai-db-1 psql -U lexguard -d lexguard -c "\dt"
 -- ============================================================
 
 -- ---------- 1. User demo ----------
-INSERT INTO users (id, email, password_hash, auth_provider, role, is_active)
-VALUES (
-    '11111111-1111-4111-8111-111111111111',
-    'demo@gmail.com',
-    '$2b$12$P45D8VaKnf.EWZQRVVXmm.ACmQ0bE.Yl2RJA7QIOPDErOSisx9mr6', --
+INSERT INTO users (id, email, password_hash, auth_provider, provider_user_id, role, is_active, created_at) VALUES
+('11111111-1111-1111-1111-111111111111', 'admin@lexguard.vn',
+ '$2b$12$PR3vCYUpSABcmLl9qGFlQOCy69rKM5h3cbuASDXC7Bc8xGBKgUp5G', 'local', NULL, 'admin', TRUE, '2026-08-01 08:00:00'),
+('22222222-2222-2222-2222-222222222222', 'user1@example.com',
+ '$2b$12$PR3vCYUpSABcmLl9qGFlQOCy69rKM5h3cbuASDXC7Bc8xGBKgUp5G', 'local', NULL, 'user', TRUE, '2026-08-15 09:30:00'),
+('33333333-3333-3333-3333-333333333333', 'user2@example.com',
+ '$2b$12$PR3vCYUpSABcmLl9qGFlQOCy69rKM5h3cbuASDXC7Bc8xGBKgUp5G', 'local', NULL, 'user', FALSE, '2026-08-20 14:00:00'),
+('44444444-4444-4444-4444-444444444444', 'google@gmail.com',
+ NULL, 'google', 'google-sub-1001', 'user', TRUE, '2026-09-01 10:00:00')
+ON CONFLICT DO NOTHING;
 
-    'local',
-    'user',
-    true
-)
-ON CONFLICT (id) DO NOTHING;
+INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at, revoked) VALUES
+('a1000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222',
+ 'hash-refresh-user1-active', '2026-12-01 09:30:00', FALSE),
+('a1000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222',
+ 'hash-refresh-user1-revoked', '2026-12-01 09:30:00', TRUE),
+('a1000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111',
+ 'hash-refresh-admin-active', '2026-12-01 08:00:00', FALSE)
+ON CONFLICT DO NOTHING;
 
--- ---------- 2. Kho luật: 1 văn bản + 2 điều ----------
-INSERT INTO legal_documents (id, title, law_type, version, effective_date, source)
-VALUES (
-    '22222222-2222-4222-8222-222222222222',
-    'Bộ luật Lao động 2019',
-    'labor',
-    '45/2019/QH14',
-    '2021-01-01',
-    'https://vanban.chinhphu.vn'
-)
-ON CONFLICT (id) DO NOTHING;
+INSERT INTO audit_logs (id, user_id, action, entity, created_at) VALUES
+('a2000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'register', 'users', '2026-08-15 09:30:00'),
+('a2000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'login', 'users', '2026-09-08 10:29:00'),
+('a2000000-0000-0000-0000-000000000003', '22222222-2222-2222-2222-222222222222', 'upload_contract', 'analysis_sessions', '2026-09-08 10:30:00'),
+('a2000000-0000-0000-0000-000000000004', '44444444-4444-4444-4444-444444444444', 'login_google', 'users', '2026-09-10 11:00:00'),
+('a2000000-0000-0000-0000-000000000005', '11111111-1111-1111-1111-111111111111', 'lock_account', 'users', '2026-09-12 16:00:00')
+ON CONFLICT DO NOTHING;
 
-INSERT INTO legal_chunks (id, legal_document_id, chapter, article_number, title, content)
-VALUES
-    (
-        'c4d5e6f7-0000-4000-8000-000000000025',
-        '22222222-2222-4222-8222-222222222222',
-        'Chương III',
-        'Điều 25',
-        'Thời gian thử việc',
-        'Điều 25. Thời gian thử việc
-1. Thời gian thử việc do hai bên thoả thuận căn cứ vào tính chất và mức độ phức tạp của công việc nhưng chỉ được thử việc một lần đối với một công việc và bảo đảm điều kiện sau đây:
-a) Không quá 180 ngày đối với công việc của người quản lý doanh nghiệp;
-b) Không quá 60 ngày đối với công việc có chức danh nghề nghiệp cần trình độ chuyên môn, kỹ thuật từ cao đẳng trở lên;
-c) Không quá 30 ngày đối với công việc có chức danh nghề nghiệp cần trình độ chuyên môn, kỹ thuật trung cấp, công nhân kỹ thuật, nhân viên nghiệp vụ;
-d) Không quá 06 ngày làm việc đối với công việc khác.'
-    ),
-    (
-        'b2c3d4e5-0000-4000-8000-000000000024',
-        '22222222-2222-4222-8222-222222222222',
-        'Chương III',
-        'Điều 24',
-        'Nguyên tắc thử việc',
-        'Điều 24. Thử việc
-1. Người sử dụng lao động và người lao động có thể thoả thuận về việc làm thử, quyền, nghĩa vụ của hai bên trong thời gian thử việc.
-2. Người sử dụng lao động không được yêu cầu người lao động làm thử đối với công việc đã làm thử trước đó.'
-    )
-ON CONFLICT (id) DO NOTHING;
+INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at, used, created_at) VALUES
+('a3000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222',
+ 'hash-otp-user1-unused', '2026-11-07 10:00:00', FALSE, '2026-11-06 10:00:00'),
+('a3000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222',
+ 'hash-otp-user1-used', '2026-09-02 10:00:00', TRUE, '2026-09-01 10:00:00')
+ON CONFLICT DO NOTHING;
 
--- ---------- 3. Phiên đã hoàn tất (để CHAT được) ----------
--- expires_at = now() + 24h  -> còn hạn, status = completed
-INSERT INTO analysis_sessions (
-    id, user_id, contract_type, source_type, status, working_text,
-    analysis_started_at, completed_at, expires_at
-)
-VALUES (
-    '33333333-3333-4333-8333-333333333333',
-    '11111111-1111-4111-8111-111111111111',
-    'labor',
-    'uploaded',
-    'completed',
-    'HỢP ĐỒNG LAO ĐỘNG
-Điều 1. Công việc: Nhân viên kỹ thuật.
-Điều 3. Thời gian thử việc của người lao động là 90 ngày.',
-    now() - interval '38 seconds',
-    now(),
-    now() + interval '24 hours'
-)
-ON CONFLICT (id) DO NOTHING;
+INSERT INTO legal_documents (id, title, law_type, version, effective_date, source) VALUES
+('b1000000-0000-0000-0000-000000000001', 'Bộ luật Lao động 2019', 'labor', '45/2019/QH14', '2021-01-01', 'https://vbpl.vn'),
+('b1000000-0000-0000-0000-000000000002', 'Bộ luật Dân sự 2015', 'civil', '91/2015/QH13', '2017-01-01', 'https://vbpl.vn')
+ON CONFLICT DO NOTHING;
 
-INSERT INTO analysis_clauses (
-    id, session_id, clause_no, content, assessment_status,
-    risk_level, is_violation, reason, confidence
-)
-VALUES
-    (
-        'f7162e5e-0000-4000-8000-000000000003',
-        '33333333-3333-4333-8333-333333333333',
-        3,
-        'Thời gian thử việc của người lao động là 90 ngày.',
-        'ASSESSED',
-        'HIGH',
-        true,
-        'Thời gian thử việc vượt quá giới hạn pháp luật cho phép.',
-        0.86
-    ),
-    (
-        'a1b2c3d4-0000-4000-8000-000000000007',
-        '33333333-3333-4333-8333-333333333333',
-        7,
-        'Hai bên thoả thuận về các nội dung khác theo phụ lục.',
-        'INSUFFICIENT_EVIDENCE',
-        NULL,
-        NULL,
-        'Không đủ căn cứ để đánh giá điều khoản này.',
-        NULL
-    )
-ON CONFLICT (id) DO NOTHING;
+INSERT INTO legal_chunks (id, legal_document_id, chapter, article_number, title, content) VALUES
+('c1000000-0000-0000-0000-000000000024', 'b1000000-0000-0000-0000-000000000001', 'Chương III', 'Điều 24', 'Nguyên tắc thử việc',
+ 'Điều 24. Nguyên tắc thử việc. Người sử dụng lao động và người lao động có thể thỏa thuận về nội dung thử việc ghi trong hợp đồng lao động.'),
+('c1000000-0000-0000-0000-000000000025', 'b1000000-0000-0000-0000-000000000001', 'Chương III', 'Điều 25', 'Thời gian thử việc',
+ 'Điều 25. Thời gian thử việc. Thời gian thử việc do hai bên thỏa thuận căn cứ vào tính chất và mức độ phức tạp của công việc nhưng chỉ được thử việc một lần đối với một công việc và bảo đảm điều kiện sau đây: không quá 180 ngày đối với công việc của người quản lý doanh nghiệp
+ON CONFLICT DO NOTHING; không quá 60 ngày đối với công việc có chức danh nghề nghiệp cần trình độ cao đẳng trở lên; không quá 30 ngày đối với công việc có chức danh nghề nghiệp cần trình độ trung cấp, công nhân kỹ thuật, nhân viên nghiệp vụ; không quá 06 ngày làm việc đối với công việc khác.'),
+('c1000000-0000-0000-0000-000000000026', 'b1000000-0000-0000-0000-000000000001', 'Chương VI', 'Điều 90', 'Tiền lương',
+ 'Điều 90. Tiền lương. Tiền lương là số tiền mà người sử dụng lao động trả cho người lao động theo thỏa thuận để thực hiện công việc, bao gồm mức lương theo công việc hoặc chức danh, phụ cấp lương và các khoản bổ sung khác. Mức lương theo công việc hoặc chức danh không được thấp hơn mức lương tối thiểu.'),
+('c1000000-0000-0000-0000-000000000472', 'b1000000-0000-0000-0000-000000000002', 'Chương XVI', 'Điều 472', 'Hợp đồng thuê tài sản',
+ 'Điều 472. Hợp đồng thuê tài sản. Hợp đồng thuê tài sản là sự thỏa thuận giữa các bên, theo đó bên cho thuê giao tài sản cho bên thuê để sử dụng trong một thời hạn, bên thuê phải trả tiền thuê.'),
+('c1000000-0000-0000-0000-000000000328', 'b1000000-0000-0000-0000-000000000002', 'Chương XV', 'Điều 328', 'Đặt cọc',
+ 'Điều 328. Đặt cọc. Đặt cọc là việc một bên giao cho bên kia một khoản tiền hoặc kim khí quý, đá quý hoặc vật có giá trị khác trong một thời hạn để bảo đảm giao kết hoặc thực hiện hợp đồng.');
 
--- Trích dẫn cho điều khoản HIGH (bắt buộc để chat trả ANSWERED kèm citation)
-INSERT INTO clause_citations (id, clause_id, legal_chunk_id, law, article, quote)
-VALUES (
-    '55555555-5555-4555-8555-555555555555',
-    'f7162e5e-0000-4000-8000-000000000003',
-    'c4d5e6f7-0000-4000-8000-000000000025',
-    'Bộ luật Lao động 2019',
-    'Điều 25',
-    'Thời gian thử việc không quá 60 ngày đối với công việc có chức danh nghề nghiệp cần trình độ chuyên môn, kỹ thuật từ cao đẳng trở lên.'
-)
-ON CONFLICT (id) DO NOTHING;
+-- 4 phiên, phủ 4 trạng thái. 2 phiên còn hạn, 2 phiên hết hạn (test 410 SESSION_EXPIRED).
+INSERT INTO analysis_sessions (id, user_id, contract_type, source_type, status, working_text,
+  analysis_started_at, completed_at, created_at, expires_at) VALUES
+('d1000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'labor', 'uploaded', 'completed',
+ 'HỢP ĐỒNG LAO ĐỘNG' || E'\n' || 'Điều 1. Công việc: nhân viên văn phòng.' || E'\n' || 'Điều 2. Thời gian thử việc là 90 ngày.' || E'\n' || 'Điều 3. Mức lương 15.000.000 đồng/tháng.',
+ '2026-09-08 10:31:00', '2026-09-08 10:31:38', '2026-09-08 10:30:00', '2026-11-07 10:30:00'),
+('d1000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'lease', 'generated', 'extracted',
+ 'HỢP ĐỒNG THUÊ NHÀ' || E'\n' || 'Điều 1. Bên thuê: Nguyễn Văn A.' || E'\n' || 'Điều 2. Tiền cọc bằng 3 tháng tiền thuê.',
+ NULL, NULL, '2026-10-01 08:00:00', '2026-11-07 08:00:00'),
+('d1000000-0000-0000-0000-000000000003', '44444444-4444-4444-4444-444444444444', 'labor', 'uploaded', 'failed',
+ 'HỢP ĐỒNG LAO ĐỘNG' || E'\n' || 'Điều 1. Công việc: kế toán.',
+ '2026-09-20 09:00:00', NULL, '2026-09-20 08:59:00', '2026-09-21 08:59:00'),
+('d1000000-0000-0000-0000-000000000004', '22222222-2222-2222-2222-222222222222', 'lease', 'uploaded', 'analyzing',
+ 'HỢP ĐỒNG THUÊ MẶT BẰNG' || E'\n' || 'Điều 1. Địa điểm: quận 1.',
+ '2026-11-06 09:00:00', NULL, '2026-11-06 08:58:00', '2026-09-01 08:58:00')
+ON CONFLICT DO NOTHING;
 
--- ---------- 4. Phiên đã HẾT HẠN (để test SESSION_EXPIRED) ----------
--- expires_at = now() - 1h  -> gọi API sẽ trả 410 SESSION_EXPIRED
-INSERT INTO analysis_sessions (
-    id, user_id, contract_type, source_type, status, working_text,
-    analysis_started_at, completed_at, expires_at
-)
-VALUES (
-    '44444444-4444-4444-8444-444444444444',
-    '11111111-1111-4111-8111-111111111111',
-    'labor',
-    'uploaded',
-    'completed',
-    'Hợp đồng cũ đã hết hạn lưu.',
-    now() - interval '2 hours',
-    now() - interval '2 hours',
-    now() - interval '1 hour'
-)
-ON CONFLICT (id) DO NOTHING;
+INSERT INTO analysis_clauses (id, session_id, clause_no, content, assessment_status, risk_level, is_violation, reason, confidence) VALUES
+('e1000000-0000-0000-0000-000000000001', 'd1000000-0000-0000-0000-000000000001', 2,
+ 'Thời gian thử việc là 90 ngày.', 'ASSESSED', 'HIGH', TRUE,
+ 'Thời gian thử việc vượt quá giới hạn 60 ngày đối với công việc cần trình độ cao đẳng trở lên.', 0.86),
+('e1000000-0000-0000-0000-000000000002', 'd1000000-0000-0000-0000-000000000001', 3,
+ 'Mức lương 15.000.000 đồng/tháng.', 'ASSESSED', 'LOW', FALSE,
+ 'Mức lương cao hơn mức lương tối thiểu vùng, không phát hiện vi phạm.', 0.74),
+('e1000000-0000-0000-0000-000000000003', 'd1000000-0000-0000-0000-000000000002', 2,
+ 'Tiền cọc bằng 3 tháng tiền thuê.', 'INSUFFICIENT_EVIDENCE', NULL, NULL,
+ 'Không đủ căn cứ để đánh giá điều khoản này.', NULL)
+ON CONFLICT DO NOTHING;
 
--- ============================================================
---  ID dùng để test trên app / /docs:
---   - session completed : 33333333-3333-4333-8333-333333333333
---   - clause HIGH       : f7162e5e-0000-4000-8000-000000000003
---   - clause no evidence: a1b2c3d4-0000-4000-8000-000000000007
---   - session expired   : 44444444-4444-4444-8444-444444444444
---   - legal chunk       : c4d5e6f7-0000-4000-8000-000000000025
--- ============================================================
+INSERT INTO clause_citations (id, clause_id, legal_chunk_id, law, article, quote) VALUES
+('f1000000-0000-0000-0000-000000000001', 'e1000000-0000-0000-0000-000000000001',
+ 'c1000000-0000-0000-0000-000000000025', 'Bộ luật Lao động 2019', 'Điều 25',
+ 'Không quá 60 ngày đối với công việc có chức danh nghề nghiệp cần trình độ cao đẳng trở lên.'),
+('f1000000-0000-0000-0000-000000000002', 'e1000000-0000-0000-0000-000000000002',
+ 'c1000000-0000-0000-0000-000000000026', 'Bộ luật Lao động 2019', 'Điều 90',
+ 'Mức lương theo công việc hoặc chức danh không được thấp hơn mức lương tối thiểu.')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO analysis_messages (id, session_id, clause_id, role, content, answer_status, citation_chunk_ids, created_at) VALUES
+('91000000-0000-0000-0000-000000000001', 'd1000000-0000-0000-0000-000000000001',
+ 'e1000000-0000-0000-0000-000000000001', 'user',
+ 'Nếu thời gian thử việc đổi thành 60 ngày thì sao?', NULL, NULL, '2026-09-08 10:40:00'),
+('91000000-0000-0000-0000-000000000002', 'd1000000-0000-0000-0000-000000000001',
+ 'e1000000-0000-0000-0000-000000000001', 'assistant',
+ 'Với thời gian thử việc 60 ngày, điều khoản sẽ phù hợp với quy định tại Điều 25.',
+ 'ANSWERED', '["c1000000-0000-0000-0000-000000000025"]'::jsonb, '2026-09-08 10:40:05')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO analysis_history (id, user_id, label, contract_type, risk_high_count, risk_medium_count, risk_low_count, insufficient_count, created_at) VALUES
+('81000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222',
+ 'HĐ lao động thử việc 90 ngày', 'labor', 1, 0, 1, 0, '2026-09-08 10:31:38'),
+('81000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222',
+ NULL, 'lease', 0, 1, 2, 1, '2026-09-20 15:00:00'),
+('81000000-0000-0000-0000-000000000003', '44444444-4444-4444-4444-444444444444',
+ 'HĐ thuê mặt bằng quận 1', 'lease', 2, 1, 4, 1, '2026-09-10 11:30:00')
+ON CONFLICT DO NOTHING;
+
+-- 2 lượt phân tích ẩn danh: lượt 1 có 2 dòng vi phạm, lượt 2 có 1 dòng.
+-- total_analyses = COUNT(DISTINCT anonymous_analysis_id) = 2, không phải 3.
+INSERT INTO analysis_stats (id, anonymous_analysis_id, contract_type, law_type, violation_category, risk_level, created_at) VALUES
+('71000000-0000-0000-0000-000000000001', '61000000-0000-0000-0000-000000000001', 'labor', 'labor', 'trial_period', 'HIGH', '2026-09-08 10:31:38'),
+('71000000-0000-0000-0000-000000000002', '61000000-0000-0000-0000-000000000001', 'labor', 'labor', 'wage', 'LOW', '2026-09-08 10:31:38'),
+('71000000-0000-0000-0000-000000000003', '61000000-0000-0000-0000-000000000002', 'lease', 'civil', 'deposit', 'MEDIUM', '2026-09-10 11:30:00')
+ON CONFLICT DO NOTHING;

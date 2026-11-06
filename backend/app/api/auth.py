@@ -14,14 +14,17 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.schemas.auth import (
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     GoogleLoginRequest,
     LoginRequest,
     MessageResponse,
+    ProfileResponse,
     RegisterRequest,
     RegisterResponse,
     ResetPasswordRequest,
     TokenResponse,
+    UpdateProfileRequest,
     UserResponse,
     VerifyResetOtpRequest,
 )
@@ -336,8 +339,10 @@ def get_me(
     return UserResponse(
         id=str(user.id),
         email=user.email,
+        auth_provider=user.auth_provider.value,
         role=user.role.value,
         is_active=user.is_active,
+        created_at=user.created_at.isoformat() if user.created_at else "",
     )
 
 
@@ -383,3 +388,127 @@ def delete_account(
         )
 
     return None
+# =========================================================
+# HỒ SƠ CÁ NHÂN
+# =========================================================
+
+@router.get(
+    "/profile",
+    response_model=ProfileResponse,
+)
+def get_profile(
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Lấy hồ sơ cá nhân của người dùng đang đăng nhập."""
+
+    service = AuthService(db)
+
+    return ProfileResponse(
+        **service.get_profile(user)
+    )
+
+
+@router.put(
+    "/profile",
+    response_model=ProfileResponse,
+)
+def update_profile(
+    payload: UpdateProfileRequest,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Cập nhật hồ sơ cá nhân."""
+
+    service = AuthService(db)
+
+    try:
+        profile = service.update_profile(
+            user=user,
+            name=payload.name,
+            gender=payload.gender,
+            birth_date=payload.birth_date,
+        )
+
+        return ProfileResponse(**profile)
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        )
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Không thể cập nhật hồ sơ.",
+        )
+
+
+# =========================================================
+# ĐỔI MẬT KHẨU
+# =========================================================
+
+@router.patch(
+    "/password",
+    response_model=MessageResponse,
+)
+def change_password(
+    payload: ChangePasswordRequest,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Đổi mật khẩu khi người dùng đã đăng nhập."""
+
+    service = AuthService(db)
+
+    try:
+        service.change_password(
+            user=user,
+            current_password=payload.current_password,
+            new_password=payload.new_password,
+        )
+
+        return MessageResponse(
+            message="Đổi mật khẩu thành công."
+        )
+
+    except ValueError as exc:
+        error_code = str(exc)
+
+        errors = {
+            "GOOGLE_ACCOUNT_PASSWORD_UNAVAILABLE": (
+                status.HTTP_400_BAD_REQUEST,
+                "Tài khoản Google không thể đổi mật khẩu tại đây.",
+            ),
+            "PASSWORD_NOT_AVAILABLE": (
+                status.HTTP_400_BAD_REQUEST,
+                "Tài khoản chưa có mật khẩu.",
+            ),
+            "INVALID_CURRENT_PASSWORD": (
+                status.HTTP_401_UNAUTHORIZED,
+                "Mật khẩu hiện tại không chính xác.",
+            ),
+        }
+
+        if error_code in errors:
+            code, message = errors[error_code]
+
+            raise HTTPException(
+                status_code=code,
+                detail=message,
+            )
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=error_code,
+        )
+
+    except Exception:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Không thể đổi mật khẩu.",
+        )
