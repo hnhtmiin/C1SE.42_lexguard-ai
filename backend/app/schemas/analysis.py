@@ -49,6 +49,13 @@ class AnalysisResultOut(BaseModel):
     error: ErrorPayload | None = None
 
 
+class AnalyzeAcceptedOut(BaseModel):
+    """Response 202 của POST /api/contracts/{session_id}/analyze (API Contract 4.1)."""
+
+    session_id: UUID
+    status: str
+
+
 class ChatAskRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
 

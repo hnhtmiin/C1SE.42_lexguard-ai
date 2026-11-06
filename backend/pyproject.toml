@@ -9,6 +9,7 @@ dependencies = [
     "uvicorn[standard]",
     "python-multipart",
     "pydantic-settings",
+    "email-validator",      # pydantic[email] — EmailStr trong schemas/auth.py, schemas/admin.py
 
     # --- Database ---
     "sqlalchemy",

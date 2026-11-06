@@ -1,20 +1,24 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 
+import '../config/api_config.dart';
+import '../services/api_client.dart';
 import 'camera_screen.dart' as camera_screen;
 import 'review_edit_screen.dart' as review_edit_screen;
 
+/// Một tệp đã chọn. Nội dung được đọc sẵn thành byte vì trên Android
+/// file_picker trả về Uri "content://", không có đường dẫn filesystem.
 class UploadItem {
-  final File file;
+  final Uint8List bytes;
   final String name;
   final bool isImage;
   final String? fileSize;
 
   UploadItem({
-    required this.file,
+    required this.bytes,
     required this.name,
     required this.isImage,
     this.fileSize,
@@ -35,71 +39,79 @@ class _UploadScreenState extends State<UploadScreen> {
 
   final List<UploadItem> _selectedItems = [];
 
+  final ApiClient _apiClient = const ApiClient();
+
   bool _isLoading = false;
 
   // Cho phép chọn cả file tài liệu lẫn ảnh.
   Future<void> _chooseFile() async {
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: [
-        'pdf',
-        'docx',
+    try {
+      // Không được lọc theo picked.path: trên Android path luôn null vì trình
+      // chọn file trả về Uri "content://". Đọc byte trực tiếp từ file.
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: [
+          'pdf',
+          'docx',
+          'jpg',
+          'jpeg',
+          'png',
+        ],
+      );
+
+      // Người dùng hủy chọn -> danh sách rỗng.
+      if (!mounted || files.isEmpty) {
+        return;
+      }
+
+      final picked = files.first;
+      final bytes = await picked.readAsBytes();
+
+      if (!mounted) {
+        return;
+      }
+
+      if (bytes.length > 10 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Kích thước file vượt quá 10MB '
+              'giới hạn cho phép.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      final extension = (picked.extension ?? '').toLowerCase();
+
+      final isImage = [
         'jpg',
         'jpeg',
         'png',
-      ],
-    );
+      ].contains(extension);
 
-    if (!mounted) {
-      return;
-    }
-
-    // Người dùng hủy chọn -> danh sách rỗng.
-    if (files.isEmpty || files.first.path == null) {
-      return;
-    }
-
-    final picked = files.first;
-    final file = File(picked.path!);
-    final bytes = await file.length();
-
-    if (!mounted) {
-      return;
-    }
-
-    if (bytes > 10 * 1024 * 1024) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Kích thước file vượt quá 10MB '
-            'giới hạn cho phép.',
+      setState(() {
+        _selectedItems.add(
+          UploadItem(
+            bytes: bytes,
+            name: picked.name,
+            isImage: isImage,
+            fileSize:
+                '${(bytes.length / (1024 * 1024)).toStringAsFixed(1)} MB',
           ),
-        ),
+        );
+      });
+    } catch (e) {
+      // Trước đây mọi lỗi bị nuốt im lặng, biểu hiện ra ngoài là
+      // "bấm chọn file nhưng app không nhận".
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Không đọc được file: $e')),
       );
-      return;
     }
-
-    final fileName = picked.name;
-    final extension =
-        fileName.split('.').last.toLowerCase();
-
-    final isImage = [
-      'jpg',
-      'jpeg',
-      'png',
-    ].contains(extension);
-
-    setState(() {
-      _selectedItems.add(
-        UploadItem(
-          file: file,
-          name: fileName,
-          isImage: isImage,
-          fileSize:
-              '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB',
-        ),
-      );
-    });
   }
 
   // Mở màn hình CameraScreen để chụp ảnh.
@@ -117,7 +129,11 @@ class _UploadScreenState extends State<UploadScreen> {
       return;
     }
 
-    final file = File(imagePath);
+    final bytes = await File(imagePath).readAsBytes();
+
+    if (!mounted) {
+      return;
+    }
 
     final int pageNumber =
         _selectedItems
@@ -128,7 +144,7 @@ class _UploadScreenState extends State<UploadScreen> {
     setState(() {
       _selectedItems.add(
         UploadItem(
-          file: file,
+          bytes: bytes,
           name: 'Page $pageNumber',
           isImage: true,
         ),
@@ -146,68 +162,58 @@ class _UploadScreenState extends State<UploadScreen> {
     });
 
     try {
-      // Lưu ý:
-      // Endpoint này hiện chưa tồn tại trong backend hiện tại.
-      // Chỉ giữ lại để chờ backend Upload/OCR được triển khai.
-      final uri = Uri.parse(
-        'http://10.0.2.2:8000/api/contracts/upload',
-      );
+      final token = ApiClient.accessToken;
 
-      final request = http.MultipartRequest(
-        'POST',
-        uri,
-      );
-
-      request.fields['contract_type'] =
-          _contractType;
-
-      for (final item in _selectedItems) {
-        final multipartFile =
-            await http.MultipartFile.fromPath(
-          'files',
-          item.file.path,
-        );
-
-        request.files.add(multipartFile);
-      }
-
-      final streamedResponse =
-          await request.send();
-
-      final response =
-          await http.Response.fromStream(
-        streamedResponse,
-      );
-
-      if (response.statusCode == 200 ||
-          response.statusCode == 201) {
-        if (!mounted) {
-          return;
-        }
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Tải lên tệp thành công! '
-              'Đang chuyển sang phân tích...',
-            ),
-          ),
-        );
-
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) =>
-                const review_edit_screen.ReviewEditScreen(
-              imagePath: 'assets/sample.jpg',
-            ),
-          ),
-        );
-      } else {
-        throw Exception(
-          'Lỗi server: ${response.statusCode}',
+      if (token == null || token.isEmpty) {
+        throw const ApiException(
+          statusCode: 401,
+          message: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
         );
       }
+
+      // Backend nhận đúng MỘT file cho mỗi phiên (API Contract 3.1).
+      // shortcut: nhiều trang chỉ gửi được hết sau khi OCR (Bước 4) xong.
+      final item = _selectedItems.first;
+
+      final data = await _apiClient.postMultipart(
+        ApiConfig.contractsUpload,
+        fields: {'contract_type': _contractType},
+        fileField: 'file',
+        filename: item.name,
+        bytes: item.bytes,
+        accessToken: token,
+      );
+
+      if (!mounted) {
+        return;
+      }
+
+      final sessionId = data['session_id']?.toString();
+
+      if (sessionId == null || sessionId.isEmpty) {
+        throw const ApiException(
+          message: 'Backend không trả về session_id cho phiên phân tích.',
+        );
+      }
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => review_edit_screen.ReviewEditScreen(
+            sessionId: sessionId,
+            text: data['text']?.toString() ?? '',
+            accessToken: token,
+          ),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
     } catch (e) {
       if (!mounted) {
         return;
@@ -556,8 +562,8 @@ class _UploadScreenState extends State<UploadScreen> {
                                       borderRadius:
                                           BorderRadius
                                               .circular(8),
-                                      child: Image.file(
-                                        item.file,
+                                      child: Image.memory(
+                                        item.bytes,
                                         fit: BoxFit.cover,
                                         width:
                                             double.infinity,

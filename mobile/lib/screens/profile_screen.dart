@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
+
+import '../services/api_client.dart';
+import '../services/auth_service.dart';
+import 'login_screen.dart';
 import 'personal_info_screen.dart';
 import 'terms_screen.dart';
 import 'privacy_screen.dart';
@@ -13,8 +15,9 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  Map<String, dynamic> _userData = {};
-  bool _isLoading = true;
+  final AuthService _authService = AuthService();
+
+  UserInfo? _user;
 
   @override
   void initState() {
@@ -22,21 +25,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _fetchUserProfile();
   }
 
-  // Gọi API lấy thông tin từ Backend FastAPI kết nối MySQL
+  // Lấy đúng tài khoản đang dùng trong phiên này: GET /api/auth/me,
+  // token đã được ApiClient giữ sẵn sau khi đăng nhập.
   Future<void> _fetchUserProfile() async {
     try {
-      final response = await http.get(Uri.parse('http://10.0.2.2:8000/api/user/profile/1'));
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        setState(() {
-          _userData = data['data'];
-          _isLoading = false;
-        });
-      } else {
-        setState(() => _isLoading = false);
+      final user = await _authService.getCurrentUser();
+      if (!mounted) {
+        return;
       }
-    } catch (e) {
-      setState(() => _isLoading = false);
+      setState(() => _user = user);
+    } on ApiException catch (e) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Không lấy được thông tin tài khoản: ${e.message}'),
+        ),
+      );
     }
   }
 
@@ -57,10 +63,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  // Đăng xuất thật: gọi backend rồi xoá token, cuối cùng quay về màn hình
+  // đăng nhập và xoá hết các trang cũ khỏi stack (không còn quay lại Home được).
+  Future<void> _handleLogout() async {
+    try {
+      await _authService.logout();
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Không đăng xuất được: ${e.message}')),
+        );
+      }
+    }
+
+    // AuthService.logout đã xoá token trong finally, kể cả khi backend lỗi,
+    // nên bắt buộc phải về LoginScreen — ở lại Home chỉ còn gây lỗi 401.
+    if (!mounted) {
+      return;
+    }
+
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (context) => const LoginScreen()),
+      (route) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    String email = _userData['email'] ?? 'minh@company.vn';
-    String initial = email.isNotEmpty ? email[0].toUpperCase() : 'M';
+    final email = _user?.email ?? '';
+    final initial = email.isNotEmpty ? email[0].toUpperCase() : '';
 
     return Scaffold(
       backgroundColor: const Color(0xFF151E32), // Nền xanh navy ở phần header
@@ -95,7 +126,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        email, // Hiển thị email lấy từ DB
+                        email, // Email của tài khoản đang đăng nhập
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
@@ -188,9 +219,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _buildMenuCard(
                       icon: Icons.logout,
                       title: 'Đăng xuất',
-                      onTap: () {
-                        _showActionDialog('Đăng xuất', 'Bạn đã đăng xuất khỏi phiên làm việc hiện tại.');
-                      },
+                      onTap: _handleLogout,
                     ),
                     const SizedBox(height: 16),
                     const Text('VÙNG NGUY HIỂM', style: TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold)),

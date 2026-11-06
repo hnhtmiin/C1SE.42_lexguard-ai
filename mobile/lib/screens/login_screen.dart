@@ -261,46 +261,53 @@ class _LoginScreenState extends State<LoginScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        InkWell(
-                          onTap: () {
-                            setState(() {
-                              _rememberMe = !_rememberMe;
-                            });
-                          },
-                          child: Row(
-                            children: [
-                              Checkbox(
-                                value: _rememberMe,
-                                onChanged: (value) {
-                                  setState(() {
-                                    _rememberMe = value ?? false;
-                                  });
-                                },
-                                activeColor: AppColors.navy,
-                                visualDensity: VisualDensity.compact,
-                              ),
-                              const Text(
-                                'Remember me',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.ink,
+                        Flexible(
+                          child: InkWell(
+                            onTap: () {
+                              setState(() {
+                                _rememberMe = !_rememberMe;
+                              });
+                            },
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Checkbox(
+                                  value: _rememberMe,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _rememberMe = value ?? false;
+                                    });
+                                  },
+                                  activeColor: AppColors.navy,
+                                  visualDensity: VisualDensity.compact,
                                 ),
-                              ),
-                            ],
+                                const Flexible(
+                                  child: Text(
+                                    'Remember me',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.ink,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
 
-                        TextButton(
-                          onPressed: () {
-                            Navigator.of(context).pushNamed(
-                              '/forgot-password',
-                            );
-                          },
-                          child: const Text(
-                            'Forgot password?',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.navy,
+                        Flexible(
+                          child: TextButton(
+                            onPressed: () {
+                              Navigator.of(context).pushNamed(
+                                '/forgot-password',
+                              );
+                            },
+                            child: const Text(
+                              'Forgot password?',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.navy,
+                              ),
                             ),
                           ),
                         ),
@@ -362,21 +369,25 @@ class _LoginScreenState extends State<LoginScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text(
-                          "Don't have an account?",
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.inkMuted,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _isLoading ? null : _openRegister,
-                          child: const Text(
-                            'Create an account',
+                        const Flexible(
+                          child: Text(
+                            "Don't have an account?",
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.navy,
+                              color: AppColors.inkMuted,
+                            ),
+                          ),
+                        ),
+                        Flexible(
+                          child: TextButton(
+                            onPressed: _isLoading ? null : _openRegister,
+                            child: const Text(
+                              'Create an account',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.navy,
+                              ),
                             ),
                           ),
                         ),

@@ -72,6 +72,8 @@ class AnalysisSession(Base):
     analysis_started_at = Column(DateTime, nullable=True)  # để tính processing_time
     completed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
+    # API Contract 3.3 trả updated_at khi user sửa lại văn bản OCR
+    updated_at = Column(DateTime, nullable=False, server_default=func.now(), onupdate=func.now())
     expires_at = Column(DateTime, nullable=False, server_default=text("now() + INTERVAL '24 hours'"))
 
 

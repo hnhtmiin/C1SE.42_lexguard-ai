@@ -1,21 +1,34 @@
-"""Nhóm Contract Generation.
+"""Nhóm Contract Generation + Upload.
 
 - GET /api/contract-templates
 - POST /api/contracts/generate
+- POST /api/contracts/upload          (API Contract 3.1)
+- GET /api/contracts/{session_id}     (3.2)
+- PUT /api/contracts/{session_id}/text (3.3)
+- DELETE /api/contracts/{session_id}  (3.4)
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.errors import AppError, error_response
 from app.core.security import decode_access_token
 from app.models.user import User
+from app.repositories.analysis_repository import AnalysisRepository
 from app.schemas.contract import (
+    ContractSessionResponse,
     ContractTemplateListResponse,
+    ContractTextUpdateRequest,
+    ContractTextUpdateResponse,
+    ContractUploadResponse,
     GenerateContractRequest,
     GenerateContractResponse,
 )
+from app.services.analysis_service import AnalysisService
 from app.services.contract_service import ContractService
 
 
@@ -157,3 +170,87 @@ def generate_contract(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(exc),
         )
+
+
+# =========================================================
+# UPLOAD (API Contract nhóm 3)
+# =========================================================
+
+
+@router.post(
+    "/contracts/upload",
+    response_model=ContractUploadResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_contract(
+    file: UploadFile = File(...),
+    contract_type: str = Form(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Nhận tệp + trích xuất văn bản ngay trong request này rồi tạo phiên phân tích."""
+
+    service = AnalysisService(AnalysisRepository(db))
+
+    try:
+        return service.upload_contract(
+            user_id=user.id,
+            contract_type=contract_type,
+            filename=file.filename or "",
+            data=await file.read(),
+        )
+    except AppError as err:
+        return error_response(err)
+
+
+@router.get("/contracts/{session_id}", response_model=ContractSessionResponse)
+def get_contract_session(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Lấy lại văn bản + trạng thái phiên (app bị tắt giữa chừng vẫn nối lại được)."""
+
+    service = AnalysisService(AnalysisRepository(db))
+
+    try:
+        return service.get_contract_session(session_id=session_id, user_id=user.id)
+    except AppError as err:
+        return error_response(err)
+
+
+@router.put("/contracts/{session_id}/text", response_model=ContractTextUpdateResponse)
+def update_contract_text(
+    session_id: UUID,
+    request: ContractTextUpdateRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """User sửa lại văn bản OCR trước khi phân tích — ghi đè working_text."""
+
+    service = AnalysisService(AnalysisRepository(db))
+
+    try:
+        return service.update_contract_text(
+            session_id=session_id,
+            user_id=user.id,
+            text=request.text,
+        )
+    except AppError as err:
+        return error_response(err)
+
+
+@router.delete("/contracts/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_contract_session(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Huỷ phiên; điều khoản + trích dẫn của phiên bị xoá theo."""
+
+    service = AnalysisService(AnalysisRepository(db))
+
+    try:
+        service.delete_contract_session(session_id=session_id, user_id=user.id)
+    except AppError as err:
+        return error_response(err)

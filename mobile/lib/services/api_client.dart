@@ -3,13 +3,16 @@
 // Hai nhóm hàm:
 // - get/post/patch/delete (dart:io, đường dẫn tương đối): dùng cho Auth,
 //   tự gắn Bearer token đã lưu bằng setAccessToken.
-// - getJson/postJson (package:http, URL đầy đủ trong ApiConfig): dùng cho
-//   Analysis và Chat, truyền accessToken từng lần gọi.
+// - getJson/postJson/putJson/postMultipart (package:http, URL đầy đủ trong
+//   ApiConfig): dùng cho Analysis, Contract và Chat, truyền accessToken từng
+//   lần gọi.
 
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+
+import '../config/api_config.dart';
 
 class ApiException implements Exception {
   final String code;
@@ -31,8 +34,9 @@ class ApiException implements Exception {
 class ApiClient {
   const ApiClient();
 
-  // Android Emulator: 10.0.2.2 trỏ tới máy Windows đang chạy FastAPI.
-  static const String baseUrl = 'http://10.0.2.2:8000';
+  // Một nguồn duy nhất cho địa chỉ backend (xem ApiConfig). Auth dùng path
+  // tương đối '/api/...' nên ở đây chỉ cần origin, không kèm '/api'.
+  static final String baseUrl = ApiConfig.apiOrigin;
 
   // Dùng static để mọi ApiClient trong app dùng chung access token.
   static String? _accessToken;
@@ -71,6 +75,58 @@ class ApiClient {
       body: jsonEncode(body ?? const {}),
     );
     return _handle(res.statusCode, res.body);
+  }
+
+  Future<Map<String, dynamic>> putJson(
+    String url, {
+    String? accessToken,
+    Map<String, dynamic>? body,
+  }) async {
+    final res = await http.put(
+      Uri.parse(url),
+      headers: _jsonHeaders(accessToken: accessToken),
+      body: jsonEncode(body ?? const {}),
+    );
+    return _handle(res.statusCode, res.body);
+  }
+
+  /// multipart/form-data, dùng cho POST /api/contracts/upload.
+  /// MultipartRequest tự đặt Content-Type kèm boundary nên không được dùng
+  /// _jsonHeaders cho loại request này.
+  Future<Map<String, dynamic>> postMultipart(
+    String url, {
+    required Map<String, String> fields,
+    required String fileField,
+    required String filename,
+    required List<int> bytes,
+    String? accessToken,
+  }) async {
+    final request = http.MultipartRequest('POST', Uri.parse(url))
+      ..fields.addAll(fields)
+      ..files.add(
+        http.MultipartFile.fromBytes(fileField, bytes, filename: filename),
+      );
+
+    final token = (accessToken != null && accessToken.isNotEmpty)
+        ? accessToken
+        : _accessToken;
+
+    if (token != null && token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+
+    final http.StreamedResponse streamed;
+    try {
+      streamed = await request.send().timeout(const Duration(seconds: 60));
+    } on SocketException {
+      throw const ApiException(
+        statusCode: 0,
+        message:
+            'Không thể kết nối đến server. Hãy kiểm tra Backend và kết nối mạng.',
+      );
+    }
+
+    return _handle(streamed.statusCode, await streamed.stream.bytesToString());
   }
 
   Map<String, String> _jsonHeaders({String? accessToken}) {
@@ -118,7 +174,10 @@ class ApiClient {
     Map<String, dynamic>? body,
     String? accessToken,
   }) async {
-    final client = HttpClient();
+    // Không đặt timeout thì một địa chỉ IP sai sẽ treo máy khách ~2 phút thay vì
+    // báo lỗi, biểu hiện ra UI là nút bấm "đơ" không nhả.
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
 
     try {
       final uri = Uri.parse('$baseUrl$path');
