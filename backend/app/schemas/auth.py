@@ -164,3 +164,79 @@ class ResetPasswordRequest(BaseModel):
 
 class MessageResponse(BaseModel):
     message: str
+
+
+# =========================================================
+# PERSONAL PROFILE
+# =========================================================
+
+class ProfileResponse(BaseModel):
+    id: str
+    email: EmailStr
+    role: str
+    name: str | None = None
+    gender: str | None = None
+    birth_date: str | None = None
+
+
+class UpdateProfileRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    gender: str | None = Field(default=None, max_length=20)
+    birth_date: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Name cannot be empty.")
+        return value
+
+    @field_validator("gender")
+    @classmethod
+    def validate_gender(cls, value: str | None) -> str | None:
+        if value is not None and value not in ["Nam", "Nữ", "Khác"]:
+            raise ValueError("Invalid gender.")
+        return value
+
+    @field_validator("birth_date")
+    @classmethod
+    def validate_birth_date(cls, value: str | None) -> str | None:
+        if value is not None:
+            from datetime import date
+
+            try:
+                parsed = date.fromisoformat(value)
+            except ValueError:
+                raise ValueError("Birth date must use YYYY-MM-DD format.")
+
+            if parsed > date.today():
+                raise ValueError("Birth date cannot be in the future.")
+
+        return value
+
+
+# =========================================================
+# CHANGE PASSWORD
+# =========================================================
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=72)
+    new_password: str = Field(min_length=8, max_length=72)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        if not any(char.isupper() for char in value):
+            raise ValueError("Password must contain an uppercase letter.")
+
+        if not any(char.islower() for char in value):
+            raise ValueError("Password must contain a lowercase letter.")
+
+        if not any(char.isdigit() for char in value):
+            raise ValueError("Password must contain a digit.")
+
+        if not any(not char.isalnum() for char in value):
+            raise ValueError("Password must contain a special character.")
+
+        return value

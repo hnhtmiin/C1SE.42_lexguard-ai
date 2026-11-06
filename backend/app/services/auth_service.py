@@ -2,7 +2,7 @@
 
 import hashlib
 import secrets
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
@@ -398,6 +398,108 @@ class AuthService:
             self.repository.write_audit_log(
                 user.id,
                 "password_reset_completed",
+            )
+
+            self.repository.db.commit()
+
+        except Exception:
+            self.repository.db.rollback()
+            raise
+
+    # =========================================================
+    # HỒ SƠ CÁ NHÂN
+    # =========================================================
+
+    def get_profile(self, user: User) -> dict:
+        """Lấy thông tin hồ sơ cá nhân."""
+
+        return {
+            "id": str(user.id),
+            "email": user.email,
+            "role": user.role.value,
+            "name": user.name,
+            "gender": user.gender,
+            "birth_date": (
+                user.birth_date.isoformat()
+                if user.birth_date
+                else None
+            ),
+        }
+
+    def update_profile(
+        self,
+        user: User,
+        name: str,
+        gender: str | None,
+        birth_date: str | None,
+    ) -> dict:
+        """Cập nhật thông tin hồ sơ cá nhân."""
+
+        try:
+            parsed_birth_date = (
+                date.fromisoformat(birth_date)
+                if birth_date
+                else None
+            )
+
+            self.repository.update_profile(
+                user=user,
+                name=name.strip(),
+                gender=gender,
+                birth_date=parsed_birth_date,
+            )
+
+            self.repository.write_audit_log(
+                user.id,
+                "profile_updated",
+            )
+
+            self.repository.db.commit()
+            self.repository.db.refresh(user)
+
+            return self.get_profile(user)
+
+        except Exception:
+            self.repository.db.rollback()
+            raise
+
+    # =========================================================
+    # ĐỔI MẬT KHẨU KHI ĐÃ ĐĂNG NHẬP
+    # =========================================================
+
+    def change_password(
+        self,
+        user: User,
+        current_password: str,
+        new_password: str,
+    ) -> None:
+        """Đổi mật khẩu bằng mật khẩu hiện tại."""
+
+        if user.auth_provider != AuthProvider.local:
+            raise ValueError("GOOGLE_ACCOUNT_PASSWORD_UNAVAILABLE")
+
+        if not user.password_hash:
+            raise ValueError("PASSWORD_NOT_AVAILABLE")
+
+        if not verify_password(
+            current_password,
+            user.password_hash,
+        ):
+            raise ValueError("INVALID_CURRENT_PASSWORD")
+
+        try:
+            new_password_hash = hash_password(new_password)
+
+            self.repository.update_password_hash(
+                user,
+                new_password_hash,
+            )
+
+            self.repository.revoke_all_refresh_tokens(user.id)
+
+            self.repository.write_audit_log(
+                user.id,
+                "password_changed",
             )
 
             self.repository.db.commit()

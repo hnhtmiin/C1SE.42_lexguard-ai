@@ -1,6 +1,7 @@
+
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
+
+import '../services/auth_service.dart';
 import 'personal_info_screen.dart';
 import 'terms_screen.dart';
 import 'privacy_screen.dart';
@@ -13,8 +14,11 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  final AuthService _authService = AuthService();
+
   Map<String, dynamic> _userData = {};
   bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -22,25 +26,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _fetchUserProfile();
   }
 
-  // Gọi API lấy thông tin từ Backend FastAPI kết nối MySQL
+  // Lấy hồ sơ người dùng từ Backend.
   Future<void> _fetchUserProfile() async {
     try {
-      final response = await http.get(Uri.parse('http://10.0.2.2:8000/api/auth/me'));
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        setState(() {
-          _userData = data;
-          _isLoading = false;
-        });
-      } else {
-        setState(() => _isLoading = false);
-      }
+      final data = await _authService.getProfile();
+
+      if (!mounted) return;
+
+      setState(() {
+        _userData = data;
+        _isLoading = false;
+        _errorMessage = null;
+      });
     } catch (e) {
-      setState(() => _isLoading = false);
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString();
+      });
     }
   }
 
-  // Hàm hiển thị thông báo khi bấm vào các mục tương tác
+  // Hiển thị thông báo.
   void _showActionDialog(String title, String message) {
     showDialog(
       context: context,
@@ -59,18 +67,86 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    String email = _userData['email'] ?? 'minh@company.vn';
-    String name = _userData['name'] ?? (email.isNotEmpty ? email.split('@')[0] : 'User');
-    String initial = name.isNotEmpty ? name[0].toUpperCase() : 'M';
+    // Trạng thái đang tải hồ sơ.
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF151E32),
+        body: Center(
+          child: CircularProgressIndicator(
+            color: Color(0xFFD4A373),
+          ),
+        ),
+      );
+    }
+
+    // Trạng thái không lấy được hồ sơ.
+    if (_errorMessage != null) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF151E32),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  color: Colors.white,
+                  size: 48,
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Không thể tải thông tin tài khoản',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _errorMessage!,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () {
+                    setState(() {
+                      _isLoading = true;
+                      _errorMessage = null;
+                    });
+                    _fetchUserProfile();
+                  },
+                  child: const Text('Thử lại'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final String email = _userData['email']?.toString() ?? '';
+    final String name = _userData['name']?.toString() ?? '';
+    final String displayName = name.isNotEmpty ? name : email;
+
+    final String initial = displayName.isNotEmpty
+        ? displayName[0].toUpperCase()
+        : 'U';
 
     return Scaffold(
-      backgroundColor: const Color(0xFF151E32), // Nền xanh navy ở phần header
+      backgroundColor: const Color(0xFF151E32),
       body: SafeArea(
         child: Column(
           children: [
-            // Phần Header chứa Avatar và Email
+            // Header: Avatar, tên và email.
             Padding(
-              padding: const EdgeInsets.all(20.0),
+              padding: const EdgeInsets.all(20),
               child: Row(
                 children: [
                   Container(
@@ -92,34 +168,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(width: 16),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name, // Hiển thị tên lấy từ DB
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          displayName,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Thành viên LexGuard',
-                        style: TextStyle(
-                          color: Colors.grey,
-                          fontSize: 12,
+                        const SizedBox(height: 4),
+                        Text(
+                          email,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                  ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-            // Phần danh sách tính năng bên dưới với nền kem
+
+            // Danh sách chức năng.
             Expanded(
               child: Container(
-                padding: const EdgeInsets.all(16.0),
+                padding: const EdgeInsets.all(16),
                 decoration: const BoxDecoration(
                   color: Color(0xFFF7F5F0),
                   borderRadius: BorderRadius.only(
@@ -129,34 +212,69 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 child: ListView(
                   children: [
-                    const Text('THÔNG TIN CÁ NHÂN', style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold)),
+                    const Text(
+                      'THÔNG TIN CÁ NHÂN',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 8),
+
                     _buildMenuCard(
                       icon: Icons.person_outline,
                       title: 'Thông tin cá nhân',
                       subtitle: 'Họ tên, ngày sinh',
-                      onTap: () {
-                        Navigator.push(
+                      onTap: () async {
+                        await Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => PersonalInfoScreen(email: email),
+                            builder: (context) =>
+                                PersonalInfoScreen(email: email),
                           ),
                         );
+
+                        if (!mounted) return;
+                        _fetchUserProfile();
                       },
                     ),
+
                     const SizedBox(height: 16),
-                    const Text('TÀI KHOẢN', style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold)),
+
+                    const Text(
+                      'TÀI KHOẢN',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 8),
+
                     _buildMenuCard(
                       icon: Icons.lock_outline,
                       title: 'Đổi mật khẩu',
                       onTap: () {
-                        _showActionDialog('Đổi mật khẩu', 'Chức năng đổi mật khẩu đang được phát triển.');
+                        _showActionDialog(
+                          'Đổi mật khẩu',
+                          'Chức năng đang được kết nối.',
+                        );
                       },
                     ),
+
                     const SizedBox(height: 16),
-                    const Text('PHÁP LÝ', style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold)),
+
+                    const Text(
+                      'PHÁP LÝ',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 8),
+
                     _buildMenuCard(
                       icon: Icons.description_outlined,
                       title: 'Điều khoản dịch vụ',
@@ -169,6 +287,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         );
                       },
                     ),
+
                     const SizedBox(height: 8),
 
                     _buildMenuCard(
@@ -183,33 +302,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         );
                       },
                     ),
+
                     const SizedBox(height: 16),
-                    const Text('PHIÊN ĐĂNG NHẬP', style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold)),
+
+                    const Text(
+                      'PHIÊN ĐĂNG NHẬP',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 8),
+
                     _buildMenuCard(
                       icon: Icons.logout,
                       title: 'Đăng xuất',
                       onTap: () {
-                        _showActionDialog('Đăng xuất', 'Bạn đã đăng xuất khỏi phiên làm việc hiện tại.');
+                        _showActionDialog(
+                          'Đăng xuất',
+                          'Chức năng đang được kết nối.',
+                        );
                       },
                     ),
+
                     const SizedBox(height: 16),
-                    const Text('VÙNG NGUY HIỂM', style: TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold)),
+
+                    const Text(
+                      'VÙNG NGUY HIỂM',
+                      style: TextStyle(
+                        color: Colors.redAccent,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 8),
+
                     Container(
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.red.shade100),
+                        border: Border.all(
+                          color: Colors.red.shade100,
+                        ),
                       ),
                       child: ListTile(
-                        leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                        title: const Text('Xoá tài khoản', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 14)),
+                        leading: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.redAccent,
+                        ),
+                        title: const Text(
+                          'Xóa tài khoản',
+                          style: TextStyle(
+                            color: Colors.redAccent,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
                         onTap: () {
-                          _showActionDialog('Xoá tài khoản', 'Hành động này sẽ vĩnh viễn xoá dữ liệu tài khoản của bạn.');
+                          _showActionDialog(
+                            'Xóa tài khoản',
+                            'Hành động này sẽ vĩnh viễn xóa dữ liệu tài khoản của bạn.',
+                          );
                         },
                       ),
                     ),
+
                     const SizedBox(height: 20),
                   ],
                 ),
@@ -221,18 +379,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildMenuCard({required IconData icon, required String title, String? subtitle, required VoidCallback onTap}) {
+  Widget _buildMenuCard({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    required VoidCallback onTap,
+  }) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E0D5)),
+        border: Border.all(
+          color: const Color(0xFFE5E0D5),
+        ),
       ),
       child: ListTile(
-        leading: Icon(icon, color: const Color(0xFF151E32)),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: Color(0xFF151E32))),
-        subtitle: subtitle != null ? Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.grey)) : null,
-        trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
+        leading: Icon(
+          icon,
+          color: const Color(0xFF151E32),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontWeight: FontWeight.w500,
+            fontSize: 14,
+            color: Color(0xFF151E32),
+          ),
+        ),
+        subtitle: subtitle != null
+            ? Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey,
+                ),
+              )
+            : null,
+        trailing: const Icon(
+          Icons.arrow_forward_ios,
+          size: 14,
+          color: Colors.grey,
+        ),
         onTap: onTap,
       ),
     );

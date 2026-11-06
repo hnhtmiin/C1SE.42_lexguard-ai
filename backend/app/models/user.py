@@ -3,7 +3,17 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, String, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    text,
+)
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
@@ -37,6 +47,10 @@ class User(Base):
     role = Column(UserRoleEnum, nullable=False, server_default=UserRole.user.value)
     is_active = Column(Boolean, nullable=False, server_default="true")
     created_at = Column(DateTime, nullable=False, server_default=func.now())
+    # Personal profile
+    name = Column(String(100), nullable=True)
+    gender = Column(String(20), nullable=True)
+    birth_date = Column(Date, nullable=True)
 
     __table_args__ = (
         CheckConstraint(
