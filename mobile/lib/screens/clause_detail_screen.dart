@@ -11,12 +11,12 @@ class ClauseDetailScreen extends StatelessWidget {
   final String lawReference;
 
   const ClauseDetailScreen({
-    Key? key,
+    super.key,
     this.articleTitle = 'Article 25. Probation Period',
     this.riskLevel = 'HIGH',
     this.description = 'Probation is set at 90 days for a role that doesn\'t require it according to standard regulations.',
     this.lawReference = 'Labor Code 2019, Chapter III • Article 25 - Probation Period',
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +151,7 @@ class ClauseDetailScreen extends StatelessWidget {
 // ==========================================
 class ReviewScanScreen extends StatelessWidget {
   final String imagePath;
-  const ReviewScanScreen({Key? key, required this.imagePath}) : super(key: key);
+  const ReviewScanScreen({super.key, required this.imagePath});
 
   @override
   Widget build(BuildContext context) {
@@ -223,8 +223,8 @@ class ReviewScanScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: Colors.orange.shade200),
               ),
-              child: Row(
-                children: const [
+              child: const Row(
+                children: [
                   Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 20),
                   SizedBox(width: 8),
                   Expanded(

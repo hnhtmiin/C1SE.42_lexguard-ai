@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 
 class CameraScreen extends StatefulWidget {
-  const CameraScreen({Key? key}) : super(key: key);
+  const CameraScreen({super.key});
 
   @override
   State<CameraScreen> createState() => _CameraScreenState();
@@ -226,7 +226,7 @@ class _CameraScreenState extends State<CameraScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 24),
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.75),
+                    color: Colors.black.withValues(alpha: 0.75),
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                   ),
                   child: Column(
@@ -273,7 +273,7 @@ class _CameraScreenState extends State<CameraScreen> {
 // ==========================================
 class PreviewScreen extends StatelessWidget {
   final String imagePath;
-  const PreviewScreen({Key? key, required this.imagePath}) : super(key: key);
+  const PreviewScreen({super.key, required this.imagePath});
 
   @override
   Widget build(BuildContext context) {

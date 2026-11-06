@@ -4,7 +4,7 @@ import 'dart:convert';
 
 class PersonalInfoScreen extends StatefulWidget {
   final String email;
-  const PersonalInfoScreen({Key? key, required this.email}) : super(key: key);
+  const PersonalInfoScreen({super.key, required this.email});
 
   @override
   State<PersonalInfoScreen> createState() => _PersonalInfoScreenState();

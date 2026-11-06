@@ -9,8 +9,8 @@ import 'upload_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   State<HomeScreen> createState() =>
@@ -77,8 +77,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class HomeContentTab extends StatefulWidget {
   const HomeContentTab({
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   State<HomeContentTab> createState() =>

@@ -1,13 +1,11 @@
 // Xem lại và sửa văn bản OCR trước khi phân tích.
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'risk_analysis_screen.dart';
 import 'analyzing_screen.dart'; // Thêm dòng này ở đầu file
 
 class ReviewEditScreen extends StatefulWidget {
   final String imagePath;
 
-  const ReviewEditScreen({Key? key, required this.imagePath}) : super(key: key);
+  const ReviewEditScreen({super.key, required this.imagePath});
 
   @override
   State<ReviewEditScreen> createState() => _ReviewEditScreenState();
@@ -97,10 +95,10 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
         ],
       ),
       body: _isAnalyzing
-          ? Center(
+          ? const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
+          children: [
             CircularProgressIndicator(color: Color(0xFF1B2A4A)),
             SizedBox(height: 16),
             Text('AI đang quét văn bản từ ảnh (OCR)...', style: TextStyle(color: Colors.grey, fontSize: 14)),
@@ -132,7 +130,7 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: const Color(0xFFEFECE6),
-                border: Border(left: BorderSide(color: const Color(0xFFC5B358), width: 4)),
+                border: const Border(left: BorderSide(color: Color(0xFFC5B358), width: 4)),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
@@ -198,7 +196,7 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
 // =====================================================================
 class RiskAnalysisScreen extends StatelessWidget {
   final String contractName;
-  const RiskAnalysisScreen({Key? key, required this.contractName}) : super(key: key);
+  const RiskAnalysisScreen({super.key, required this.contractName});
 
   @override
   Widget build(BuildContext context) {
@@ -257,16 +255,16 @@ class RiskAnalysisScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: Colors.grey.shade200, blurRadius: 6)]),
-              child: Column(
+              child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('DETECTED PARAMETERS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-                  const SizedBox(height: 8),
-                  const Text('Type: Fixed-term Labor Contract', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                  const SizedBox(height: 4),
-                  const Text('Party A: ABC Trading Co., Ltd.', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                  const SizedBox(height: 4),
-                  const Text('Party B: Nguyen Van Minh', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                  Text('DETECTED PARAMETERS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  SizedBox(height: 8),
+                  Text('Type: Fixed-term Labor Contract', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                  SizedBox(height: 4),
+                  Text('Party A: ABC Trading Co., Ltd.', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                  SizedBox(height: 4),
+                  Text('Party B: Nguyen Van Minh', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                 ],
               ),
             ),

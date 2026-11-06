@@ -145,7 +145,7 @@ class ContractService {
 
   ContractService({
     ApiClient? apiClient,
-  }) : _apiClient = apiClient ?? ApiClient();
+  }) : _apiClient = apiClient ?? const ApiClient();
 
   Future<List<ContractTemplate>> getTemplates({
     String? contractType,

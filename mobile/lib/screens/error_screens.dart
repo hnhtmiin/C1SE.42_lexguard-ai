@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 // 1. MÀN HÌNH ANALYSIS FAILED
 // ==========================================
 class AnalysisFailedScreen extends StatelessWidget {
-  const AnalysisFailedScreen({Key? key}) : super(key: key);
+  const AnalysisFailedScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -58,9 +58,9 @@ class AnalysisFailedScreen extends StatelessWidget {
                 color: const Color(0xFFEFECE6),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Column(
+              child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
                     'LLM_SERVICE_UNAVAILABLE',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87),
@@ -126,7 +126,7 @@ class AnalysisFailedScreen extends StatelessWidget {
 // 2. MÀN HÌNH SESSION EXPIRED
 // ==========================================
 class SessionExpiredScreen extends StatelessWidget {
-  const SessionExpiredScreen({Key? key}) : super(key: key);
+  const SessionExpiredScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -147,8 +147,8 @@ class SessionExpiredScreen extends StatelessWidget {
             Container(
               height: 80,
               width: 80,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3EAC2),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF3EAC2),
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.hourglass_empty_rounded, color: Color(0xFF8A6D0B), size: 40),
@@ -173,9 +173,9 @@ class SessionExpiredScreen extends StatelessWidget {
                 color: const Color(0xFFEFECE6),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Row(
+              child: const Row(
                 mainAxisSize: MainAxisSize.min,
-                children: const [
+                children: [
                   Icon(Icons.check_circle, size: 14, color: Colors.green),
                   SizedBox(width: 6),
                   Text(

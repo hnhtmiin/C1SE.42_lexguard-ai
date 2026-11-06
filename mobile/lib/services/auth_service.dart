@@ -60,7 +60,7 @@ class AuthService {
   final ApiClient _apiClient;
 
   AuthService({ApiClient? apiClient})
-      : _apiClient = apiClient ?? ApiClient();
+      : _apiClient = apiClient ?? const ApiClient();
 
   static const String _serverClientId =
       '393854530730-pof9uubp8or4srldu290utq55ckj3jhs.apps.googleusercontent.com';
