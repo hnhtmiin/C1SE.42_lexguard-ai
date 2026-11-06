@@ -60,7 +60,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     String email = _userData['email'] ?? 'minh@company.vn';
-    String initial = email.isNotEmpty ? email[0].toUpperCase() : 'M';
+    String name = _userData['name'] ?? (email.isNotEmpty ? email.split('@')[0] : 'User');
+    String initial = name.isNotEmpty ? name[0].toUpperCase() : 'M';
 
     return Scaffold(
       backgroundColor: const Color(0xFF151E32), // Nền xanh navy ở phần header
@@ -95,7 +96,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        email, // Hiển thị email lấy từ DB
+                        name, // Hiển thị tên lấy từ DB
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
