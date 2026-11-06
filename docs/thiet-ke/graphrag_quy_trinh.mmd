@@ -1,0 +1,63 @@
+%% =====================================================================
+%%  LexGuard AI — QUY TRÌNH XỬ LÝ CỦA GraphRAG
+%%  Vẽ cho người KHÔNG biết code đọc (khách hàng, giảng viên, hội đồng).
+%%  Xem nhanh: mở https://mermaid.live rồi dán cả file này vào.
+%%  File này chứa ĐÚNG MỘT graph, không có chữ thừa ngoài graph.
+%% =====================================================================
+
+flowchart TD
+
+    subgraph CHUAN_BI["GIAI ĐOẠN 1 — SOẠN THƯ VIỆN LUẬT (chạy 1 lần, khách không nhìn thấy)"]
+        direction TB
+        A1["2 văn bản luật:<br/>Bộ luật Lao động 2019<br/>Bộ luật Dân sự 2015"]
+        A2["Cắt văn bản thành từng Điều riêng<br/>= 56 Điều<br/>(bỏ tiêu đề chương, bỏ phần 'Nơi nhận' cuối văn bản)"]
+        A3["Kiểm tra chất lượng từng Điều:<br/>trùng số? rỗng? nhảy số?<br/>có lỗi thì DỪNG, không lưu nửa vời"]
+        A4[("PostgreSQL<br/>giữ NGUYÊN VĂN mỗi Điều<br/>= nguồn sự thật duy nhất")]
+        A5[("FAISS<br/>bộ nhớ so sánh theo Ý NGHĨA<br/>mỗi Điều = một dấu vân tay số")]
+        A6[("Neo4j — bản đồ quan hệ<br/>mỗi Điều = một chấm<br/>mỗi lần Điều này dẫn chiếu Điều kia = một vạch<br/>hiện có 56 chấm, 27 vạch")]
+        A7["Rà lại lần cuối: 56 Điều ở cả 3 nơi phải khớp nhau<br/>lệch là báo ngay"]
+        A1 --> A2 --> A3 --> A4 --> A5
+        A4 --> A6
+        A5 --> A7
+        A6 --> A7
+    end
+
+    subgraph XU_LY["GIAI ĐOẠN 2 — MỖI LẦN KHÁCH TẢI HỢP ĐỒNG: xử lý TỪNG điều khoản một"]
+        direction TB
+        B0["Khách tải hợp đồng lên<br/>và tự chọn loại: Lao động hoặc Thuê nhà"]
+        B1["Tách hợp đồng thành từng điều khoản<br/>(đếm theo 'Điều 1, Điều 2...' trong chính hợp đồng)"]
+        B2["Bước 1 — Tìm bằng Ý NGHĨA<br/>hỏi bộ nhớ FAISS lấy 3 Điều gần nhất<br/>mỗi Điều kèm mức độ khớp từ 0 đến 1"]
+        B3{"Bản đồ Neo4j<br/>có trả lời không?"}
+        B4["Bước 2 — Tìm bằng BẢN ĐỒ<br/>từ 3 Điều vừa tìm, đi thêm 1 bước theo vạch dẫn chiếu<br/>mỗi chấm lấy tiếp 2 Điều liên quan"]
+        B5["Bước 3 — Gộp và xếp hạng<br/>Điều tìm bằng ý nghĩa đứng trước<br/>Điều suy ra từ bản đồ đứng sau<br/>cắt trần 8 Điều"]
+        B6["Bước 4 — Lấy NGUYÊN VĂN 8 Điều<br/>từ PostgreSQL<br/>AI chỉ được đọc chữ thật ở đây"]
+        B7{"Có đủ căn cứ<br/>để đánh giá không?"}
+        B8["Kết luận KHÔNG ĐỦ CĂN CỨ<br/>không bịa, không đoán"]
+        B9["Bước 5 — AI đọc điều khoản cùng 8 Điều<br/>rồi chỉ định: mức rủi ro, có vi phạm không, lý do<br/>và ĐIỀN SỐ Điều nó chọn vào ô trích dẫn"]
+        B10["Bước 6 — CỬA KIỂM CHỨNG<br/>dán sẵn danh sách 8 Điều thật<br/>để máy đối chiếu lời AI khai"]
+        B0 --> B1 --> B2 --> B3
+        B3 -- "có" --> B4 --> B5
+        B3 -- "hỏng hoặc không phản hồi<br/>(hợp đồng vẫn được xử lý tiếp)" --> B5
+        B5 --> B6 --> B7
+        B7 -- "không" --> B8
+        B7 -- "có" --> B9 --> B10
+    end
+
+    subgraph KIEM_TRA["GIAI ĐOẠN 3 — LỌC KẾT QUẢ TRƯỚC KHI ĐẾN TAY KHÁCH"]
+        direction TB
+        C1{"AI trích dẫn đúng<br/>Điều có trong 8 Điều không?"}
+        C2["Giữ lại trích dẫn<br/>và nối với NGUYÊN VĂN + số Điều thật của nó"]
+        C3["Bỏ mọi trích dẫn bịa, bỏ trùng<br/>nếu không còn trích dẫn hợp lệ nào<br/>hạ xuống KHÔNG ĐỦ CĂN CỨ"]
+        C4["ASSESSED — kết luận có căn cứ,<br/>khách bấm vào là thấy đúng chữ trong luật"]
+        C5["INSUFFICIENT_EVIDENCE — kho luật chưa có Điều phù hợp<br/>nói thẳng với khách, không diễn giải vòng"]
+        C1 -- "đúng" --> C2 --> C4
+        C1 -- "sai hoặc không có" --> C3 --> C5
+    end
+
+    KQ["BÁO CÁO gửi khách<br/>từng điều khoản + mức rủi ro + lý do<br/>+ Điều luật dẫn chứng kèm nguyên văn<br/>+ danh sách điều khoản cần sửa"]
+
+    A7 -. "thư viện đã sẵn sàng" .-> B2
+    B10 --> C1
+    B8 --> C5
+    C4 --> KQ
+    C5 --> KQ
