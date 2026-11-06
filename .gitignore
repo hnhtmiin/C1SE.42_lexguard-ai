@@ -13,11 +13,17 @@ venv/
 *.egg-info/
 .pytest_cache/
 uv.lock
+AGENTS.md
 
 # --- Flutter / Mobile ---
 mobile/.dart_tool/
 mobile/build/
 mobile/.flutter-plugins*
+mobile/linux/
+mobile/macos/
+mobile/windows/
+mobile/android/
+mobile/ios/
 *.apk
 mobile/android/
 mobile/windows/
@@ -26,6 +32,7 @@ mobile/test/
 mobile/macos/
 mobile/linux/
 mobile/ios/
+
 
 # --- Next.js / Admin ---
 admin/node_modules/
@@ -36,6 +43,7 @@ admin/out/
 # Hợp đồng thật của người dùng KHÔNG bao giờ được commit
 data/evaluation/contracts/*
 !data/evaluation/contracts/.gitkeep
+data/evaluation/ket_qua_danh_gia_dau_cuoi.json
 
 # --- Hệ điều hành / IDE ---
 .DS_Store

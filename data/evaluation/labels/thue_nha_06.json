@@ -1,0 +1,144 @@
+{
+  "contract_id": "thue_nha_06",
+  "contract_type": "lease",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Bên A cho Bên B thuê mặt bằng kinh doanh tại số 150 đường Nguyễn Văn Cừ, quận Long Biên, thành phố Hà Nội.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 472"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Giá thuê: 25.000.000 đồng/tháng, thanh toán theo quý.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 473"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Thời hạn thuê: 36 tháng, kể từ ngày 01/04/2026.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 474"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Bên A giao mặt bằng cho Bên B theo biên bản bàn giao có liệt kê hiện trạng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 476"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Bên A bảo đảm mặt bằng đủ điều kiện sử dụng và có giấy tờ hợp pháp về quyền sử dụng đất.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 478"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Bên B có nghĩa vụ bảo quản mặt bằng và không tự ý cải tạo kết cấu.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 479"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Bên B sử dụng mặt bằng đúng mục đích làm văn phòng giao dịch.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 480"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Bên B trả tiền thuê đúng kỳ hạn đã thỏa thuận; nếu chậm quá 15 ngày, Bên A có quyền đơn phương chấm dứt hợp đồng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 481"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Trước khi cho thuê lại mặt bằng, Bên B phải có văn bản đồng ý của Bên A.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 475"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 10,
+      "content": "Điều 10. Hết thời hạn thuê, Bên B trả lại mặt bằng nguyên trạng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 482"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 11,
+      "content": "Điều 11. Sự kiện bất khả kháng: hai bên miễn trừ trách nhiệm cho nhau khi không thực hiện được nghĩa vụ do thiên tai, dịch bệnh.",
+      "expected": [],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": "bất khả kháng (Điều 351 Bộ luật Dân sự) chưa có trong kho hiện tại"
+    }
+  ]
+}

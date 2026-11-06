@@ -1,0 +1,166 @@
+{
+  "contract_id": "lao_dong_01",
+  "contract_type": "labor",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Công việc và địa điểm làm việc: Bên B làm nhân viên kế toán tổng hợp tại văn phòng số 25 Lý Thường Kiệt, quận Hoàn Kiếm, thành phố Hà Nội.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 21"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": "nội dung hợp đồng lao động theo Điều 21"
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Loại hợp đồng: Hợp đồng lao động xác định thời hạn 24 tháng, kể từ ngày 05/01/2026 đến ngày 04/01/2028.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 20"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Thời gian thử việc: 60 ngày đối với vị trí kế toán tổng hợp yêu cầu trình độ cao đẳng trở lên.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 25"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Tiền lương thử việc: bằng 85% mức lương của công việc theo hợp đồng, tương đương 7.650.000 đồng/tháng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 26"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Mức lương chính thức: 9.000.000 đồng/tháng theo chức danh công việc, không thấp hơn mức lương tối thiểu vùng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 91"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Hình thức trả lương: Bên A trả lương trực tiếp bằng tiền mặt hoặc chuyển khoản vào tài khoản của Bên B.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 95"
+        },
+        {
+          "law_type": "labor",
+          "article_number": "Điều 96"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Kỳ hạn trả lương: trả một lần vào ngày 05 hằng tháng cho tiền lương của tháng liền trước.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 97"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Thời giờ làm việc: 8 giờ/ngày, 48 giờ/tuần, từ thứ Hai đến thứ Sáu và buổi sáng thứ Bảy.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 105"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Tiền lương làm thêm giờ: ngày thường 150%, ngày nghỉ hằng tuần 200%, ngày lễ tết 300%, làm việc ban đêm cộng thêm 30%.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 98"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 10,
+      "content": "Điều 10. Bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp: hai bên thực hiện theo quy định của pháp luật và ghi rõ trong hợp đồng lao động.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 21"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 11,
+      "content": "Điều 11. Trang bị bảo hộ lao động và điều kiện làm việc: Bên A trang bị đầy đủ cho Bên B theo quy định.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 21"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 12,
+      "content": "Điều 12. Chấm dứt hợp đồng lao động: Bên A phải báo trước cho Bên B ít nhất 45 ngày khi đơn phương chấm dứt hợp đồng lao động.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 36"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": "thỏa thuận thời hạn báo trước dài hơn mức tối thiểu của Điều 36"
+    }
+  ]
+}

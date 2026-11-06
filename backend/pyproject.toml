@@ -17,6 +17,7 @@ dependencies = [
 
     # --- GraphRAG ---
     "neo4j",
+    "transformers>=4.51",     # Qwen3 cần >=4.51 (sentence-transformers kéo theo, ghim rõ để khỏi lệch máy)
     "sentence-transformers",
 
     # --- LLM ---

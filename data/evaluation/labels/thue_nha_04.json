@@ -1,0 +1,139 @@
+{
+  "contract_id": "thue_nha_04",
+  "contract_type": "lease",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Bên A cho Bên B thuê căn hộ số 302 chung cư Hoa Sen, phường Vĩnh Tuy, quận Hai Bà Trưng, thành phố Hà Nội.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 472"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Giá thuê: 10.000.000 đồng/tháng, thanh toán vào ngày 05 hằng tháng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 473"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Thời hạn thuê: 24 tháng, kể từ ngày 01/03/2026.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 474"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Bên A giao căn hộ cho Bên B đúng thời hạn, kèm theo biên bản bàn giao hiện trạng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 476"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Bên A cam kết căn hộ không có tranh chấp với bất kỳ bên thứ ba nào.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 478"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Bên B có nghĩa vụ bảo quản căn hộ và trang thiết bị như tài sản của chính mình.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 479"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Bên B sử dụng căn hộ đúng mục đích là để ở, không kinh doanh dịch vụ.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 480"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Bên B trả tiền thuê đầy đủ và đúng kỳ hạn đã thỏa thuận.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 481"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Hết thời hạn thuê, Bên B trả lại căn hộ cho Bên A và hai bên lập biên bản bàn giao trả.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 482"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 10,
+      "content": "Điều 10. Bên B đặt cọc 20.000.000 đồng; Bên A hoàn trả tiền đặt cọc trong thời hạn 07 ngày kể từ ngày nhận lại căn hộ.",
+      "expected": [],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": "đặt cọc theo Điều 328 Bộ luật Dân sự, chưa có trong kho hiện tại"
+    },
+    {
+      "clause_no": 11,
+      "content": "Điều 11. Tiền điện, tiền nước do Bên B thanh toán theo giá quy định của nhà nước.",
+      "expected": [],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": "giá điện, nước chưa có trong kho hiện tại"
+    }
+  ]
+}

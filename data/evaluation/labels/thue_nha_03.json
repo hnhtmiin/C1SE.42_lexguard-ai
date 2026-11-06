@@ -1,0 +1,131 @@
+{
+  "contract_id": "thue_nha_03",
+  "contract_type": "lease",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Bên A cho Bên B thuê nhà ở tại số 8 ngõ 128 đường Cầu Diễn, quận Bắc Từ Liêm, thành phố Hà Nội.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 472"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Giá thuê: 7.000.000 đồng/tháng; Bên A được tăng giá thuê bất kỳ lúc nào mà không cần thông báo trước.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 473"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "tăng giá thuê đơn phương, không phù hợp thỏa thuận về giá thuê tại Điều 473"
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Thời hạn thuê: 12 tháng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 474"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Bên A giao nhà cho Bên B đúng thời hạn đã thỏa thuận.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 476"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Bên A bảo đảm quyền sử dụng nhà ở của Bên B.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 478"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Bên B có nghĩa vụ bảo quản nhà ở.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 479"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Bên B được tự ý sử dụng tầng một của nhà ở làm cửa hàng kinh doanh dịch vụ ăn uống.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 480"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 480: phải sử dụng tài sản thuê đúng công dụng, mục đích"
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Bên B trả tiền thuê vào ngày 10 hằng tháng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 481"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Hết thời hạn thuê, Bên B trả lại nhà ở nguyên trạng.",
+      "expected": [
+        {
+          "law_type": "civil",
+          "article_number": "Điều 482"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 10,
+      "content": "Điều 10. Bên B được quyền ưu tiên thuê tiếp nhà ở nếu Bên A tiếp tục cho thuê.",
+      "expected": [],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": "quyền ưu tiên thuê tiếp chưa có Điều tương ứng trong kho hiện tại"
+    }
+  ]
+}

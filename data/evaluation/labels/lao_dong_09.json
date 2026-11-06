@@ -1,0 +1,136 @@
+{
+  "contract_id": "lao_dong_09",
+  "contract_type": "labor",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Công việc: Bên B làm nhân viên thiết kế đồ họa tại số 19 Nguyễn Trãi, quận Thanh Xuân, thành phố Hà Nội.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 21"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Nội dung hợp đồng không ghi mức lương theo chức danh công việc, không ghi chế độ nâng lương và không ghi chế độ bảo hiểm xã hội.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 21"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 21 khoản 1 bắt buộc ghi mức lương, chế độ nâng lương và bảo hiểm xã hội"
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Loại hợp đồng: Hợp đồng lao động xác định thời hạn 24 tháng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 20"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Hai bên thỏa thuận thử việc 30 ngày bằng lời nói, không ghi trong hợp đồng lao động.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 24"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 24: nội dung thử việc phải được ghi trong hợp đồng lao động"
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Hết thời gian thử việc, Bên A không thông báo kết quả thử việc cho Bên B.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 27"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 27: phải thông báo kết quả thử việc cho người lao động"
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Tiền lương thử việc bằng 85% mức lương của công việc theo hợp đồng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 26"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Mức lương chính thức 8.000.000 đồng/tháng, không thấp hơn mức lương tối thiểu vùng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 91"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Kỳ hạn trả lương: trả một lần vào ngày 10 hằng tháng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 97"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Thời giờ làm việc: 8 giờ/ngày, 48 giờ/tuần.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 105"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 10,
+      "content": "Điều 10. Nếu Bên B đơn phương chấm dứt hợp đồng lao động trái pháp luật thì phải bồi thường theo quy định của Bộ luật Lao động.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 40"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    }
+  ]
+}

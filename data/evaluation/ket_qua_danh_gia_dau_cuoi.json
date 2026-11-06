@@ -1,0 +1,339 @@
+{
+  "tieu_de": {
+    "ngay": "2026-11-05",
+    "embedding_model": "Qwen/Qwen3-Embedding-0.6B",
+    "llm_model": "deepseek-v4.1-flash:free",
+    "llm_provider": "openai-compatible",
+    "so_hop_dong": 1,
+    "so_dieu": 10
+  },
+  "theo_hop_dong": [
+    {
+      "contract_id": "lao_dong_05",
+      "contract_type": "labor",
+      "giay": 106.2,
+      "so_dieu": 10,
+      "so_dieu_co_can_cu": 10,
+      "recall": 80.0,
+      "ti_le_rui_ro_dung": 70.0,
+      "ti_le_canh_bao_sai": 0.0,
+      "ti_le_bo_sot": null,
+      "ti_le_insufficient": 10.0,
+      "loi_truy_xuat": 2,
+      "loi_llm": 2
+    }
+  ],
+  "theo_dieu_khoan": [
+    {
+      "clause_no": 1,
+      "expected": [
+        [
+          "labor",
+          "Điều 21"
+        ]
+      ],
+      "cited": [
+        [
+          "labor",
+          "Điều 28"
+        ]
+      ],
+      "co_trich_dung": false,
+      "risk_dung": true,
+      "vi_pham_dung": true,
+      "canh_bao_sai": false,
+      "bo_sot": false,
+      "insufficient": false,
+      "nhan_vi_pham": false,
+      "loai_loi": "truy_xuat",
+      "tra_loi": {
+        "status": "ASSESSED",
+        "risk_level": "LOW",
+        "vi_pham": false,
+        "ly_do": "Điều khoản ghi rõ công việc (kỹ thuật viên bảo trì) và địa điểm làm việc (nhà máy ở huyện Long Thành, tỉnh Đồng Nai), phù hợp với quy định tại Điều 28 Bộ luật Lao động 2019 về việc công việc theo hợp đồng lao động phải do người lao động đã giao kết thực hiện và địa điểm làm việc được thực hiện theo hợp đồng lao động. Không phát hiện nội dung trái luật hay bất lợi cho các bên."
+      },
+      "contract_id": "lao_dong_05"
+    },
+    {
+      "clause_no": 2,
+      "expected": [
+        [
+          "labor",
+          "Điều 20"
+        ]
+      ],
+      "cited": [
+        [
+          "labor",
+          "Điều 20"
+        ]
+      ],
+      "co_trich_dung": true,
+      "risk_dung": true,
+      "vi_pham_dung": true,
+      "canh_bao_sai": false,
+      "bo_sot": false,
+      "insufficient": false,
+      "nhan_vi_pham": false,
+      "loai_loi": null,
+      "tra_loi": {
+        "status": "ASSESSED",
+        "risk_level": "LOW",
+        "vi_pham": false,
+        "ly_do": "Điều khoản xác định loại hợp đồng lao động xác định thời hạn 12 tháng là phù hợp với điểm b khoản 1 Điều 20 Bộ luật Lao động 2019, vì hợp đồng lao động xác định thời hạn được phép có thời hạn không quá 36 tháng kể từ thời điểm có hiệu lực; mức 12 tháng nằm trong giới hạn luật cho phép."
+      },
+      "contract_id": "lao_dong_05"
+    },
+    {
+      "clause_no": 3,
+      "expected": [
+        [
+          "labor",
+          "Điều 36"
+        ]
+      ],
+      "cited": [
+        [
+          "labor",
+          "Điều 35"
+        ],
+        [
+          "labor",
+          "Điều 36"
+        ]
+      ],
+      "co_trich_dung": true,
+      "risk_dung": false,
+      "vi_pham_dung": true,
+      "canh_bao_sai": false,
+      "bo_sot": false,
+      "insufficient": false,
+      "nhan_vi_pham": false,
+      "loai_loi": "llm",
+      "tra_loi": {
+        "status": "ASSESSED",
+        "risk_level": "MEDIUM",
+        "vi_pham": false,
+        "ly_do": "Điều khoản quy định thời hạn báo trước cố định 30 ngày cho mọi trường hợp đơn phương chấm dứt hợp đồng lao động, trong khi pháp luật quy định thời hạn báo trước khác nhau theo loại hợp đồng và theo chủ thể: người lao động phải báo trước ít nhất 45 ngày với hợp đồng không xác định thời hạn, 30 ngày với hợp đồng xác định thời hạn từ 12 đến 36 tháng, 03 ngày làm việc với hợp đồng dưới 12 tháng; người sử dụng lao động cũng có mức tương ứng 45/30/03 ngày. Do điều khoản không xác định rõ Bên A là người lao động hay người sử dụng lao động và không phân biệt loại hợp đồng, nếu áp dụng cho hợp đồng không xác định thời hạn thì 30 ngày là thiếu so với mức 45 ngày luật định, còn nếu áp dụng cho hợp đồng dưới 12 tháng thì lại cao hơn mức 03 ngày. Điều khoản cần được sửa để phân biệt theo loại hợp đồng và chủ thể chấm dứt."
+      },
+      "contract_id": "lao_dong_05"
+    },
+    {
+      "clause_no": 4,
+      "expected": [
+        [
+          "labor",
+          "Điều 37"
+        ]
+      ],
+      "cited": [],
+      "co_trich_dung": false,
+      "risk_dung": false,
+      "vi_pham_dung": true,
+      "canh_bao_sai": false,
+      "bo_sot": false,
+      "insufficient": true,
+      "nhan_vi_pham": false,
+      "loai_loi": "truy_xuat",
+      "tra_loi": {
+        "status": "INSUFFICIENT_EVIDENCE",
+        "risk_level": null,
+        "vi_pham": null,
+        "ly_do": "LEGAL_CONTEXT được cung cấp chỉ gồm các quy định về quyền đơn phương chấm dứt hợp đồng lao động của người sử dụng lao động (Điều 36), của người lao động (Điều 35), định nghĩa đơn phương chấm dứt trái pháp luật (Điều 39), nghĩa vụ khi đơn phương chấm dứt trái pháp luật (Điều 41), trợ cấp thôi việc (Điều 46) và một số điều về giao kết hợp đồng (Điều 14, 16, 18). Không có Điều luật nào trong LEGAL_CONTEXT quy định trường hợp người sử dụng lao động không được đơn phương chấm dứt hợp đồng lao động với người lao động đang nuôi con nhỏ dưới 12 tháng tuổi, cũng như các trường hợp ngoại lệ kèm theo. Do đó không đủ căn cứ để kết luận điều khoản này đúng hay trái pháp luật."
+      },
+      "contract_id": "lao_dong_05"
+    },
+    {
+      "clause_no": 5,
+      "expected": [
+        [
+          "labor",
+          "Điều 44"
+        ]
+      ],
+      "cited": [
+        [
+          "labor",
+          "Điều 42"
+        ],
+        [
+          "labor",
+          "Điều 44"
+        ]
+      ],
+      "co_trich_dung": true,
+      "risk_dung": true,
+      "vi_pham_dung": true,
+      "canh_bao_sai": false,
+      "bo_sot": false,
+      "insufficient": false,
+      "nhan_vi_pham": false,
+      "loai_loi": null,
+      "tra_loi": {
+        "status": "ASSESSED",
+        "risk_level": "LOW",
+        "vi_pham": false,
+        "ly_do": "Điều khoản quy định khi thay đổi cơ cấu, công nghệ hoặc vì lý do kinh tế thì Bên A (người sử dụng lao động) phải xây dựng phương án sử dụng lao động, phù hợp với quy định tại khoản 3 và khoản 4 Điều 42 Bộ luật Lao động 2019 (dẫn chiếu áp dụng theo Điều 44 về nội dung phương án sử dụng lao động). Điều khoản chưa nêu đầy đủ nội dung phương án và nghĩa vụ trao đổi ý kiến với tổ chức đại diện người lao động tại cơ sở, thông báo công khai trong 15 ngày, cũng như trợ cấp mất việc làm khi phải cho thôi việc, nhưng bản thân quy định không trái luật."
+      },
+      "contract_id": "lao_dong_05"
+    },
+    {
+      "clause_no": 6,
+      "expected": [
+        [
+          "labor",
+          "Điều 47"
+        ]
+      ],
+      "cited": [
+        [
+          "labor",
+          "Điều 42"
+        ],
+        [
+          "labor",
+          "Điều 47"
+        ]
+      ],
+      "co_trich_dung": true,
+      "risk_dung": true,
+      "vi_pham_dung": true,
+      "canh_bao_sai": false,
+      "bo_sot": false,
+      "insufficient": false,
+      "nhan_vi_pham": false,
+      "loai_loi": null,
+      "tra_loi": {
+        "status": "ASSESSED",
+        "risk_level": "LOW",
+        "vi_pham": false,
+        "ly_do": "Điều khoản quy định khi thay đổi cơ cấu dẫn đến phải cho thôi việc thì Bên B được hưởng trợ cấp mất việc làm, phù hợp với khoản 5 Điều 42 Bộ luật Lao động 2019 (không thể giải quyết được việc làm mà phải cho người lao động thôi việc thì phải trả trợ cấp mất việc làm theo Điều 47) và đúng với nội dung trợ cấp mất việc làm tại Điều 47. Điều khoản dẫn chiếu chung 'theo quy định' nên không trái luật; chỉ nên bổ sung chi tiết mức hưởng (mỗi năm làm việc 01 tháng tiền lương, ít nhất 02 tháng tiền lương) và điều kiện thời gian làm việc để rõ ràng hơn."
+      },
+      "contract_id": "lao_dong_05"
+    },
+    {
+      "clause_no": 7,
+      "expected": [
+        [
+          "labor",
+          "Điều 46"
+        ]
+      ],
+      "cited": [
+        [
+          "labor",
+          "Điều 46"
+        ]
+      ],
+      "co_trich_dung": true,
+      "risk_dung": true,
+      "vi_pham_dung": true,
+      "canh_bao_sai": false,
+      "bo_sot": false,
+      "insufficient": false,
+      "nhan_vi_pham": false,
+      "loai_loi": null,
+      "tra_loi": {
+        "status": "ASSESSED",
+        "risk_level": "LOW",
+        "vi_pham": false,
+        "ly_do": "Điều khoản quy định trợ cấp thôi việc 1/2 tháng tiền lương cho mỗi năm làm việc là phù hợp với Điều 46 Bộ luật Lao động 2019 (mỗi năm làm việc được trợ cấp một nửa tháng tiền lương). Tuy nhiên hợp đồng nên ghi rõ điều kiện áp dụng (làm việc thường xuyên từ đủ 12 tháng trở lên, các trường hợp chấm dứt theo Điều 34 và các trường hợp loại trừ), cách xác định thời gian làm việc và tiền lương tính trợ cấp theo Điều 46 để tránh tranh chấp."
+      },
+      "contract_id": "lao_dong_05"
+    },
+    {
+      "clause_no": 8,
+      "expected": [
+        [
+          "labor",
+          "Điều 48"
+        ]
+      ],
+      "cited": [
+        [
+          "labor",
+          "Điều 48"
+        ]
+      ],
+      "co_trich_dung": true,
+      "risk_dung": true,
+      "vi_pham_dung": true,
+      "canh_bao_sai": false,
+      "bo_sot": false,
+      "insufficient": false,
+      "nhan_vi_pham": false,
+      "loai_loi": null,
+      "tra_loi": {
+        "status": "ASSESSED",
+        "risk_level": "LOW",
+        "vi_pham": false,
+        "ly_do": "Điều khoản quy định thời hạn 14 ngày làm việc kể từ ngày chấm dứt hợp đồng lao động để hai bên thanh toán đầy đủ các khoản tiền liên quan, phù hợp với khoản 1 Điều 48 Bộ luật Lao động 2019. Tuy nhiên điều khoản chưa nêu các trường hợp được kéo dài thời hạn thanh toán nhưng không quá 30 ngày (người sử dụng lao động không phải là cá nhân chấm dứt hoạt động; thay đổi cơ cấu, công nghệ hoặc vì lý do kinh tế; chia, tách, hợp nhất, sáp nhập, chuyển đổi loại hình doanh nghiệp...; thiên tai, hỏa hoạn, địch họa hoặc dịch bệnh nguy hiểm), nên có thể bổ sung để đầy đủ hơn nhưng không trái luật."
+      },
+      "contract_id": "lao_dong_05"
+    },
+    {
+      "clause_no": 9,
+      "expected": [
+        [
+          "labor",
+          "Điều 29"
+        ]
+      ],
+      "cited": [
+        [
+          "labor",
+          "Điều 29"
+        ]
+      ],
+      "co_trich_dung": true,
+      "risk_dung": false,
+      "vi_pham_dung": true,
+      "canh_bao_sai": false,
+      "bo_sot": false,
+      "insufficient": false,
+      "nhan_vi_pham": false,
+      "loai_loi": "llm",
+      "tra_loi": {
+        "status": "ASSESSED",
+        "risk_level": "MEDIUM",
+        "vi_pham": false,
+        "ly_do": "Điều khoản phản ánh đúng giới hạn cơ bản của Điều 29 Bộ luật Lao động 2019 là không được tạm thời chuyển người lao động làm công việc khác quá 60 ngày cộng dồn trong 01 năm, nên không trái luật. Tuy nhiên điều khoản chép thiếu cụm \"ngày làm việc\" (chỉ ghi \"60 ngày\"), dễ bị hiểu là 60 ngày dương lịch, và bỏ sót các nội dung của cùng Điều luật: trường hợp chuyển quá 60 ngày làm việc cộng dồn trong 01 năm chỉ được thực hiện khi người lao động đồng ý bằng văn bản, cùng các điều kiện, nghĩa vụ kèm theo (báo trước ít nhất 03 ngày làm việc, bố trí công việc phù hợp, trả lương theo công việc mới, trả lương ngừng việc). Do đó điều khoản chưa đầy đủ, mơ hồ và nên chỉnh sửa cho khớp quy định."
+      },
+      "contract_id": "lao_dong_05"
+    },
+    {
+      "clause_no": 10,
+      "expected": [
+        [
+          "labor",
+          "Điều 34"
+        ]
+      ],
+      "cited": [
+        [
+          "labor",
+          "Điều 14"
+        ],
+        [
+          "labor",
+          "Điều 34"
+        ]
+      ],
+      "co_trich_dung": true,
+      "risk_dung": true,
+      "vi_pham_dung": true,
+      "canh_bao_sai": false,
+      "bo_sot": false,
+      "insufficient": false,
+      "nhan_vi_pham": false,
+      "loai_loi": null,
+      "tra_loi": {
+        "status": "ASSESSED",
+        "risk_level": "LOW",
+        "vi_pham": false,
+        "ly_do": "Điều khoản nêu các căn cứ chấm dứt hợp đồng lao động (hết hạn, hai bên thỏa thuận, theo quy định pháp luật) phù hợp với các trường hợp chấm dứt hợp đồng lao động được liệt kê tại Điều 34 Bộ luật Lao động 2019. Việc lập hợp đồng thành 02 bản, mỗi bên giữ 01 bản có giá trị như nhau cũng đúng với yêu cầu về hình thức hợp đồng lao động tại Điều 14 Bộ luật Lao động 2019. Không phát hiện điểm trái luật."
+      },
+      "contract_id": "lao_dong_05"
+    }
+  ]
+}

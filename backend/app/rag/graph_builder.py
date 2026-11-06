@@ -12,6 +12,13 @@ driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
 def lay_so_dieu(article_number: str) -> int:
     return int(re.search(r"\d+", article_number).group())
 
+PATTERN_CHUONG = re.compile(r"Chương\s+([IVXLC]+)")
+
+def so_la_ma(chapter: str) -> str:
+    """'Chương III' → 'III' (spec GRAPHRAG 2.2). Không khớp thì giữ nguyên."""
+    m = PATTERN_CHUONG.search(chapter)
+    return m.group(1) if m else chapter
+
 def build_graph() -> None:
     # ===== Bước 0: đọc PostgreSQL =====
     db = SessionLocal()
@@ -29,17 +36,24 @@ def build_graph() -> None:
             so_dieu_to_chunk[doc_key] = {}
         so_dieu_to_chunk[doc_key][lay_so_dieu(chunk.article_number)] = str(chunk.id)
 
+    # Tên luật theo doc_id — để phân biệt "của Bộ luật này" / tên đầy đủ với dẫn chiếu luật khác
+    ten_luat_theo_doc = {str(d.id): d.title for d in documents}
+
     print(f"Đã đọc {len(chunks)} chunks, {len(documents)} legal_documents từ PostgreSQL")
 
  # ===== Bước 1: tạo node =====
-    with driver.session() as neo:
+    with _get_driver().session() as neo:
+        # Nội dung/chương có thể đã đổi → dựng lại quan hệ từ đầu
+        neo.run(
+            "MATCH ()-[r]->() WHERE type(r) IN ['REFERENCES','PART_OF','CONTAINS'] DELETE r"
+        ).consume()
+
         # Node LegalDocument (1 dòng)
         for doc in documents:
             neo.run(
                 """
                 MERGE (d:LegalDocument {doc_id: $doc_id})
-                ON CREATE SET
-                    d.title    = $title,
+                SET d.title    = $title,
                     d.law_type = $law_type,
                     d.version  = $version
                 RETURN d.doc_id
@@ -56,8 +70,7 @@ def build_graph() -> None:
             neo.run(
                 """
                 MERGE (a:Article {chunk_id: $chunk_id})
-                ON CREATE SET
-                    a.doc_id         = $doc_id,
+                SET a.doc_id         = $doc_id,
                     a.article_number = $article_number,
                     a.article_no     = $article_no,
                     a.title          = $title
@@ -71,6 +84,16 @@ def build_graph() -> None:
             ).consume()
         print(f"Tạo {len(chunks)} node :Article")
 
+        # ===== Bước 2: dọn node mồ côi (đã xoá khỏi PostgreSQL) =====
+        neo.run(
+            "MATCH (a:Article) WHERE NOT a.chunk_id IN $ids DETACH DELETE a",
+            ids=[str(c.id) for c in chunks],
+        ).consume()
+        neo.run(
+            "MATCH (d:LegalDocument) WHERE NOT d.doc_id IN $ids DETACH DELETE d",
+            ids=[str(d.id) for d in documents],
+        ).consume()
+
         # Chapter + PART_OF + CONTAINS (bước 2)
         so_chunk_co_chuong = 0
         for chunk in chunks:
@@ -79,9 +102,9 @@ def build_graph() -> None:
             so_chunk_co_chuong += 1
             neo.run(
                 """
-                MERGE (c:Chapter {doc_id: $doc_id, number: $chapter})
+                MERGE (c:Chapter {doc_id: $doc_id, number: $number})
                 WITH c
-                SET c.title = $chapter
+                SET c.title = $title
                 WITH c
                 MATCH (a:Article {chunk_id: $chunk_id})
                 MERGE (a)-[:PART_OF]->(c)
@@ -90,19 +113,25 @@ def build_graph() -> None:
                 MERGE (d)-[:CONTAINS]->(c)
                 """,
                 doc_id=str(chunk.legal_document_id),
-                chapter=chunk.chapter,
+                number=so_la_ma(chunk.chapter),
+                title=chunk.chapter,
                 chunk_id=str(chunk.id),
             ).consume()
         print(f"Tạo PART_OF/CONTAINS cho {so_chunk_co_chuong} chunks (chapter không rỗng)")
+
+        # Chapter không còn Điều nào → mồ côi
+        neo.run(
+            "MATCH (c:Chapter) WHERE NOT (:Article)-[:PART_OF]->(c) DETACH DELETE c"
+        ).consume()
 
         # ===== Bước 3 — REFERENCES =====
         so_references_tao = 0
         so_khong_ton_tai = 0
         for chunk in chunks:
             so_noi = lay_so_dieu(chunk.article_number)
-            numbers = extract_entities(chunk.content, so_noi)
             doc_key = str(chunk.legal_document_id)
             doc_map = so_dieu_to_chunk.get(doc_key, {})
+            numbers = extract_entities(chunk.content, so_noi, ten_luat=ten_luat_theo_doc.get(doc_key, ""))
 
             for so in numbers:
                 dich_chunk_id = doc_map.get(so)

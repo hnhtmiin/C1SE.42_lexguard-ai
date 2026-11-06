@@ -1,0 +1,136 @@
+{
+  "contract_id": "lao_dong_05",
+  "contract_type": "labor",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Công việc và địa điểm làm việc: Bên B làm kỹ thuật viên bảo trì tại nhà máy ở huyện Long Thành, tỉnh Đồng Nai.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 21"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Loại hợp đồng: Hợp đồng lao động xác định thời hạn 12 tháng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 20"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Bên A phải báo trước cho Bên B ít nhất 30 ngày khi đơn phương chấm dứt hợp đồng lao động.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 36"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Bên A không được đơn phương chấm dứt hợp đồng lao động với Bên B khi Bên B đang nuôi con nhỏ dưới 12 tháng tuổi.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 37"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Khi thay đổi cơ cấu, công nghệ hoặc vì lý do kinh tế, Bên A phải xây dựng phương án sử dụng lao động.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 44"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Trường hợp thay đổi cơ cấu dẫn đến phải cho thôi việc, Bên B được hưởng trợ cấp mất việc làm theo quy định.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 47"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Trợ cấp thôi việc: 1/2 tháng tiền lương cho mỗi năm làm việc.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 46"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Trong thời hạn 14 ngày làm việc kể từ ngày chấm dứt hợp đồng lao động, hai bên phải thanh toán đầy đủ các khoản tiền liên quan.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 48"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Khi tạm thời chuyển Bên B làm công việc khác so với hợp đồng, Bên A không được chuyển quá 60 ngày cộng dồn trong một năm.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 29"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 10,
+      "content": "Điều 10. Hợp đồng lao động chấm dứt khi hết thời hạn, khi hai bên thỏa thuận chấm dứt hoặc theo quy định của pháp luật.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 34"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    }
+  ]
+}

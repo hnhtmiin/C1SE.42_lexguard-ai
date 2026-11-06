@@ -1,0 +1,118 @@
+{
+  "contract_id": "lao_dong_07",
+  "contract_type": "labor",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "Điều 1. Công việc: Bên B làm nhân viên tư vấn tại trung tâm dịch vụ ở quận Cầu Giấy, thành phố Hà Nội.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 21"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "Điều 2. Bên A giữ bản chính thẻ căn cước của Bên B trong suốt thời gian làm việc và chỉ trả lại khi chấm dứt hợp đồng lao động.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 17"
+        }
+      ],
+      "expected_risk": "HIGH",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 17 cấm giữ bản chính giấy tờ tùy thân của người lao động"
+    },
+    {
+      "clause_no": 3,
+      "content": "Điều 3. Bên B đi muộn phải nộp phạt 200.000 đồng mỗi lần.",
+      "expected": [],
+      "expected_risk": "HIGH",
+      "co_vi_pham": true,
+      "ghi_chu": "khoản phạt tiền đi muộn; kho luật hiện tại không có Điều tương ứng"
+    },
+    {
+      "clause_no": 4,
+      "content": "Điều 4. Thời gian thử việc: 180 ngày đối với vị trí nhân viên tư vấn.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 25"
+        }
+      ],
+      "expected_risk": "HIGH",
+      "co_vi_pham": true,
+      "ghi_chu": "công việc khác chỉ được thử việc tối đa 06 ngày làm việc theo Điều 25"
+    },
+    {
+      "clause_no": 5,
+      "content": "Điều 5. Tiền lương thử việc bằng 70% mức lương của công việc theo hợp đồng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 26"
+        }
+      ],
+      "expected_risk": "HIGH",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 26 yêu cầu tối thiểu 85%"
+    },
+    {
+      "clause_no": 6,
+      "content": "Điều 6. Loại hợp đồng: lần thứ ba liên tiếp hai bên tiếp tục ký hợp đồng lao động xác định thời hạn 12 tháng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 20"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 20: chỉ được ký hợp đồng xác định thời hạn tối đa 02 lần, lần thứ ba phải là không xác định thời hạn"
+    },
+    {
+      "clause_no": 7,
+      "content": "Điều 7. Hình thức trả lương: 70% bằng tiền và 30% bằng sản phẩm của công ty.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 96"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 96: trả lương bằng tiền mặt hoặc chuyển khoản"
+    },
+    {
+      "clause_no": 8,
+      "content": "Điều 8. Thời giờ làm việc: 8 giờ/ngày, 48 giờ/tuần.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 105"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 9,
+      "content": "Điều 9. Trợ cấp thôi việc: 1/2 tháng tiền lương cho mỗi năm làm việc.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 46"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    }
+  ]
+}

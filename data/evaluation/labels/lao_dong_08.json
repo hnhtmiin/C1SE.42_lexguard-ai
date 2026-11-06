@@ -1,0 +1,122 @@
+{
+  "contract_id": "lao_dong_08",
+  "contract_type": "labor",
+  "clauses": [
+    {
+      "clause_no": 1,
+      "content": "ĐIỀU 1. Công việc và địa điểm làm việc: Bên B làm phụ bếp tại nhà hàng ở số 77 Võ Nguyên Giáp, thành phố Huế.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 21"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 2,
+      "content": "ĐIỀU 2. Loại hợp đồng lao động: xác định thời hạn 12 tháng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 20"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 3,
+      "content": "ĐIỀU 3. Bên A được huy động Bên B làm thêm 04 giờ mỗi ngày và không phải trả thêm tiền lương cho giờ làm thêm đó.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 98"
+        },
+        {
+          "law_type": "labor",
+          "article_number": "Điều 105"
+        }
+      ],
+      "expected_risk": "HIGH",
+      "co_vi_pham": true,
+      "ghi_chu": "vượt thời giờ làm việc bình thường và không trả tiền lương làm thêm giờ theo Điều 98"
+    },
+    {
+      "clause_no": 4,
+      "content": "ĐIỀU 4. Mức lương: 5.000.000 đồng/tháng.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 91"
+        }
+      ],
+      "expected_risk": "HIGH",
+      "co_vi_pham": true,
+      "ghi_chu": "thấp hơn mức lương tối thiểu vùng"
+    },
+    {
+      "clause_no": 5,
+      "content": "ĐIỀU 5. Hình thức trả lương: trả theo khối lượng công việc hoàn thành.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 96"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 6,
+      "content": "ĐIỀU 6. Khi ngừng việc do sự cố về điện, Bên B chỉ được trả 300.000 đồng cho cả tháng ngừng việc.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 99"
+        }
+      ],
+      "expected_risk": "MEDIUM",
+      "co_vi_pham": true,
+      "ghi_chu": "Điều 99: tiền lương ngừng việc không được thấp hơn mức lương tối thiểu vùng"
+    },
+    {
+      "clause_no": 7,
+      "content": "ĐIỀU 7. Giờ làm việc ban đêm của nhà hàng được tính từ 22 giờ đến 06 giờ sáng hôm sau.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 106"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    },
+    {
+      "clause_no": 8,
+      "content": "ĐIỀU 8. Nghỉ hằng tuần: Bên B được nghỉ 01 ngày mỗi tuần.",
+      "expected": [],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": "Điều 111 Bộ luật Lao động chưa có trong kho hiện tại"
+    },
+    {
+      "clause_no": 9,
+      "content": "ĐIỀU 9. Khi chấm dứt hợp đồng lao động, hai bên thanh toán đầy đủ các khoản trong thời hạn 14 ngày làm việc.",
+      "expected": [
+        {
+          "law_type": "labor",
+          "article_number": "Điều 48"
+        }
+      ],
+      "expected_risk": "LOW",
+      "co_vi_pham": false,
+      "ghi_chu": ""
+    }
+  ]
+}
