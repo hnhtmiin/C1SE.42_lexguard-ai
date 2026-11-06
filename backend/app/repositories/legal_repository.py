@@ -1,6 +1,14 @@
+"""Truy vấn PostgreSQL: legal_documents, legal_chunks — lấy/lưu nội dung gốc điều luật.
 
-"""Database queries for legal documents and legal chunks."""
-
+Hai nhóm:
+  - LegalRepository: đếm / phân trang / tìm kiếm cho trang quản trị (admin_legal_service).
+  - lay_dieu_theo_ids(): tra content theo chunk_id khi hybrid_search.py đã có danh sách kết quả (task V1).
+KHÔNG tìm kiếm theo vector ở đây — việc đó thuộc rag/vector_store.py (FAISS) và
+rag/graph_search.py (Neo4j).
+"""
+import uuid
+from collections.abc import Iterable
+from typing import TypedDict
 from uuid import UUID
 import uuid
 from collections.abc import Iterable
@@ -159,9 +167,6 @@ class LegalRepository:
         )
 
         return items, total
-
-
-# ---------- Truy vấn theo chunk_id cho GraphRAG (hybrid_search.py) ----------
 
 
 class DieuLuat(TypedDict):

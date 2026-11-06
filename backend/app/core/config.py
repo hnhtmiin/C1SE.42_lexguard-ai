@@ -41,7 +41,11 @@ class Settings(BaseSettings):
     RAG_GRAPH_MAX_HOP: int = 1
     RAG_GRAPH_PER_NODE: int = 2
     RAG_MAX_CONTEXT: int = 8
+<<<<<<< HEAD
     # Điểm vector cao nhất dưới ngưỡng này → INSUFFICIENT_EVIDENCE, không gọi LLM. 0 = tắt.
+=======
+    # Điểm vector cao nhất dưới ngưỡng này → INSUFFICIENT_EVIDENCE, không gọi LLM. 0 = tắt (chờ task V7 chọn ngưỡng).
+>>>>>>> AI_brach
     RAG_MIN_SCORE: float = 0.0
 
     # ---------- 8. OCR ----------

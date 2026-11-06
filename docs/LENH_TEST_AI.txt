@@ -1,0 +1,296 @@
+===============================================================================
+ LEXGUARD AI - TẤT CẢ LỆNH TEST PHẦN AI
+ Cập nhật: 06/11/2026
+ Repo: /home/thoconcute1307/ScienceProject/C1SE.42_lexguard-ai
+===============================================================================
+
+MỤC LỤC
+  0. Chuẩn bị (bắt buộc cho phần lớn lệnh)
+  1. Test nhanh - KHÔNG cần Docker, KHÔNG tốn tiền
+  2. Test tích hợp - cần Docker + model embedding thật
+  3. Test gọi LLM thật - TỐN hạn mức API
+  4. Đánh giá chất lượng AI - số liệu để làm báo cáo
+  5. Chạy tay từng mảnh AI - để debug
+  6. Bộ dữ liệu test - sinh lại / nạp lại
+  7. Mẹo và cạm bẫy
+
+QUY TẮC CHUNG (đọc 1 lần, áp dụng cho mọi lệnh bên dưới):
+  * Mọi lệnh Python của backend PHẢI chạy TRONG thư mục backend/,
+    vì .venv nằm trong đó.
+  * docker compose chạy từ GỐC repo.
+  * Trong tài liệu này, mọi lệnh giả định bạn đã đứng ở GỐC repo trước.
+
+===============================================================================
+0. CHUẨN BỊ
+===============================================================================
+
+# 0.1. Bật 3 dịch vụ nền (PostgreSQL, Neo4j, Redis) - chạy từ GỐC repo
+cd /home/thoconcute1307/ScienceProject/C1SE.42_lexguard-ai
+docker compose up -d
+
+# 0.2. Xem đã lên chưa (phải thấy db / neo4j / redis = running)
+docker compose ps --format '{{.Service}} {{.State}}'
+
+# 0.3. Cập nhật bảng trong PostgreSQL (sau khi git pull nếu có file migration mới)
+cd backend
+.venv/bin/alembic upgrade head
+
+# 0.4. Vào lại gốc repo cho các mục sau
+cd ..
+
+
+===============================================================================
+1. TEST NHANH - KHÔNG CẦN DOCKER, KHÔNG TỐN TIỀN
+   Chạy được trên mọi máy, vài giây. Đây là lệnh chạy trước khi commit/PR.
+===============================================================================
+
+cd backend
+
+# 1.1. TOÀN BỘ test nhanh (khuyến nghị chạy cái này)
+.venv/bin/python -m pytest -m "not integration" -q
+#    Kết quả mong đợi: khoảng 190 passed, 7 deselected
+
+# 1.2. Chạy từng nhóm, khi muốn biết chi tiết lỗi
+
+# --- GraphRAG lõi ---
+.venv/bin/python -m pytest tests/test_rag.py -v
+.venv/bin/python -m pytest tests/test_hybrid_search.py -v
+.venv/bin/python -m pytest tests/test_graph_search.py -v
+
+# --- Tách văn bản luật thành Điều (task V6) ---
+.venv/bin/python -m pytest tests/test_chunker.py tests/test_chunker_v6.py -v
+
+# --- Tìm Điều được dẫn chiếu trong luật (task G2) ---
+.venv/bin/python -m pytest tests/test_entity_extractor.py -v
+
+# --- Kiểm chứng trích dẫn, chống AI bịa (task G4) ---
+.venv/bin/python -m pytest tests/test_citation_service.py -v
+
+# --- Tách hợp đồng thành điều khoản (task G5) ---
+.venv/bin/python -m pytest tests/test_clause_splitter.py -v
+
+# --- Chấm điểm bộ dữ liệu đánh giá (task G7) ---
+.venv/bin/python -m pytest tests/test_danh_gia_dau_cuoi.py -v
+
+# --- Các mảnh khác ---
+.venv/bin/python -m pytest tests/test_llm_service.py -v
+.venv/bin/python -m pytest tests/test_ai_analysis.py -v
+.venv/bin/python -m pytest tests/test_vector_store.py -v
+.venv/bin/python -m pytest tests/test_legal_repository.py -v
+.venv/bin/python -m pytest tests/test_danh_gia.py tests/test_chunk_id.py -v
+.venv/bin/python -m pytest tests/test_api.py tests/test_giao_dien.py -v
+
+# 1.3. Chỉ chạy 1 test duy nhất (đổi tên test cho phù hợp)
+.venv/bin/python -m pytest tests/test_citation_service.py -v -k "ten_test"
+
+# 1.4. Dừng ngay ở lỗi đầu tiên, hiện rõ lỗi
+.venv/bin/python -m pytest -m "not integration" -x -v
+
+
+===============================================================================
+2. TEST TÍCH HỢP - CẦN DOCKER + MODEL EMBEDDING THẬT
+   Chậm (vài phút), cần mục 0 đã chạy xong.
+===============================================================================
+
+cd backend
+
+# 2.1. Toàn bộ test tích hợp (khoảng 7 test)
+.venv/bin/python -m pytest -m integration -s
+
+# 2.2. Bật trước khi chạy (khuyến nghị): cắt ~8,6 giây chờ HuggingFace
+#      mỗi lần nạp model. ĐỪNG dùng khi máy CHƯA từng tải model.
+env HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 .venv/bin/python -m pytest -m integration -s
+
+# 2.3. Chỉ 1 file tích hợp
+env HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+  .venv/bin/python -m pytest tests/test_rag.py -m integration -s
+
+# Ghi chú: đúng 4 file có test tích hợp:
+#   tests/test_rag.py
+#   tests/test_hybrid_search.py
+#   tests/test_graph_search.py
+#   tests/test_legal_repository.py
+
+
+===============================================================================
+3. TEST GỌI LLM THẬT - TỐN HẠN MỨC API
+   Kiểm tra xem cấu hình LLM trong .env có gọi được không.
+===============================================================================
+
+cd backend
+
+# 3.1. Gọi thử 1 lần với câu hỏi mẫu có sẵn
+.venv/bin/python ../data/scripts/test_llm_connection.py
+
+# 3.2. Gọi với điều khoản của riêng bạn
+.venv/bin/python ../data/scripts/test_llm_connection.py \
+  --prompt "Điều 3. Thời gian thử việc là 90 ngày."
+
+# 3.3. Chỉ định file cấu hình khác
+.venv/bin/python ../data/scripts/test_llm_connection.py --env-file ../.env
+
+# LƯU Ý QUAN TRỌNG: script này đọc file .env ở GỐC repo (không phải
+# backend/.env). Còn ứng dụng thật lại đọc backend/.env.
+# => Hai file này đang là hai nguồn cấu hình KHÁC NHAU. Sửa thì sửa cả hai.
+
+
+===============================================================================
+4. ĐÁNH GIÁ CHẤT LƯỢNG AI - SỐ LIỆU ĐỂ LÀM BÁO CÁO
+===============================================================================
+
+cd backend
+
+# 4.1. Kiểm tra 3 kho dữ liệu khớp nhau (PostgreSQL / FAISS / Neo4j)
+#      Kết quả mong đợi: 56 Điều ở cả 3 nơi, 0 lệch
+.venv/bin/python ../data/scripts/kiem_dong_bo.py
+
+# 4.2. Đo chất lượng TÌM LUẬT (không tốn LLM, chạy nhanh)
+.venv/bin/python ../data/scripts/danh_gia_truy_xuat.py
+.venv/bin/python ../data/scripts/danh_gia_truy_xuat.py \
+  ../data/evaluation/labels/rag_queries_week1.json
+
+# 4.3. Đo chất lượng ĐẦU-CUỐI có LLM (task G7) - TỐN TIỀN, ~85 giây/hợp đồng
+#
+# Đây là lệnh quan trọng nhất để lấy số liệu báo cáo.
+# LUÔN thử 1 hợp đồng trước, rồi mới chạy hết.
+
+# a) Thử 1 hợp đồng duy nhất
+.venv/bin/python ../data/scripts/danh_gia_dau_cuoi.py \
+  --max-contracts 1 \
+  --out /tmp/opencode/g7_thu.json
+
+# b) Chạy đủ 15 hợp đồng (~21 phút, 152 điều khoản)
+.venv/bin/python ../data/scripts/danh_gia_dau_cuoi.py
+
+# c) Chỉ nhóm hợp đồng lao động (9 hợp đồng)
+.venv/bin/python ../data/scripts/danh_gia_dau_cuoi.py \
+  ../data/evaluation/labels/lao_dong_*.json \
+  --out /tmp/opencode/g7_lao_dong.json
+
+# d) Chỉ nhóm thuê nhà (6 hợp đồng)
+.venv/bin/python ../data/scripts/danh_gia_dau_cuoi.py \
+  ../data/evaluation/labels/thue_nha_*.json \
+  --out /tmp/opencode/g7_thue_nha.json
+
+# Các tham số của danh_gia_dau_cuoi.py:
+#   labels...            danh sách file/thư mục nhãn
+#                        (mặc định: ../data/evaluation/labels)
+#   --max-contracts N    giới hạn số hợp đồng (0 = tất cả)
+#   --delay GIÂY         nghỉ giữa các lời gọi LLM (mặc định 5)
+#   --out ĐƯỜNG_DẪN     nơi ghi kết quả thô JSON
+#                        (mặc định: ../data/evaluation/ket_qua_danh_gia_dau_cuoi.json)
+
+# !! CẢNH BÁO: quên --out thì chạy lọc sẽ GHI ĐÈ kết quả 15 hợp đồng.
+#    Muốn không ghi: --out ""
+#    Lỡ ghi đè rồi: git restore ../data/evaluation/ket_qua_danh_gia_dau_cuoi.json
+
+# 4.4. Xem kết quả thô vừa sinh (đếm nhanh số bản ghi)
+#      (chạy từ backend/)
+python3 -c "
+import json
+d = json.load(open('../data/evaluation/ket_qua_danh_gia_dau_cuoi.json'))
+print('so ban ghi:', len(d['theo_dieu_khoan']))
+print('hop dong :', sorted({r['contract_id'] for r in d['theo_dieu_khoan']}))
+"
+
+
+===============================================================================
+5. CHẠY TAY TỪNG MẢNH AI - ĐỂ DEBUG
+===============================================================================
+
+cd backend
+
+# 5.1. Dựng lại toàn bộ thư viện AI (nạp luật -> FAISS -> Neo4j -> kiểm đồng bộ)
+#      Chạy lệnh này khi Neo4j/FAISS bị lệch hoặc sau khi sửa luật.
+.venv/bin/python -m app.rag.build_graph
+
+# 5.2. Hỏi thử AI tìm được những Điều nào cho 1 câu (chỉ truy xuất, không LLM)
+.venv/bin/python -m app.rag.hybrid_search "Bên A phải báo trước 30 ngày" \
+  --contract-type labor
+
+# 5.3. So sánh: CHỈ vector (tắt phần bản đồ đồ thị) để biết graph cứu được gì
+.venv/bin/python -m app.rag.hybrid_search "Bên A phải báo trước 30 ngày" \
+  --contract-type labor --khong-graph
+
+# 5.4. Test model embedding (đọc/chạy xem model có hoạt động)
+.venv/bin/python ../data/scripts/test_embedding.py
+
+# 5.5. Xem Neo4j bằng mắt (đồ thị quan hệ giữa các Điều)
+#      Mở trình duyệt: http://localhost:7474
+#      Đăng nhập:  user = neo4j   /   password = lexguard123
+#      Câu truy vấn thử:  MATCH (a:Article)-[r:REFERENCES]->(b:Article)
+#                         RETURN a.article_number, b.article_number LIMIT 25
+
+# 5.6. Chạy server backend (để app Flutter gọi vào)
+#      --host 0.0.0.0 là bắt buộc nếu muốn máy/điện thoại khác gọi được.
+.venv/bin/uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+#      Xem tài liệu API: http://localhost:8000/docs
+#      Kiểm tra sống chết: http://localhost:8000/health
+
+
+===============================================================================
+6. BỘ DỮ LIỆU TEST - SINH LẠI / NẠP LẠI
+===============================================================================
+
+cd backend
+
+# 6.1. Sinh lại 15 hợp đồng mẫu + 15 file nhãn (task G6)
+#      !! GHI ĐÈ toàn bộ data/evaluation/contracts/ và labels/
+.venv/bin/python ../data/scripts/tao_du_lieu_danh_gia.py
+#      Kết quả mong đợi: 15 hợp đồng, 152 điều khoản, 26 vi phạm
+
+# 6.2. Nạp luật từ data/laws/*.json vào PostgreSQL (idempotent - chạy lại vô hại)
+.venv/bin/python ../data/scripts/load_laws.py
+
+# 6.3. Văn bản luật thô -> file JSON luật
+.venv/bin/python ../data/scripts/chunk_to_json.py <van_ban.txt> \
+  --out <ket_qua.json> --title "Bộ luật Lao động 2019" \
+  --law-type labor --version 2019
+
+
+===============================================================================
+7. MẸO VÀ CẠM BẪY
+===============================================================================
+
+1) Chạy từ đâu:
+   - Mọi lệnh .venv/bin/python ...  -> chạy từ backend/
+   - docker compose ...            -> chạy từ gốc repo
+
+2) Nạp model embedding chậm:
+   Thêm "env HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1" vào trước lệnh sẽ cắt
+   khoảng 8,6 giây chờ HuggingFace. Chỉ dùng khi máy ĐÃ có model trong cache.
+   (fish shell thì dùng đúng cú pháp "env VAR=x lenh" như trên.)
+
+3) Cấu hình AI nằm ở 2 file KHÁC NHAU - sửa thì sửa cả hai:
+   - .env (gốc repo)     : script trong data/scripts/ đọc
+   - backend/.env        : ứng dụng thật đọc
+   Các dòng cần quan tâm: LLM_PROVIDER, LLM_BASE_URL, LLM_API_KEY,
+   LLM_MODEL, LLM_MAX_TOKENS.
+
+4) LLM trả về chuỗi RỖNG / "Invalid JSON: EOF while parsing":
+   Model có suy luận (reasoning) ăn chung hạn mức với phần trả lời.
+   Xử lý: đặt LLM_MAX_TOKENS=4096 (mặc định 1024 là quá thấp).
+
+5) Lỗi HTTP 404 "Unknown endpoint .../chat/completions/chat/completions":
+   LLM_BASE_URL bị thừa đuôi. Chỉ ghi tới ".../v1", KHÔNG thêm
+   "/chat/completions" (code tự nối).
+
+6) Lỗi 429 RATE_LIMITED khi chạy G7:
+   Bị chặn vì gọi quá dồn. Tăng --delay, ví dụ --delay 10.
+
+7) Không có APK / app Flutter:
+   Toàn bộ app Flutter nằm ở nhánh main. Nhánh AI_brach chỉ có thư viện AI.
+   Muốn test cả app thì phải ở nhánh main (hoặc nhánh đã merge main).
+
+8) Sửa mobile/lib/config/api_config.dart khi test trên máy thật:
+   - Máy ảo Android : giữ nguyên http://10.0.2.2:8000/api
+   - Điện thoại thật / Waydroid : đổi thành IP LAN của máy chạy backend,
+     ví dụ http://192.168.1.20:8000/api
+   - TUYỆT ĐỐI KHÔNG dùng localhost (localhost là chính điện thoại).
+
+9) Chạy test AI xong nhớ tắt Docker nếu không dùng nữa:
+   docker compose down
+
+===============================================================================
+ HẾT
+===============================================================================
