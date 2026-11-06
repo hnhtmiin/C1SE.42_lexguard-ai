@@ -72,8 +72,10 @@ class GoogleLoginRequest(BaseModel):
 class UserResponse(BaseModel):
     id: str
     email: EmailStr
+    auth_provider: str
     role: str
     is_active: bool
+    created_at: str
 
 
 class TokenResponse(BaseModel):

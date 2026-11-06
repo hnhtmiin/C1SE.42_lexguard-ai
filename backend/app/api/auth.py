@@ -336,8 +336,10 @@ def get_me(
     return UserResponse(
         id=str(user.id),
         email=user.email,
+        auth_provider=user.auth_provider.value,
         role=user.role.value,
         is_active=user.is_active,
+        created_at=user.created_at.isoformat() if user.created_at else "",
     )
 
 

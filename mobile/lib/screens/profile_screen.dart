@@ -25,11 +25,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Gọi API lấy thông tin từ Backend FastAPI kết nối MySQL
   Future<void> _fetchUserProfile() async {
     try {
-      final response = await http.get(Uri.parse('http://10.0.2.2:8000/api/user/profile/1'));
+      final response = await http.get(Uri.parse('http://10.0.2.2:8000/api/auth/me'));
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         setState(() {
-          _userData = data['data'];
+          _userData = data;
           _isLoading = false;
         });
       } else {
@@ -105,7 +105,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Thành viên từ Thế 2026',
+                        'Thành viên LexGuard',
                         style: TextStyle(
                           color: Colors.grey,
                           fontSize: 12,
