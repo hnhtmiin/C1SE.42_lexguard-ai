@@ -95,10 +95,3 @@ explicit = true
 [[tool.uv.index]]
 name = "nvidia"
 url = "https://pypi.nvidia.com"
-[tool.pytest.ini_options]
-# Test cần Docker (PostgreSQL/Neo4j) hoặc model embedding thật được đánh dấu "integration".
-#   Chạy nhanh, mọi máy (không cần Docker):  pytest -m "not integration"
-#   Chạy test tích hợp (bật Docker trước):   pytest -m integration -s
-markers = [
-    "integration: cần Docker (PostgreSQL/Neo4j) hoặc model embedding thật",
-]

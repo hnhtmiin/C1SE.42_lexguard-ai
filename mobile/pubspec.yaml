@@ -1,7 +1,6 @@
 name: lexguard_mobile
-description: LexGuard AI — ứng dụng kiểm tra rủi ro hợp đồng cho người dùng cuối.
+description: LexGuard AI - Ứng dụng kiểm tra rủi ro hợp đồng cho người dùng cuối.
 
-# publish_to: none  → chặn lỡ tay publish app lên pub.dev (đây là app nội bộ).
 publish_to: "none"
 
 version: 0.1.0+1
@@ -13,27 +12,42 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # --- Giao diện ---
+  # Giao diện
   cupertino_icons: ^1.0.6
 
-  # --- Gọi API tới backend ---
+  # Gọi API
   http: ^1.2.0
 
-  # --- Quản lý trạng thái (đã có sẵn thư mục lib/providers/) ---
+  # Quản lý trạng thái
   provider: ^6.1.2
 
-  # --- Đọc file .env (biến API_BASE_URL) ---
+  # Đọc file .env
   flutter_dotenv: ^5.1.0
 
-  # --- Lưu token đăng nhập an toàn trên máy ---
-  flutter_secure_storage: ^9.0.0
+  # Lưu token đăng nhập
+  flutter_secure_storage: ^11.2.0
 
-  # --- Chọn / chụp ảnh hợp đồng (màn hình camera_screen, upload_screen) ---
-  image_picker: ^1.0.7
-  file_picker: ^6.1.1
+  # Chọn và chụp ảnh hợp đồng
+  image_picker: ^1.1.0
+  camera: ^0.10.6
 
-  # --- Mở file PDF báo cáo ---
+  # Quyền truy cập camera / bộ nhớ
+  permission_handler: ^11.4.0
+
+  # Lưu đường dẫn file tạm
+  path_provider: ^2.1.2
+
+  # Định dạng ngày tháng
+  intl: ^0.19.0
+
+  # Chọn file (bản 8.x, khớp với upload_screen.dart)
+  file_picker: ^13.3.2
+  
+  # Mở file PDF
   open_filex: ^4.3.4
+
+  # Đăng nhập Google
+  google_sign_in: ^6.2.1
 
 dev_dependencies:
   flutter_test:
@@ -43,9 +57,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # Thư mục assets đã có sẵn trong repo.
-  # Nếu assets/ đang trống, Flutter sẽ báo lỗi khi build —
-  # khi đó cứ để nguyên dòng dưới nhưng thêm 1 file bất kỳ vào assets/,
-  # hoặc tạm thời thêm dấu # ở đầu hai dòng dưới.
   assets:
     - assets/

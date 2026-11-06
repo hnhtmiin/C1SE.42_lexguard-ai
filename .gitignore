@@ -25,6 +25,13 @@ mobile/windows/
 mobile/android/
 mobile/ios/
 *.apk
+mobile/android/
+mobile/windows/
+mobile/web/
+mobile/test/
+mobile/macos/
+mobile/linux/
+mobile/ios/
 
 
 # --- Next.js / Admin ---

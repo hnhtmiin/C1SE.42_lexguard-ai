@@ -1,7 +1,7 @@
 """tao 11 bang theo ERD
 
 Revision ID: 4a07ef75ee7d
-Revises: 
+Revises:
 Create Date: 2026-09-20 15:20:26.591410
 
 """

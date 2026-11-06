@@ -6,6 +6,7 @@ fastapi
 uvicorn[standard]
 python-multipart          # nhận file upload
 pydantic-settings         # đọc .env vào Settings (app/core/config.py)
+email-validator
 
 # --- Database ---
 sqlalchemy
@@ -30,7 +31,9 @@ opencv-python             # tiền xử lý ảnh trước khi OCR
 # --- Bảo mật ---
 python-jose[cryptography] # tạo/kiểm tra JWT
 passlib[bcrypt]           # băm mật khẩu
+bcrypt==4.0.1              # ghim bản cũ - bản 4.1+ bỏ __about__, passlib đọc version bị lỗi
 google-auth               # xác minh id_token của Google
+requests                  # transport cho google-auth (google.auth.transport.requests)
 
 # --- Tác vụ nền ---
 celery

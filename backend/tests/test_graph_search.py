@@ -12,34 +12,30 @@ _BACKEND_DIR = Path(__file__).resolve().parents[2] / "backend"
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
-from app.rag.graph_search import _get_driver, tim_lien_quan
+from app.rag.graph_search import driver, tim_lien_quan
 
 CHUNK_ID_NHA_MAO = "00000000-0000-0000-0000-00000000dead"
 
 
 def _neo4j_ket_noi() -> bool:
     try:
-        with _get_driver().session() as neo:
+        with driver.session() as neo:
             neo.run("RETURN 1").single()
         return True
     except Exception:
         return False
 
 
-pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(scope="module", autouse=True)
-def _can_neo4j():
-    """Kiểm Neo4j khi test thật sự chạy (không kiểm lúc nạp file) → `pytest -m "not integration"` không phải chờ kết nối."""
-    if not _neo4j_ket_noi():
-        pytest.skip("Neo4j chưa chạy — docker compose up -d trước đã")
+pytestmark = pytest.mark.skipif(
+    not _neo4j_ket_noi(),
+    reason="Neo4j chưa chạy — docker compose up -d trước đã",
+)
 
 
 @pytest.fixture(scope="module")
 def chunk_id_co_quan_he():
     """Trả về chunk_id thật có REFERENCES, hoặc skip nếu chưa có dữ liệu."""
-    with _get_driver().session() as neo:
+    with driver.session() as neo:
         record = neo.run(
             """
             MATCH (a:Article)-[:REFERENCES]-(b:Article)
