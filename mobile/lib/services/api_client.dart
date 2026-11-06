@@ -30,9 +30,9 @@ class ApiException implements Exception {
 
 class ApiClient {
   const ApiClient();
-
+///
   // Android Emulator: 10.0.2.2 trỏ tới máy Windows đang chạy FastAPI.
-  static const String baseUrl = 'http://10.0.2.2:8000';
+  static const String baseUrl = 'http://192.168.0.104:8000';
 
   // Dùng static để mọi ApiClient trong app dùng chung access token.
   static String? _accessToken;
