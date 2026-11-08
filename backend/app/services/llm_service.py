@@ -39,6 +39,21 @@ def _ma_loi_http(status: int) -> str:
     return {401: "UNAUTHENTICATED", 403: "FORBIDDEN", 429: "RATE_LIMITED"}.get(status, "LLM_SERVICE_UNAVAILABLE")
 
 
+# Nhà cung cấp free-tier thường trả 503 "service busy, retry in a few seconds" hoặc 429
+# vài giây rồi hết — chính con chữ đó nằm giữa một lần đánh giá hàng trăm điều khoản.
+# Ngưỡng này chỉ áp cho lỗi tạm thời; lỗi thật (sai key, model không tồn tại) ném ngay.
+_MA_THU_LAI = {429, 500, 502, 503, 504}
+_SO_LAN_THU_LAI = 3
+
+
+def _nghi_giay(loi: urllib.error.HTTPError, lan: int) -> float:
+    """Ưu tiên Retry-After của nhà cung cấp, không có thì tăng dần 2s -> 4s, trần 60s."""
+    try:
+        return min(float(loi.headers.get("Retry-After")), 60.0)
+    except (TypeError, ValueError, AttributeError):
+        return float(2 * lan)
+
+
 def _goi_http(system: str, user: str) -> str:
     """Gửi 1 request tới nhà cung cấp, trả về phần chữ của câu trả lời. Tách riêng để test thay bằng LLM giả."""
     provider = settings.LLM_PROVIDER.strip().lower()
@@ -68,14 +83,23 @@ def _goi_http(system: str, user: str) -> str:
         raise LLMUnavailableError(f"LLM_PROVIDER '{provider}' không hỗ trợ", code="VALIDATION_ERROR")
 
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=settings.LLM_TIMEOUT_SECONDS) as resp:
-            raw = resp.read()
-    except urllib.error.HTTPError as loi:  # phải bắt trước URLError/OSError (HTTPError là lớp con)
-        raise LLMUnavailableError(f"LLM trả HTTP {loi.code}", code=_ma_loi_http(loi.code)) from loi
-    except (OSError, http.client.HTTPException) as loi:
-        # OSError gồm URLError, hết hạn chờ (socket.timeout), mất kết nối giữa chừng (ConnectionResetError)
-        raise LLMUnavailableError(f"Không kết nối được LLM: {loi}") from loi
+    for lan in range(1, _SO_LAN_THU_LAI + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=settings.LLM_TIMEOUT_SECONDS) as resp:
+                raw = resp.read()
+            break
+        except urllib.error.HTTPError as loi:  # phải bắt trước URLError/OSError (HTTPError là lớp con)
+            if loi.code not in _MA_THU_LAI or lan == _SO_LAN_THU_LAI:
+                raise LLMUnavailableError(f"LLM trả HTTP {loi.code}", code=_ma_loi_http(loi.code)) from loi
+            nghi = _nghi_giay(loi, lan)
+            logger.warning("LLM trả HTTP %d — nghỉ %.0fs rồi thử lại (%d/%d)", loi.code, nghi, lan, _SO_LAN_THU_LAI)
+            time.sleep(nghi)
+        except (OSError, http.client.HTTPException) as loi:
+            # OSError gồm URLError, hết hạn chờ (socket.timeout), mất kết nối giữa chừng (ConnectionResetError)
+            if lan == _SO_LAN_THU_LAI:
+                raise LLMUnavailableError(f"Không kết nối được LLM: {loi}") from loi
+            logger.warning("Không kết nối được LLM (%s) — thử lại (%d/%d)", loi, lan, _SO_LAN_THU_LAI)
+            time.sleep(2 * lan)
 
     try:
         body = json.loads(raw.decode("utf-8"))

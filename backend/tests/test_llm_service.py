@@ -106,6 +106,12 @@ class _PhanHoi(io.BytesIO):
         return False
 
 
+@pytest.fixture(autouse=True)
+def _khong_ng_that(monkeypatch):
+    """llm_service thử lại có time.sleep — để thật thì cả file mất ~30s. Test không cần chờ."""
+    monkeypatch.setattr(ls.time, "sleep", lambda *_a: None)
+
+
 def test_chua_co_khoa_thi_bao_loi_cau_hinh_khong_goi_mang(cau_hinh, monkeypatch):
     cau_hinh(key="")
     monkeypatch.setattr(ls.urllib.request, "urlopen", lambda *a, **k: pytest.fail("không được gọi mạng"))
@@ -125,6 +131,39 @@ def test_ma_loi_http(cau_hinh, monkeypatch, status, code):
     with pytest.raises(LLMUnavailableError) as e:
         ls._goi_http("s", "u")
     assert e.value.code == code
+
+
+def test_503_duoc_thu_lai_va_thanh_cong(cau_hinh, monkeypatch):
+    """Nhà cung cấp free-tier thỉnh thoảng trả 503 'service_busy' vài giây — phải tự thử lại,
+    không được để chết cả phiên phân tích (lỗi thật gặp khi chạy data/scripts/danh_gia_dau_cuoi.py)."""
+    cau_hinh("openai-compatible")
+    so_lan_goi = []
+
+    def mo(req, timeout):
+        so_lan_goi.append(1)
+        if len(so_lan_goi) < 3:
+            raise urllib.error.HTTPError("u", 503, "x", {}, None)
+        return _PhanHoi(json.dumps({"choices": [{"message": {"content": _DUNG}}]}).encode())
+
+    monkeypatch.setattr(ls.urllib.request, "urlopen", mo)
+    assert ls._goi_http("s", "u") == _DUNG
+    assert len(so_lan_goi) == 3
+
+
+def test_401_khong_bi_thu_lai(cau_hinh, monkeypatch):
+    """Sai key thì thử lại chỉ mất giờ: gọi đúng 1 lần rồi báo lỗi."""
+    cau_hinh("openai-compatible")
+    so_lan_goi = []
+
+    def mo(req, timeout):
+        so_lan_goi.append(1)
+        raise urllib.error.HTTPError("u", 401, "x", {}, None)
+
+    monkeypatch.setattr(ls.urllib.request, "urlopen", mo)
+    with pytest.raises(LLMUnavailableError) as e:
+        ls._goi_http("s", "u")
+    assert e.value.code == "UNAUTHENTICATED"
+    assert len(so_lan_goi) == 1
 
 
 def test_mat_mang_thi_llm_unavailable(cau_hinh, monkeypatch):
