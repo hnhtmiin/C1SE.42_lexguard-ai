@@ -1,0 +1,24 @@
+{
+  "_ghi_chu": "NHÃN MẪU do AI soạn để chạy thử bộ đánh giá (task V7) khi CHƯA có nhãn thật. Người Graph (task G6) thay bằng nhãn hợp đồng thật đã soát. expected = [] nghĩa là kho hiện KHÔNG có Điều phù hợp (dùng để đo ngưỡng 'không đủ căn cứ').",
+  "items": [
+    {"query": "Bên thuê phải thanh toán tiền thuê nhà vào ngày 05 hằng tháng.", "contract_type": "lease", "expected": [{"law_type": "civil", "article_number": "Điều 481"}]},
+    {"query": "Bên thuê không được cho người khác thuê lại nhà nếu chưa có sự đồng ý của chủ nhà.", "contract_type": "lease", "expected": [{"law_type": "civil", "article_number": "Điều 475"}]},
+    {"query": "Chủ nhà có trách nhiệm sửa chữa các hư hỏng của căn nhà trong thời gian cho thuê.", "contract_type": "lease", "expected": [{"law_type": "civil", "article_number": "Điều 477"}]},
+    {"query": "Khi hết hạn hợp đồng, bên thuê phải trả lại nhà trong tình trạng như lúc nhận, trừ hao mòn tự nhiên.", "contract_type": "lease", "expected": [{"law_type": "civil", "article_number": "Điều 482"}]},
+    {"query": "Thời hạn thuê nhà là 12 tháng kể từ ngày ký hợp đồng.", "contract_type": "lease", "expected": [{"law_type": "civil", "article_number": "Điều 474"}]},
+    {"query": "Giá thuê là 5.000.000 đồng/tháng, hai bên có thể thỏa thuận điều chỉnh.", "contract_type": "lease", "expected": [{"law_type": "civil", "article_number": "Điều 473"}]},
+    {"query": "Bên thuê chậm trả tiền thuê ba tháng liên tiếp thì chủ nhà có quyền chấm dứt hợp đồng.", "contract_type": "lease", "expected": [{"law_type": "civil", "article_number": "Điều 481"}]},
+    {"query": "Bên thuê phải sử dụng nhà đúng mục đích để ở, không dùng để kinh doanh.", "contract_type": "lease", "expected": [{"law_type": "civil", "article_number": "Điều 480"}]},
+    {"query": "Bên thuê có trách nhiệm giữ gìn nhà và bồi thường nếu làm hư hỏng.", "contract_type": "lease", "expected": [{"law_type": "civil", "article_number": "Điều 479"}]},
+    {"query": "Chủ nhà bàn giao nhà cho bên thuê vào ngày bắt đầu hợp đồng.", "contract_type": "lease", "expected": [{"law_type": "civil", "article_number": "Điều 476"}]},
+
+    {"query": "Bên thuê đặt cọc 10.000.000 đồng; nếu bên thuê đơn phương chấm dứt hợp đồng thì mất tiền cọc.", "contract_type": "lease", "expected": []},
+    {"query": "Bên vi phạm hợp đồng phải chịu phạt vi phạm bằng 8% giá trị phần nghĩa vụ bị vi phạm.", "contract_type": "lease", "expected": []},
+    {"query": "Hợp đồng này được lập thành hai bản có giá trị pháp lý như nhau, mỗi bên giữ một bản.", "contract_type": "lease", "expected": []},
+    {"query": "Mọi tranh chấp phát sinh sẽ được giải quyết tại Tòa án nhân dân có thẩm quyền.", "contract_type": "lease", "expected": []},
+    {"query": "Bên B được nghỉ hằng năm 12 ngày làm việc, hưởng nguyên lương.", "contract_type": "labor", "expected": []},
+    {"query": "Bên A đóng bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp cho Bên B theo quy định.", "contract_type": "labor", "expected": []},
+    {"query": "Bên B vi phạm kỷ luật lao động sẽ bị xử lý theo nội quy lao động của Công ty.", "contract_type": "labor", "expected": []},
+    {"query": "Bên B được nghỉ làm việc, hưởng nguyên lương vào các ngày lễ, Tết theo quy định.", "contract_type": "labor", "expected": []}
+  ]
+}

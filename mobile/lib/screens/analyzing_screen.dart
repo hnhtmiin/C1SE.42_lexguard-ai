@@ -2,13 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../services/analysis_service.dart';
 import 'risk_analysis_screen.dart';
 
 class AnalyzingScreen extends StatefulWidget {
   final String contractTitle;
 
+  /// Phiên phân tích thật (do màn Review khởi động) — màn này poll
+  /// GET /api/analysis/{session_id} cho tới khi có kết quả rồi mở
+  /// RiskAnalysisScreen.
+  final String sessionId;
+  final String accessToken;
+
   const AnalyzingScreen({
     super.key,
+    required this.sessionId,
+    required this.accessToken,
     this.contractTitle = 'Labor contract, ABC Co.',
   });
 
@@ -21,42 +30,70 @@ class _AnalyzingScreenState extends State<AnalyzingScreen>
   int _currentStep = 1; // 1: Text extracted, 2: Splitting, 3: RAG, 4: Risk
   Timer? _stepTimer;
 
+  final AnalysisService _analysisService = const AnalysisService();
+
   @override
   void initState() {
     super.initState();
-    _startSimulatedProgress();
+    _startPolling();
   }
 
-  // Giả lập tiến trình AI:
-  // Bước 1 -> Bước 2 -> Bước 3 -> Bước 4 -> Risk Analysis.
-  void _startSimulatedProgress() {
-    _stepTimer = Timer(const Duration(milliseconds: 1200), () {
-      if (!mounted) return;
+  // Backend chạy GraphRAG bằng BackgroundTask (~30s) nên phải hỏi lại
+  // GET /api/analysis/{session_id} cho tới khi status không còn "analyzing".
+  void _startPolling() {
+    _stepTimer = Timer.periodic(const Duration(seconds: 3), (timer) async {
+      try {
+        final result = await _analysisService.getAnalysis(
+          accessToken: widget.accessToken,
+          sessionId: widget.sessionId,
+        );
 
-      setState(() => _currentStep = 2);
+        if (result.isAnalyzing) {
+          if (mounted) {
+            setState(() => _currentStep = 3);
+          }
+          return;
+        }
 
-      _stepTimer = Timer(const Duration(milliseconds: 1800), () {
-        if (!mounted) return;
+        timer.cancel();
 
-        setState(() => _currentStep = 3);
+        if (!mounted) {
+          return;
+        }
 
-        _stepTimer = Timer(const Duration(milliseconds: 2000), () {
-          if (!mounted) return;
-
-          setState(() => _currentStep = 4);
-
-          _stepTimer = Timer(const Duration(milliseconds: 1000), () {
-            if (!mounted) return;
-
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const RiskAnalysisScreen(),
+        if (result.isFailed) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                result.error?.message ?? 'Phân tích thất bại. Hãy thử lại.',
               ),
-            );
-          });
-        });
-      });
+            ),
+          );
+          Navigator.pop(context);
+          return;
+        }
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => RiskAnalysisScreen(
+              result: result,
+              accessToken: widget.accessToken,
+            ),
+          ),
+        );
+      } catch (e) {
+        timer.cancel();
+
+        if (!mounted) {
+          return;
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Không lấy được kết quả phân tích: $e')),
+        );
+        Navigator.pop(context);
+      }
     });
   }
 

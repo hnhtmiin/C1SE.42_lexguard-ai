@@ -8,6 +8,7 @@ Nhóm API:
 
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -69,15 +70,46 @@ class GenerateContractResponse(BaseModel):
 
 
 # =========================================================
-# UPLOAD / LỊCH SỬ (từ nhánh Thanh)
+# UPLOAD (nhóm 3) — API Contract 3.1 → 3.4
 # =========================================================
 
 class ContractUploadResponse(BaseModel):
-    session_id: str
+    """Response 201 của POST /api/contracts/upload."""
+
+    session_id: UUID
     filename: str
+    extraction_method: str  # "pdf" | "docx" | "ocr"
+    contract_type: str
+    text: str
+    ocr_confidence: float | None = None
+    status: str
+    expires_at: datetime
+
+
+class ContractSessionResponse(BaseModel):
+    """Response 200 của GET /api/contracts/{session_id}."""
+
+    session_id: UUID
     contract_type: str
     status: str
-    message: str
+    text: str
+    created_at: datetime
+    expires_at: datetime
+
+
+class ContractTextUpdateRequest(BaseModel):
+    """Request của PUT /api/contracts/{session_id}/text."""
+
+    text: str
+
+
+class ContractTextUpdateResponse(BaseModel):
+    """Response 200 của PUT /api/contracts/{session_id}/text."""
+
+    session_id: UUID
+    text: str
+    status: str
+    updated_at: datetime
 
 
 class ContractSummary(BaseModel):

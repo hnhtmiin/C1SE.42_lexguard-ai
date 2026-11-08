@@ -1,7 +1,9 @@
 
 import 'package:flutter/material.dart';
 
+import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import 'login_screen.dart';
 import 'personal_info_screen.dart';
 import 'terms_screen.dart';
 import 'privacy_screen.dart';
@@ -46,6 +48,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _errorMessage = e.toString();
       });
     }
+  }
+
+  // Đăng xuất thật: gọi API rồi xoá token. Kể cả khi API lỗi vẫn về màn hình
+  // đăng nhập, vì AuthService.logout() đã xoá token ở bước finally — ở lại
+  // trang này chỉ sinh thêm hàng loạt lỗi 401.
+  Future<void> _handleLogout() async {
+    try {
+      await _authService.logout();
+    } on ApiException catch (e) {
+      if (!mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Không đăng xuất được: ${e.message}')),
+      );
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (context) => const LoginScreen()),
+      (route) => false,
+    );
   }
 
   // Hiển thị thông báo.
@@ -314,12 +342,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _buildMenuCard(
                       icon: Icons.logout,
                       title: 'Đăng xuất',
-                      onTap: () {
-                        _showActionDialog(
-                          'Đăng xuất',
-                          'Chức năng đang được kết nối.',
-                        );
-                      },
+                      onTap: _handleLogout,
                     ),
 
                     const SizedBox(height: 16),

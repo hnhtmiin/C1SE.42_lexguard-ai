@@ -6,7 +6,7 @@ import sqlalchemy as sa
 
 
 revision = "0004_user_profile_fields"
-down_revision = "0003_reset_otp_attempts"
+down_revision = "0004_analysis_updated_at"
 branch_labels = None
 depends_on = None
 

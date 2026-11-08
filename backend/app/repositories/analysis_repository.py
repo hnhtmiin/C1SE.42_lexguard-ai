@@ -12,8 +12,11 @@ from app.models.analysis import (
     AnalysisMessage,
     AnalysisSession,
     ClauseCitation,
+    ContractType,
     MessageRole,
     RiskLevel,
+    SessionStatus,
+    SourceType,
 )
 from app.models.legal import LegalChunk, LegalDocument
 
@@ -219,3 +222,126 @@ class AnalysisRepository:
         )
 
         return rows, total
+
+    # ------------------------------------------------------------------
+    # Nửa GHI: vòng đời một phiên phân tích (API Contract 3.1 – 3.4, 4.1)
+    # ------------------------------------------------------------------
+
+    def create_session(
+        self,
+        *,
+        user_id: UUID,
+        contract_type: ContractType,
+        working_text: str,
+        source_type: SourceType = SourceType.uploaded,
+    ) -> AnalysisSession:
+        row = AnalysisSession(
+            user_id=user_id,
+            contract_type=contract_type,
+            source_type=source_type,
+            status=SessionStatus.extracted,
+            working_text=working_text,
+        )
+        self.db.add(row)
+        self.db.commit()
+        self.db.refresh(row)
+        return row
+
+    def set_working_text(self, session_id: UUID, text: str) -> AnalysisSession | None:
+        row = self.get_session(session_id)
+        if row is None:
+            return None
+        row.working_text = text
+        self.db.commit()
+        self.db.refresh(row)
+        return row
+
+    def mark_analyzing(self, session_id: UUID) -> None:
+        row = self.get_session(session_id)
+        if row is None:
+            return
+        row.status = SessionStatus.analyzing
+        row.analysis_started_at = func.now()  # giờ của DB — cùng nguồn với created_at
+        row.completed_at = None
+        self.db.commit()
+        self.db.refresh(row)
+
+    def mark_completed(self, session_id: UUID) -> None:
+        row = self.get_session(session_id)
+        if row is None:
+            return
+        row.status = SessionStatus.completed
+        row.completed_at = func.now()
+        self.db.commit()
+        self.db.refresh(row)
+
+    def mark_failed(self, session_id: UUID) -> None:
+        row = self.get_session(session_id)
+        if row is None:
+            return
+        row.status = SessionStatus.failed
+        row.completed_at = None
+        self.db.commit()
+        self.db.refresh(row)
+
+    def delete_analysis_result(self, session_id: UUID) -> None:
+        """Xoá điều khoản + trích dẫn của phiên — dùng khi chạy lại phiên `failed`."""
+        self.db.query(AnalysisClause).filter(AnalysisClause.session_id == session_id).delete(
+            synchronize_session=False
+        )
+        self.db.commit()
+
+    def delete_session(self, session_id: UUID) -> None:
+        """Xoá cả phiên; analysis_clauses + clause_citations cascade theo khoá ngoại."""
+        self.db.query(AnalysisSession).filter(AnalysisSession.id == session_id).delete(
+            synchronize_session=False
+        )
+        self.db.commit()
+
+    def create_clause(
+        self,
+        *,
+        session_id: UUID,
+        clause_no: int | None,
+        content: str,
+        assessment_status: str,
+        risk_level: str | None = None,
+        is_violation: bool | None = None,
+        reason: str | None = None,
+        confidence: float | None = None,
+    ) -> AnalysisClause:
+        row = AnalysisClause(
+            session_id=session_id,
+            clause_no=clause_no,
+            content=content,
+            assessment_status=assessment_status,
+            risk_level=risk_level,
+            is_violation=is_violation,
+            reason=reason,
+            confidence=confidence,
+        )
+        self.db.add(row)
+        self.db.commit()
+        self.db.refresh(row)
+        return row
+
+    def create_citation(
+        self,
+        *,
+        clause_id: UUID,
+        legal_chunk_id: UUID | None,
+        law: str,
+        article: str,
+        quote: str,
+    ) -> ClauseCitation:
+        row = ClauseCitation(
+            clause_id=clause_id,
+            legal_chunk_id=legal_chunk_id,
+            law=law,
+            article=article,
+            quote=quote,
+        )
+        self.db.add(row)
+        self.db.commit()
+        self.db.refresh(row)
+        return row

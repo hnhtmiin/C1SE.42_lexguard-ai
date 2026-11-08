@@ -19,19 +19,26 @@ AGENTS.md
 mobile/.dart_tool/
 mobile/build/
 mobile/.flutter-plugins*
-mobile/linux/
-mobile/macos/
-mobile/windows/
-mobile/android/
-mobile/ios/
 *.apk
-mobile/android/
-mobile/windows/
-mobile/web/
-mobile/test/
-mobile/macos/
+
+# Android: chỉ bỏ file sinh tự động (giữ AndroidManifest, build.gradle...)
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/key.properties
+mobile/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+*.jks
+
+# iOS: chỉ bỏ file sinh tự động (giữ Info.plist, Podfile...)
+mobile/ios/Flutter/Generated.xcconfig
+mobile/ios/Flutter/flutter_export_environment.sh
+mobile/ios/Runner/GeneratedPluginRegistrant.*
+mobile/ios/Pods/
+mobile/**/ephemeral/
+
+# Desktop: không dùng
 mobile/linux/
-mobile/ios/
+mobile/macos/
+mobile/windows/
 
 
 # --- Next.js / Admin ---
