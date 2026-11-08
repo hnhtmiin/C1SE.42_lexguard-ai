@@ -2,7 +2,7 @@
   "tieu_de": {
     "ngay": "2026-11-06",
     "embedding_model": "Qwen/Qwen3-Embedding-0.6B",
-    "llm_model": "deepseek-v4.1-flash:free",
+    "llm_model": "qwen3.8-flash",
     "llm_provider": "openai-compatible",
     "so_hop_dong": 1,
     "so_dieu": 12
@@ -11,16 +11,16 @@
     {
       "contract_id": "lao_dong_01",
       "contract_type": "labor",
-      "giay": 140.4,
+      "giay": 227.1,
       "so_dieu": 12,
       "so_dieu_co_can_cu": 12,
-      "recall": 75.0,
-      "ti_le_rui_ro_dung": 75.0,
-      "ti_le_canh_bao_sai": 0.0,
+      "recall": 66.7,
+      "ti_le_rui_ro_dung": 58.3,
+      "ti_le_canh_bao_sai": 8.3,
       "ti_le_bo_sot": null,
-      "ti_le_insufficient": 8.3,
+      "ti_le_insufficient": 16.7,
       "loi_truy_xuat": 3,
-      "loi_llm": 2
+      "loi_llm": 4
     }
   ],
   "theo_dieu_khoan": [
@@ -50,7 +50,7 @@
         "status": "ASSESSED",
         "risk_level": "LOW",
         "vi_pham": false,
-        "ly_do": "Điều khoản xác định rõ công việc (nhân viên kế toán tổng hợp) và địa điểm làm việc cụ thể (số 25 Lý Thường Kiệt, quận Hoàn Kiếm, Hà Nội). Điều này phù hợp với quy định tại Điều 28 Bộ luật Lao động 2019 về việc công việc theo hợp đồng lao động phải do người lao động đã giao kết thực hiện và địa điểm làm việc được thực hiện theo hợp đồng lao động, trừ trường hợp hai bên có thỏa thuận khác. Không phát hiện điểm trái luật hay bất lợi cho bên nào."
+        "ly_do": "Điều khoản đã xác định rõ công việc là nhân viên kế toán tổng hợp và địa điểm làm việc cụ thể, phù hợp với quy định về thực hiện công việc và địa điểm làm việc theo hợp đồng lao động."
       },
       "contract_id": "lao_dong_01"
     },
@@ -80,7 +80,7 @@
         "status": "ASSESSED",
         "risk_level": "LOW",
         "vi_pham": false,
-        "ly_do": "Điều khoản ấn định hợp đồng lao động xác định thời hạn 24 tháng, kể từ 05/01/2026 đến 04/01/2028. Theo quy định về loại hợp đồng lao động, hợp đồng xác định thời hạn là hợp đồng mà hai bên xác định thời hạn, thời điểm chấm dứt hiệu lực trong thời gian không quá 36 tháng kể từ thời điểm có hiệu lực. Thời hạn 24 tháng nằm trong giới hạn 36 tháng nên điều khoản phù hợp pháp luật."
+        "ly_do": "Điều khoản quy định hợp đồng lao động xác định thời hạn 24 tháng, không vượt quá thời hạn tối đa 36 tháng theo quy định về loại hợp đồng lao động xác định thời hạn."
       },
       "contract_id": "lao_dong_01"
     },
@@ -110,7 +110,7 @@
         "status": "ASSESSED",
         "risk_level": "LOW",
         "vi_pham": false,
-        "ly_do": "Điều khoản quy định thời gian thử việc 60 ngày đối với vị trí kế toán tổng hợp yêu cầu trình độ cao đẳng trở lên là phù hợp với quy định tại khoản 2 Điều 25 Bộ luật Lao động 2019: thời gian thử việc không quá 60 ngày đối với công việc có chức danh nghề nghiệp cần trình độ chuyên môn, kỹ thuật từ cao đẳng trở lên. Điều khoản không vượt mức tối đa nên không trái luật."
+        "ly_do": "Thời gian thử việc 60 ngày đối với vị trí kế toán tổng hợp yêu cầu trình độ cao đẳng trở lên phù hợp với quy định không quá 60 ngày đối với công việc có chức danh nghề nghiệp cần trình độ chuyên môn, kỹ thuật từ cao đẳng trở lên."
       },
       "contract_id": "lao_dong_01"
     },
@@ -140,7 +140,7 @@
         "status": "ASSESSED",
         "risk_level": "LOW",
         "vi_pham": false,
-        "ly_do": "Điều khoản quy định tiền lương thử việc bằng 85% mức lương của công việc theo hợp đồng. Theo Điều 26 Bộ luật Lao động 2019, tiền lương thử việc do hai bên thỏa thuận nhưng ít nhất phải bằng 85% mức lương của công việc đó; mức 85% trong hợp đồng đạt đúng ngưỡng tối thiểu luật định nên không trái luật."
+        "ly_do": "Điều khoản quy định tiền lương thử việc bằng 85% mức lương của công việc theo hợp đồng, đáp ứng đúng mức tối thiểu theo quy định về tiền lương thử việc."
       },
       "contract_id": "lao_dong_01"
     },
@@ -152,25 +152,20 @@
           "Điều 91"
         ]
       ],
-      "cited": [
-        [
-          "labor",
-          "Điều 91"
-        ]
-      ],
-      "co_trich_dung": true,
-      "risk_dung": true,
+      "cited": [],
+      "co_trich_dung": false,
+      "risk_dung": false,
       "vi_pham_dung": true,
       "canh_bao_sai": false,
       "bo_sot": false,
-      "insufficient": false,
+      "insufficient": true,
       "nhan_vi_pham": false,
-      "loai_loi": null,
+      "loai_loi": "llm",
       "tra_loi": {
-        "status": "ASSESSED",
-        "risk_level": "LOW",
-        "vi_pham": false,
-        "ly_do": "Điều khoản ấn định mức lương chính thức 9.000.000 đồng/tháng theo chức danh công việc và cam kết không thấp hơn mức lương tối thiểu vùng, phù hợp với quy định tại Điều 91 Bộ luật Lao động 2019 về mức lương tối thiểu là mức lương thấp nhất được trả cho người lao động và được xác lập theo vùng. Không phát hiện điểm trái luật trong điều khoản này."
+        "status": "INSUFFICIENT_EVIDENCE",
+        "risk_level": null,
+        "vi_pham": null,
+        "ly_do": "LEGAL_CONTEXT chỉ nêu nguyên tắc mức lương tối thiểu được xác lập theo vùng và ấn định theo tháng, không có mức lương tối thiểu vùng cụ thể để đối chiếu với 9.000.000 đồng/tháng, nên không đủ căn cứ kết luận điều khoản đúng hay sai luật."
       },
       "contract_id": "lao_dong_01"
     },
@@ -193,18 +188,18 @@
         ]
       ],
       "co_trich_dung": true,
-      "risk_dung": true,
+      "risk_dung": false,
       "vi_pham_dung": true,
       "canh_bao_sai": false,
       "bo_sot": false,
       "insufficient": false,
       "nhan_vi_pham": false,
-      "loai_loi": null,
+      "loai_loi": "llm",
       "tra_loi": {
         "status": "ASSESSED",
-        "risk_level": "LOW",
+        "risk_level": "MEDIUM",
         "vi_pham": false,
-        "ly_do": "Điều khoản quy định hình thức trả lương bằng tiền mặt hoặc chuyển khoản vào tài khoản của Bên B, phù hợp với quy định tại Điều 96 Bộ luật Lao động 2019 (lương được trả bằng tiền mặt hoặc trả qua tài khoản cá nhân của người lao động mở tại ngân hàng). Tuy nhiên, khoản 2 Điều 96 còn yêu cầu trường hợp trả lương qua tài khoản thì người sử dụng lao động phải trả các loại phí liên quan đến việc mở tài khoản và chuyển tiền lương; hợp đồng nên bổ sung nội dung này để đầy đủ."
+        "ly_do": "Điều khoản quy định trả lương bằng tiền mặt hoặc chuyển khoản vào tài khoản của Bên B là phù hợp với Điều 96 Bộ luật Lao động 2019. Tuy nhiên, điều khoản chưa nêu rõ việc Bên A phải chịu các loại phí liên quan đến mở tài khoản và chuyển tiền lương khi trả qua tài khoản, nên cần bổ sung để tránh mơ hồ hoặc bất lợi cho Bên B."
       },
       "contract_id": "lao_dong_01"
     },
@@ -234,7 +229,7 @@
         "status": "ASSESSED",
         "risk_level": "LOW",
         "vi_pham": false,
-        "ly_do": "Điều khoản quy định trả lương mỗi tháng một lần vào ngày 05 hằng tháng cho tiền lương của tháng liền trước. Đối chiếu với Điều 97 khoản 2 Bộ luật Lao động 2019 (người lao động hưởng lương theo tháng được trả một tháng một lần hoặc nửa tháng một lần; thời điểm trả lương do hai bên thỏa thuận và phải được ấn định vào một thời điểm có tính chu kỳ), điều khoản này phù hợp: trả một lần mỗi tháng và ấn định vào một thời điểm có tính chu kỳ là ngày 05 hằng tháng."
+        "ly_do": "Điều khoản quy định trả lương một lần vào ngày 05 hằng tháng cho tiền lương của tháng liền trước phù hợp với Điều 97 khoản 2 Bộ luật Lao động 2019: người lao động hưởng lương theo tháng được trả một tháng một lần, thời điểm trả lương do hai bên thỏa thuận và phải được ấn định vào một thời điểm có tính chu kỳ."
       },
       "contract_id": "lao_dong_01"
     },
@@ -264,7 +259,7 @@
         "status": "ASSESSED",
         "risk_level": "LOW",
         "vi_pham": false,
-        "ly_do": "Điều khoản quy định thời giờ làm việc 8 giờ/ngày và 48 giờ/tuần, không vượt quá giới hạn thời giờ làm việc bình thường theo ngày và theo tuần được quy định tại Điều 105 Bộ luật Lao động 2019 (không quá 08 giờ trong 01 ngày và không quá 48 giờ trong 01 tuần), nên phù hợp với pháp luật lao động."
+        "ly_do": "Điều khoản quy định thời giờ làm việc 8 giờ/ngày và 48 giờ/tuần, nằm trong giới hạn bình thường theo Điều 105 Bộ luật Lao động 2019; việc bố trí từ thứ Hai đến thứ Sáu và buổi sáng thứ Bảy không vượt quá 8 giờ/ngày và 48 giờ/tuần nếu được tính đúng theo điều khoản."
       },
       "contract_id": "lao_dong_01"
     },
@@ -284,17 +279,17 @@
       ],
       "co_trich_dung": true,
       "risk_dung": false,
-      "vi_pham_dung": true,
-      "canh_bao_sai": false,
+      "vi_pham_dung": false,
+      "canh_bao_sai": true,
       "bo_sot": false,
       "insufficient": false,
       "nhan_vi_pham": false,
       "loai_loi": "llm",
       "tra_loi": {
         "status": "ASSESSED",
-        "risk_level": "MEDIUM",
-        "vi_pham": false,
-        "ly_do": "Mức trả lương làm thêm giờ nêu tại Điều 9 (ngày thường 150%, ngày nghỉ hằng tuần 200%, ngày lễ tết 300%, làm việc ban đêm cộng thêm 30%) đều đạt mức tối thiểu theo Điều 98 Bộ luật Lao động 2019 nên không trái luật. Tuy nhiên điều khoản chỉ dừng ở mức tối thiểu và không đề cập khoản 3 Điều 98: trường hợp người lao động làm thêm giờ vào ban đêm thì ngoài lương làm thêm giờ và phụ cấp ban đêm còn được trả thêm ít nhất 20% tiền lương tính theo đơn giá tiền lương hoặc tiền lương của công việc làm vào ban ngày. Việc thiếu quy định này gây mơ hồ, có thể bất lợi cho người lao động, nên bổ sung để rõ ràng."
+        "risk_level": "HIGH",
+        "vi_pham": true,
+        "ly_do": "Điều khoản phản ánh các mức tối thiểu 150%, 200%, 300% và 30% khi làm việc ban đêm, nhưng chưa nêu khoản 20% bắt buộc khi làm thêm giờ vào ban đêm theo Điều 98 khoản 3; nếu được hiểu là chỉ cộng thêm 30% cho làm thêm giờ ban đêm thì có thể dẫn tới trả thiếu cho người lao động và không bảo đảm quy định tối thiểu của pháp luật."
       },
       "contract_id": "lao_dong_01"
     },
@@ -324,7 +319,7 @@
         "status": "ASSESSED",
         "risk_level": "LOW",
         "vi_pham": false,
-        "ly_do": "Điều khoản quy định hai bên thực hiện bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp theo quy định của pháp luật và ghi rõ trong hợp đồng lao động là phù hợp với quy định tại Bộ luật Lao động 2019 (nội dung về tham gia các loại bảo hiểm được thực hiện theo quy định của pháp luật về bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp), không phát sinh điểm trái luật hay bất lợi cho bên nào."
+        "ly_do": "Điều khoản phù hợp với Điều 19 Bộ luật Lao động 2019 vì việc tham gia bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp được thực hiện theo quy định của pháp luật; không có căn cứ trong LEGAL_CONTEXT cho thấy yêu cầu ghi rõ trong hợp đồng lao động là trái luật."
       },
       "contract_id": "lao_dong_01"
     },
@@ -349,7 +344,7 @@
         "status": "INSUFFICIENT_EVIDENCE",
         "risk_level": null,
         "vi_pham": null,
-        "ly_do": "Điều khoản chỉ quy định chung rằng Bên A trang bị bảo hộ lao động và bảo đảm điều kiện làm việc cho Bên B 'theo quy định', không nêu chi tiết nội dung. Các Điều luật trong LEGAL_CONTEXT (về đơn phương chấm dứt hợp đồng lao động, nghĩa vụ cung cấp thông tin khi giao kết hợp đồng, hành vi người sử dụng lao động không được làm) không có quy định trực tiếp về trang bị bảo hộ lao động và điều kiện làm việc, nên không đủ căn cứ để kết luận điều khoản này đúng hay trái pháp luật."
+        "ly_do": "LEGAL_CONTEXT không có quy định trực tiếp về nghĩa vụ trang bị bảo hộ lao động hoặc tiêu chuẩn điều kiện làm việc; chỉ có Điều 16 về nghĩa vụ cung cấp thông tin trung thực liên quan đến an toàn, vệ sinh lao động và điều kiện làm việc, không đủ để kết luận điều khoản đúng hay sai luật."
       },
       "contract_id": "lao_dong_01"
     },
@@ -383,7 +378,7 @@
         "status": "ASSESSED",
         "risk_level": "MEDIUM",
         "vi_pham": false,
-        "ly_do": "Điều khoản ấn định một mức thời hạn báo trước cố định 45 ngày cho mọi trường hợp đơn phương chấm dứt hợp đồng lao động, không phân biệt loại hợp đồng và không xác định rõ bên nào (Bên A hay Bên B) là bên đơn phương chấm dứt. Theo Điều 36 khoản 2 Bộ luật Lao động 2019, khi người sử dụng lao động đơn phương chấm dứt hợp đồng theo các điểm a, b, c, đ và g khoản 1 thì thời hạn báo trước là 45 ngày với hợp đồng không xác định thời hạn, 30 ngày với hợp đồng xác định thời hạn từ 12 đến 36 tháng, 03 ngày làm việc với hợp đồng xác định thời hạn dưới 12 tháng; Điều 35 khoản 1 cũng quy định các mốc 45/30/03 ngày đối với người lao động. Điều khoản này tuy có thể có lợi hơn cho người lao động ở một số loại hợp đồng nhưng mơ hồ, dễ gây tranh chấp khi áp dụng và không bao quát được các trường hợp không phải báo trước theo Điều 36 khoản 3, nên cần sửa đổi cho phù hợp."
+        "ly_do": "Điều khoản chỉ quy định cứng thời hạn báo trước 45 ngày khi đơn phương chấm dứt hợp đồng lao động mà không xác định Bên A là người sử dụng lao động hay người lao động và loại hợp đồng lao động, trong khi thời hạn báo trước phụ thuộc vào chủ thể đơn phương chấm dứt và loại hợp đồng; do đó điều khoản có thể gây mơ hồ hoặc bất lợi cho một bên và cần được sửa cho phù hợp với các căn cứ pháp lý được trích dẫn."
       },
       "contract_id": "lao_dong_01"
     }

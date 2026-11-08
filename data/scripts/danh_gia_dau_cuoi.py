@@ -152,14 +152,19 @@ def _pt(gia_tri) -> str:
 
 
 def _goi_kem_thu_lai(ham, nghi_khi_429: float, so_lan: int = 3):
-    """Gọi LLM; bị chặn tốc độ (HTTP 429) thì nghỉ rồi thử lại, lỗi khác ném tiếp."""
+    """Gọi LLM; lỗi TẠM THỜI thì nghỉ dài rồi thử lại, lỗi khác ném tiếp.
+
+    llm_service đã tự thử lại nhanh (vài giây); lớp này nghỉ dài theo hạn mức phút
+    của free tier, áp cho cả 429 (RATE_LIMITED) lẫn 503 (LLM_SERVICE_UNAVAILABLE).
+    """
     for lan in range(1, so_lan + 1):
         try:
             return ham()
-        except Exception as loi:  # noqa: BLE001 — chỉ bắt để nhận diện 429, lỗi khác ném lại
-            if lan == so_lan or getattr(loi, "code", None) != "RATE_LIMITED":
+        except Exception as loi:  # noqa: BLE001 — chỉ bắt để nhận diện lỗi tạm thời, lỗi khác ném lại
+            ma = getattr(loi, "code", None)
+            if lan == so_lan or ma not in ("RATE_LIMITED", "LLM_SERVICE_UNAVAILABLE"):
                 raise
-            print(f"    LLM 429 — nghỉ {nghi_khi_429:.0f}s rồi thử lại ({lan}/{so_lan - 1})", file=sys.stderr)
+            print(f"    LLM lỗi tạm thời ({ma}) — nghỉ {nghi_khi_429:.0f}s rồi thử lại ({lan}/{so_lan - 1})", file=sys.stderr)
             time.sleep(nghi_khi_429)
 
 
