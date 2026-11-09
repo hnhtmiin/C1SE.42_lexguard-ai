@@ -227,7 +227,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       obscureText: _obscurePassword,
                       autofillHints: const [AutofillHints.password],
                       decoration: InputDecoration(
-                        hintText: '••••••••',
+                        hintText: 'Enter your password',
                         suffixIcon: IconButton(
                           icon: Icon(
                             _obscurePassword
