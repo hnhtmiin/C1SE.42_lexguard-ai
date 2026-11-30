@@ -85,6 +85,7 @@ class AuthService {
 
     final result = LoginResult.fromJson(response);
     ApiClient.setAccessToken(result.accessToken);
+    ApiClient.setRefreshToken(result.refreshToken);
 
     return result;
   }
@@ -132,6 +133,7 @@ class AuthService {
 
       final result = LoginResult.fromJson(response);
       ApiClient.setAccessToken(result.accessToken);
+      ApiClient.setRefreshToken(result.refreshToken);
 
       return result;
     } catch (_) {

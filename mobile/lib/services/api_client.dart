@@ -38,60 +38,154 @@ class ApiClient {
   static String get baseUrl => ApiConfig.baseUrl;
 
   static String? _accessToken;
+  static String? _refreshToken;
 
   static void setAccessToken(String token) {
     _accessToken = token;
   }
 
+  static void setRefreshToken(String token) {
+    _refreshToken = token;
+  }
+
+  // Logout / xóa tài khoản xóa luôn refresh token.
   static void clearAccessToken() {
     _accessToken = null;
+    _refreshToken = null;
   }
 
   static String? get accessToken => _accessToken;
+
+  /// Đổi refresh token lấy access token mới (API Contract 2.4).
+  /// Ném 401 nếu refresh token cũng hết hạn — app nên đưa về màn đăng nhập.
+  static Future<void> refreshSession() async {
+    if (_refreshToken == null || _refreshToken!.isEmpty) {
+      throw const ApiException(
+        statusCode: 401,
+        code: 'UNAUTHENTICATED',
+        message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      );
+    }
+
+    final res = await http.post(
+      Uri.parse('$baseUrl/api/auth/refresh'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'refresh_token': _refreshToken}),
+    );
+
+    if (res.statusCode != 200) {
+      throw const ApiException(
+        statusCode: 401,
+        code: 'UNAUTHENTICATED',
+        message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      );
+    }
+
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    _accessToken = data['access_token'] as String;
+  }
+
+  /// Gọi tự làm mới một lần khi nhận 401 (access token hết hạn sau 30 phút)
+  /// rồi thử lại bằng token chung vừa refresh.
+  Future<Map<String, dynamic>> _retryOn401(
+    Future<Map<String, dynamic>> Function(String? token) call,
+    String? accessToken,
+  ) async {
+    try {
+      return await call(accessToken);
+    } on ApiException catch (error) {
+      // 401 của login / quên mật khẩu khi chưa đăng nhập: giữ lỗi gốc.
+      if (error.statusCode != 401 || _refreshToken == null) {
+        rethrow;
+      }
+      await ApiClient.refreshSession();
+      return call(ApiClient.accessToken);
+    }
+  }
+
+  // Token chung (đặt lúc đăng nhập, cập nhật sau refresh) luôn mới hơn bản sao
+  // mà các màn hình giữ lại, nên được ưu tiên; token truyền vào chỉ dùng khi
+  // chưa đăng nhập.
+  static String? _resolveToken(String? accessToken) {
+    if (_accessToken != null && _accessToken!.isNotEmpty) {
+      return _accessToken;
+    }
+    if (accessToken != null && accessToken.isNotEmpty) {
+      return accessToken;
+    }
+    return null;
+  }
 
   // ---------------- Nhóm dùng package:http (Analysis / Chat) ----------------
 
   Future<Map<String, dynamic>> getJson(
     String url, {
     String? accessToken,
-  }) async {
-    final res = await http.get(
-      Uri.parse(url),
-      headers: _jsonHeaders(accessToken: accessToken),
-    );
-    return _handle(res.statusCode, res.body);
+  }) {
+    return _retryOn401((token) async {
+      final res = await http.get(
+        Uri.parse(url),
+        headers: _jsonHeaders(accessToken: token),
+      );
+      return _handle(res.statusCode, res.body);
+    }, accessToken);
   }
 
   Future<Map<String, dynamic>> postJson(
     String url, {
     String? accessToken,
     Map<String, dynamic>? body,
-  }) async {
-    final res = await http.post(
-      Uri.parse(url),
-      headers: _jsonHeaders(accessToken: accessToken),
-      body: jsonEncode(body ?? const {}),
-    );
-    return _handle(res.statusCode, res.body);
+  }) {
+    return _retryOn401((token) async {
+      final res = await http.post(
+        Uri.parse(url),
+        headers: _jsonHeaders(accessToken: token),
+        body: jsonEncode(body ?? const {}),
+      );
+      return _handle(res.statusCode, res.body);
+    }, accessToken);
   }
 
   Future<Map<String, dynamic>> putJson(
     String url, {
     String? accessToken,
     Map<String, dynamic>? body,
-  }) async {
-    final res = await http.put(
-      Uri.parse(url),
-      headers: _jsonHeaders(accessToken: accessToken),
-      body: jsonEncode(body ?? const {}),
-    );
-    return _handle(res.statusCode, res.body);
+  }) {
+    return _retryOn401((token) async {
+      final res = await http.put(
+        Uri.parse(url),
+        headers: _jsonHeaders(accessToken: token),
+        body: jsonEncode(body ?? const {}),
+      );
+      return _handle(res.statusCode, res.body);
+    }, accessToken);
   }
 
   /// multipart/form-data, dùng cho POST /api/contracts/upload.
   /// MultipartRequest tự đặt Content-Type kèm boundary nên không được dùng
   /// _jsonHeaders cho loại request này.
   Future<Map<String, dynamic>> postMultipart(
+    String url, {
+    required Map<String, String> fields,
+    required String fileField,
+    required String filename,
+    required List<int> bytes,
+    String? accessToken,
+  }) {
+    return _retryOn401(
+      (token) => _postMultipart(
+        url,
+        fields: fields,
+        fileField: fileField,
+        filename: filename,
+        bytes: bytes,
+        accessToken: token,
+      ),
+      accessToken,
+    );
+  }
+
+  Future<Map<String, dynamic>> _postMultipart(
     String url, {
     required Map<String, String> fields,
     required String fileField,
@@ -105,9 +199,7 @@ class ApiClient {
         http.MultipartFile.fromBytes(fileField, bytes, filename: filename),
       );
 
-    final token = (accessToken != null && accessToken.isNotEmpty)
-        ? accessToken
-        : _accessToken;
+    final token = _resolveToken(accessToken);
 
     if (token != null && token.isNotEmpty) {
       request.headers['Authorization'] = 'Bearer $token';
@@ -129,8 +221,9 @@ class ApiClient {
 
   Map<String, String> _jsonHeaders({String? accessToken}) {
     final headers = <String, String>{'Content-Type': 'application/json'};
-    if (accessToken != null && accessToken.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $accessToken';
+    final token = _resolveToken(accessToken);
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
     }
     return headers;
   }
@@ -138,14 +231,17 @@ class ApiClient {
   // ---------------- Nhóm dùng dart:io (Auth) ----------------
 
   Future<Map<String, dynamic>> get(String path) {
-    return _send('GET', path);
+    return _retryOn401((token) => _send('GET', path, accessToken: token), null);
   }
 
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
   }) {
-    return _send('POST', path, body: body);
+    return _retryOn401(
+      (token) => _send('POST', path, body: body, accessToken: token),
+      null,
+    );
   }
 
   // PUT: dùng để cập nhật thông tin cá nhân.
@@ -153,7 +249,10 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) {
-    return _send('PUT', path, body: body);
+    return _retryOn401(
+      (token) => _send('PUT', path, body: body, accessToken: token),
+      null,
+    );
   }
 
   Future<Map<String, dynamic>> patch(
@@ -161,17 +260,18 @@ class ApiClient {
     Map<String, dynamic>? body,
     String? accessToken,
   }) {
-    return _send(
-      'PATCH',
-      path,
-      body: body,
-      accessToken: accessToken,
+    return _retryOn401(
+      (token) => _send('PATCH', path, body: body, accessToken: token),
+      accessToken,
     );
   }
 
   /// Dùng cho: DELETE /api/auth/me
   Future<Map<String, dynamic>> delete(String path) {
-    return _send('DELETE', path);
+    return _retryOn401(
+      (token) => _send('DELETE', path, accessToken: token),
+      null,
+    );
   }
 
   Future<Map<String, dynamic>> _send(
@@ -248,10 +348,7 @@ class ApiClient {
   }) {
     request.headers.contentType = ContentType.json;
 
-    // Token truyền trực tiếp được ưu tiên, nếu không có thì dùng token chung.
-    final token = (accessToken != null && accessToken.isNotEmpty)
-        ? accessToken
-        : _accessToken;
+    final token = _resolveToken(accessToken);
 
     if (token != null && token.isNotEmpty) {
       request.headers.set(
