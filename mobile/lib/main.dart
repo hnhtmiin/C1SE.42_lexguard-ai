@@ -18,8 +18,14 @@ import 'screens/register_screen.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
-  // Load cấu hình (API_BASE_URL) trước khi dựng UI.
-  await dotenv.load(fileName: '.env');
+  WidgetsFlutterBinding.ensureInitialized();
+  // Nap mobile/.env (asset, khai bao trong pubspec.yaml) de ApiConfig tu dong
+  // biet URL backend. Chua co .env thi loi o day -> ApiConfig fallback.
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (_) {
+    // Chua cp .env.example -> .env: dung --dart-define hoac mac dinh emulator.
+  }
   runApp(const LexGuardApp());
 }
 
