@@ -8,7 +8,7 @@ from uuid import UUID
 
 from app.core.database import SessionLocal
 from app.core.errors import AppError
-from app.models.analysis import SessionStatus
+from app.models.analysis import ContractType, SessionStatus
 from app.models.stats import AnalysisHistory
 from app.repositories.analysis_repository import AnalysisRepository
 from app.schemas.analysis import (
