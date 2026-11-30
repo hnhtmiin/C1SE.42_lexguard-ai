@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from datetime import datetime
 from uuid import UUID
 
 from app.core.database import SessionLocal
 from app.core.errors import AppError
-from app.models.analysis import AnalysisSession, ContractType
+from app.models.analysis import SessionStatus
+from app.models.stats import AnalysisHistory
 from app.repositories.analysis_repository import AnalysisRepository
 from app.schemas.analysis import (
     AnalysisResultOut,
@@ -317,3 +319,70 @@ class AnalysisService:
             effective_date=law.effective_date.isoformat() if law.effective_date else None,
             source=law.source,
         )
+
+    def re_analyze(self, *, session_id: UUID, user_id: UUID) -> dict:
+        session = self.repo.get_session_for_user(session_id, user_id)
+        if session is None:
+            raise AppError(status_code=404, code="NOT_FOUND", message="Không tìm thấy phiên phân tích.")
+        if self.repo.session_is_expired(session):
+            raise AppError(status_code=410, code="SESSION_EXPIRED", message="Phiên đã hết hạn.")
+
+        if session.status == SessionStatus.analyzing:
+            raise AppError(status_code=409, code="INVALID_STATE", message="Phiên đang trong quá trình phân tích.")
+
+        session.status = SessionStatus.completed
+        now = datetime.utcnow()
+        session.analysis_started_at = now
+        session.completed_at = now
+
+        # Thống kê rủi ro sau phân tích
+        clauses = self.repo.list_clauses(session_id)
+        high = sum(
+            1 for c in clauses
+            if (c.risk_level.value if hasattr(c.risk_level, "value") else str(c.risk_level)) == "HIGH"
+        )
+        medium = sum(
+            1 for c in clauses
+            if (c.risk_level.value if hasattr(c.risk_level, "value") else str(c.risk_level)) == "MEDIUM"
+        )
+        low = sum(
+            1 for c in clauses
+            if c.risk_level is not None
+            and (c.risk_level.value if hasattr(c.risk_level, "value") else str(c.risk_level)) == "LOW"
+        )
+        insufficient = sum(
+            1 for c in clauses
+            if (c.assessment_status.value if hasattr(c.assessment_status, "value") else str(c.assessment_status)) == "INSUFFICIENT_EVIDENCE"
+        )
+
+        # Mục 9.4: New analysis không tạo hợp đồng mới trong History mà cập nhật kết quả cho hợp đồng hiện tại
+        history = (
+            self.repo.db.query(AnalysisHistory)
+            .filter(
+                AnalysisHistory.user_id == user_id,
+                AnalysisHistory.contract_type == session.contract_type,
+            )
+            .order_by(AnalysisHistory.created_at.desc())
+            .first()
+        )
+        if history is not None:
+            history.risk_high_count = high
+            history.risk_medium_count = medium
+            history.risk_low_count = low
+            history.insufficient_count = insufficient
+        else:
+            history = AnalysisHistory(
+                user_id=user_id,
+                contract_type=session.contract_type,
+                risk_high_count=high,
+                risk_medium_count=medium,
+                risk_low_count=low,
+                insufficient_count=insufficient,
+            )
+            self.repo.db.add(history)
+
+        self.repo.db.commit()
+        return {
+            "session_id": str(session.id),
+            "status": session.status.value if hasattr(session.status, "value") else str(session.status),
+        }

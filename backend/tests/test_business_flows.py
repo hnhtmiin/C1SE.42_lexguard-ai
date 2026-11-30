@@ -1,0 +1,343 @@
+"""Kiểm thử nghiệp vụ thực tế cho Auth (Quên mật khẩu) và Chat."""
+import uuid
+from datetime import datetime, timedelta
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+from app.main import app
+from app.core.database import SessionLocal
+from app.core.security import hash_password, verify_password, create_access_token
+from app.models.user import User, UserRole, AuthProvider, PasswordResetToken
+from app.models.analysis import AnalysisSession, AnalysisClause, SessionStatus, MessageRole
+from app.services.auth_service import _hash_otp
+
+
+@pytest.fixture(scope="module")
+def client():
+    return TestClient(app)
+
+
+@pytest.fixture(scope="module")
+def db_session():
+    db = SessionLocal()
+    yield db
+    db.close()
+
+
+@pytest.fixture
+def clean_test_user(db_session):
+    test_email = "test_pw_flow@example.com"
+    # Dọn dẹp trước test
+    db_session.execute(text("DELETE FROM audit_logs WHERE user_id IN (SELECT id FROM users WHERE email = :e)"), {"e": test_email})
+    db_session.execute(text("DELETE FROM password_reset_tokens WHERE user_id IN (SELECT id FROM users WHERE email = :e)"), {"e": test_email})
+    db_session.execute(text("DELETE FROM refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE email = :e)"), {"e": test_email})
+    db_session.execute(text("DELETE FROM users WHERE email = :e"), {"e": test_email})
+    db_session.commit()
+
+    # Tạo user mẫu
+    initial_pw = "OldP@ssw0rd123"
+    user = User(
+        email=test_email,
+        password_hash=hash_password(initial_pw),
+        auth_provider=AuthProvider.local,
+        role=UserRole.user,
+        is_active=True
+    )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+
+    yield user, initial_pw
+
+    # Dọn dẹp sau test
+    try:
+        db_session.rollback()
+        user_id = str(user.id)
+        db_session.execute(text("DELETE FROM audit_logs WHERE user_id = :u"), {"u": user_id})
+        db_session.execute(text("DELETE FROM password_reset_tokens WHERE user_id = :u"), {"u": user_id})
+        db_session.execute(text("DELETE FROM refresh_tokens WHERE user_id = :u"), {"u": user_id})
+        db_session.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        db_session.commit()
+    except Exception:
+        db_session.rollback()
+
+
+def test_01_forgot_password_and_otp_generation(client, clean_test_user, db_session):
+    user, _ = clean_test_user
+
+    # 1. Gửi request quên mật khẩu
+    resp = client.post("/api/auth/forgot-password", json={"email": user.email})
+    assert resp.status_code == 200
+    assert "gửi mã xác nhận" in resp.json()["message"]
+
+    # 2. Kiểm tra token sinh ra trong database
+    tokens = db_session.query(PasswordResetToken).filter(PasswordResetToken.user_id == user.id).all()
+    assert len(tokens) == 1
+    token = tokens[0]
+    assert token.used is False
+    assert token.expires_at > datetime.utcnow()
+
+    # 3. Request email không tồn tại: vẫn trả 200 (chống dò user)
+    resp_fake = client.post("/api/auth/forgot-password", json={"email": "non_existent@example.com"})
+    assert resp_fake.status_code == 200
+
+
+def test_02_verify_otp_flow(client, clean_test_user, db_session):
+    user, _ = clean_test_user
+    test_otp = "123456"
+    token_hash = _hash_otp(test_otp, user.email)
+    expires = datetime.utcnow() + timedelta(minutes=15)
+
+    reset_token = PasswordResetToken(user_id=user.id, token_hash=token_hash, expires_at=expires, used=False)
+    db_session.add(reset_token)
+    db_session.commit()
+
+    # OTP đúng -> 204
+    resp = client.post("/api/auth/verify-reset-otp", json={"email": user.email, "code": test_otp})
+    assert resp.status_code == 204
+
+    # OTP sai -> 401
+    resp_wrong = client.post("/api/auth/verify-reset-otp", json={"email": user.email, "code": "654321"})
+    assert resp_wrong.status_code == 401
+    assert resp_wrong.json()["error"]["code"] == "RESET_TOKEN_INVALID"
+
+
+def test_03_reset_password_success_and_login_with_new_password(client, clean_test_user, db_session):
+    user, _ = clean_test_user
+    test_otp = "888999"
+    token_hash = _hash_otp(test_otp, user.email)
+    expires = datetime.utcnow() + timedelta(minutes=15)
+
+    reset_token = PasswordResetToken(user_id=user.id, token_hash=token_hash, expires_at=expires, used=False)
+    db_session.add(reset_token)
+    db_session.commit()
+
+    new_pw = "NewS3cureP@ssword"
+
+    # Reset password -> 204
+    resp = client.post("/api/auth/reset-password", json={"email": user.email, "code": test_otp, "new_password": new_pw})
+    assert resp.status_code == 204
+
+    # Kiểm tra token đã được đánh dấu used
+    db_session.refresh(reset_token)
+    assert reset_token.used is True
+
+    # Kiểm tra cơ chế hash đồng bộ với đăng nhập
+    db_session.refresh(user)
+    assert verify_password(new_pw, user.password_hash) is True
+
+    # Thử đăng nhập bằng mật khẩu mới qua /api/auth/login
+    login_resp = client.post("/api/auth/login", json={"email": user.email, "password": new_pw})
+    assert login_resp.status_code == 200
+    assert "access_token" in login_resp.json()
+
+    # Thử lại mật khẩu cũ -> phải thất bại
+    old_login_resp = client.post("/api/auth/login", json={"email": user.email, "password": clean_test_user[1]})
+    assert old_login_resp.status_code == 401
+
+
+def test_04_reset_password_edge_cases(client, clean_test_user, db_session):
+    user, _ = clean_test_user
+
+    # Trường hợp 1: Token đã hết hạn
+    expired_otp = "111222"
+    exp_token = PasswordResetToken(
+        user_id=user.id,
+        token_hash=_hash_otp(expired_otp, user.email),
+        expires_at=datetime.utcnow() - timedelta(minutes=1),
+        used=False
+    )
+    db_session.add(exp_token)
+    db_session.commit()
+
+    resp_exp = client.post("/api/auth/reset-password", json={"email": user.email, "code": expired_otp, "new_password": "ValidP@ssword1"})
+    assert resp_exp.status_code in [401, 410]
+
+    # Trường hợp 2: Token đã sử dụng
+    used_otp = "333444"
+    used_token = PasswordResetToken(
+        user_id=user.id,
+        token_hash=_hash_otp(used_otp, user.email),
+        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        used=True
+    )
+    db_session.add(used_token)
+    db_session.commit()
+
+    resp_used = client.post("/api/auth/reset-password", json={"email": user.email, "code": used_otp, "new_password": "ValidP@ssword1"})
+    assert resp_used.status_code == 401
+    assert resp_used.json()["error"]["code"] == "RESET_TOKEN_INVALID"
+
+
+def test_05_chat_business_rules(client, clean_test_user, db_session):
+    user, _ = clean_test_user
+    token = create_access_token(subject=str(user.id), extra_claims={"role": user.role.value})
+    auth_header = {"Authorization": f"Bearer {token}"}
+
+    # Tạo session đã hoàn thành
+    session_id = uuid.uuid4()
+    clause_id = uuid.uuid4()
+
+    sess = AnalysisSession(
+        id=session_id,
+        user_id=user.id,
+        contract_type="labor",
+        status=SessionStatus.completed,
+        working_text="Hợp đồng thử việc",
+        expires_at=datetime.utcnow() + timedelta(hours=24)
+    )
+    db_session.add(sess)
+    db_session.commit()
+
+    clause = AnalysisClause(
+        id=clause_id,
+        session_id=session_id,
+        clause_no=1,
+        content="Thời gian thử việc là 30 ngày."
+    )
+    db_session.add(clause)
+    db_session.commit()
+
+    # 1. Tải danh sách messages khi rỗng
+    get_resp = client.get(f"/api/analysis/{session_id}/clauses/{clause_id}/messages", headers=auth_header)
+    assert get_resp.status_code == 200
+    data = get_resp.json()
+    assert data["items"] == []
+    assert data["remaining_questions"] == 20
+
+    # 2. Gửi câu hỏi in-scope -> nhận mock câu trả lời
+    send_resp = client.post(
+        f"/api/analysis/{session_id}/clauses/{clause_id}/chat",
+        json={"message": "Thời gian thử việc này có đúng quy định không?"},
+        headers=auth_header
+    )
+    assert send_resp.status_code == 200
+    chat_reply = send_resp.json()
+    assert chat_reply["remaining_questions"] == 19
+    assert chat_reply["answer_status"] in ["ANSWERED", "INSUFFICIENT_EVIDENCE"]
+
+    # 3. Gửi câu hỏi out-of-scope
+    out_resp = client.post(
+        f"/api/analysis/{session_id}/clauses/{clause_id}/chat",
+        json={"message": "Tôi muốn ly hôn thì chia tài sản thế nào?"},
+        headers=auth_header
+    )
+    assert out_resp.status_code == 200
+    assert out_resp.json()["answer_status"] == "OUT_OF_SCOPE"
+
+    # 4. Khi API tải thất bại (clause không tồn tại) -> 404 NOT_FOUND
+    fake_clause_id = uuid.uuid4()
+    not_found_resp = client.get(f"/api/analysis/{session_id}/clauses/{fake_clause_id}/messages", headers=auth_header)
+    assert not_found_resp.status_code == 404
+    assert not_found_resp.json()["error"]["code"] == "NOT_FOUND"
+
+    # 5. Khi hết lượt câu hỏi (mock insert 20 tin nhắn của user) -> 429 CHAT_LIMIT_EXCEEDED
+    for i in range(20):
+        db_session.execute(
+            text(
+                "INSERT INTO analysis_messages (id, session_id, clause_id, role, content, created_at) "
+                "VALUES (:id, :s, :c, 'user', :content, :now)"
+            ),
+            {
+                "id": uuid.uuid4(),
+                "s": session_id,
+                "c": clause_id,
+                "content": f"Câu hỏi test {i}",
+                "now": datetime.utcnow(),
+            },
+        )
+    db_session.commit()
+
+    limit_resp = client.post(
+        f"/api/analysis/{session_id}/clauses/{clause_id}/chat",
+        json={"message": "Hỏi thêm câu thứ 21?"},
+        headers=auth_header,
+    )
+    assert limit_resp.status_code == 429
+    assert limit_resp.json()["error"]["code"] == "CHAT_LIMIT_EXCEEDED"
+
+    # 6. Khi session hết hạn -> 410 SESSION_EXPIRED
+    sess.expires_at = datetime.utcnow() - timedelta(minutes=5)
+    db_session.commit()
+
+    exp_chat_resp = client.get(f"/api/analysis/{session_id}/clauses/{clause_id}/messages", headers=auth_header)
+    assert exp_chat_resp.status_code == 410
+    assert exp_chat_resp.json()["error"]["code"] == "SESSION_EXPIRED"
+
+    # Dọn dẹp
+    db_session.execute(text("DELETE FROM analysis_messages WHERE session_id = :s"), {"s": session_id})
+    db_session.execute(text("DELETE FROM analysis_clauses WHERE session_id = :s"), {"s": session_id})
+    db_session.execute(text("DELETE FROM analysis_sessions WHERE id = :s"), {"s": session_id})
+    db_session.commit()
+
+
+def test_06_re_analyze_updates_history_without_duplicates(client, clean_test_user, db_session):
+    from app.models.stats import AnalysisHistory
+    from app.models.analysis import RiskLevel, AssessmentStatus
+
+    user, _ = clean_test_user
+    token = create_access_token(subject=str(user.id), extra_claims={"role": user.role.value})
+    auth_header = {"Authorization": f"Bearer {token}"}
+
+    session_id = uuid.uuid4()
+    clause_id = uuid.uuid4()
+
+    sess = AnalysisSession(
+        id=session_id,
+        user_id=user.id,
+        contract_type="labor",
+        status=SessionStatus.completed,
+        working_text="Hợp đồng lao động",
+        expires_at=datetime.utcnow() + timedelta(hours=24),
+    )
+    db_session.add(sess)
+    db_session.commit()
+
+    clause = AnalysisClause(
+        id=clause_id,
+        session_id=session_id,
+        clause_no=1,
+        content="Điều khoản thử việc",
+        assessment_status=AssessmentStatus.ASSESSED,
+        risk_level=RiskLevel.HIGH,
+        reason="Vi phạm",
+    )
+    db_session.add(clause)
+    db_session.commit()
+
+    # Dọn dẹp history cũ nếu có
+    db_session.query(AnalysisHistory).filter(AnalysisHistory.user_id == user.id).delete()
+    db_session.commit()
+
+    # Lần 1: Gọi re-analyze -> Tạo bản ghi history đầu tiên
+    resp1 = client.post(f"/api/analysis/{session_id}/re-analyze", headers=auth_header)
+    assert resp1.status_code == 202
+    assert resp1.json()["status"] == "completed"
+
+    histories_after_1 = (
+        db_session.query(AnalysisHistory).filter(AnalysisHistory.user_id == user.id).all()
+    )
+    assert len(histories_after_1) == 1
+    assert histories_after_1[0].risk_high_count == 1
+
+    # Thay đổi rủi ro của clause để kiểm tra việc cập nhật
+    clause.risk_level = RiskLevel.LOW
+    db_session.commit()
+
+    # Lần 2: Gọi re-analyze tiếp -> Mục 9.4: Cập nhật bản ghi hiện tại, KHÔNG tạo thêm bản ghi mới
+    resp2 = client.post(f"/api/analysis/{session_id}/re-analyze", headers=auth_header)
+    assert resp2.status_code == 202
+
+    histories_after_2 = (
+        db_session.query(AnalysisHistory).filter(AnalysisHistory.user_id == user.id).all()
+    )
+    assert len(histories_after_2) == 1
+    assert histories_after_2[0].risk_high_count == 0
+    assert histories_after_2[0].risk_low_count == 1
+
+    # Dọn dẹp
+    db_session.query(AnalysisHistory).filter(AnalysisHistory.user_id == user.id).delete()
+    db_session.execute(text("DELETE FROM analysis_clauses WHERE session_id = :s"), {"s": session_id})
+    db_session.execute(text("DELETE FROM analysis_sessions WHERE id = :s"), {"s": session_id})
+    db_session.commit()

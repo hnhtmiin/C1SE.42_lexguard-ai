@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,12 +14,10 @@ class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
   @override
-  State<ForgotPasswordScreen> createState() =>
-      _ForgotPasswordScreenState();
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
-class _ForgotPasswordScreenState
-    extends State<ForgotPasswordScreen> {
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   static const _primary = Color(0xFF1B2D4E);
 
   final _emailController = TextEditingController();
@@ -25,8 +25,7 @@ class _ForgotPasswordScreenState
   final List<TextEditingController> _otpControllers =
       List.generate(6, (_) => TextEditingController());
 
-  final List<FocusNode> _otpFocusNodes =
-      List.generate(6, (_) => FocusNode());
+  final List<FocusNode> _otpFocusNodes = List.generate(6, (_) => FocusNode());
 
   final _service = AuthService();
 
@@ -34,12 +33,15 @@ class _ForgotPasswordScreenState
 
   bool _isSendingOtp = false;
   bool _isVerifyingOtp = false;
+  Timer? _resendTimer;
+  int _countdownSeconds = 0;
 
-  String get _otpValue =>
-      _otpControllers.map((controller) => controller.text).join();
+  bool get _canResend => _countdownSeconds <= 0 && !_isSendingOtp;
+  String get _otpValue => _otpControllers.map((c) => c.text).join();
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _emailController.dispose();
 
     for (final controller in _otpControllers) {
@@ -51,6 +53,23 @@ class _ForgotPasswordScreenState
     }
 
     super.dispose();
+  }
+
+  void _startResendTimer() {
+    _resendTimer?.cancel();
+    setState(() => _countdownSeconds = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_countdownSeconds <= 1) {
+        timer.cancel();
+        setState(() => _countdownSeconds = 0);
+      } else {
+        setState(() => _countdownSeconds--);
+      }
+    });
   }
 
   Future<void> _requestOtp() async {
@@ -69,7 +88,8 @@ class _ForgotPasswordScreenState
       await _service.requestPasswordResetOtp(email);
 
       if (!mounted) return;
-
+      _startResendTimer();
+      // Hiện thông báo nổi vài giây, đồng thời chuyển sang màn nhập OTP.
       await showCenterToast(
         context,
         title: 'Đã gửi mã OTP',
@@ -138,8 +158,7 @@ class _ForgotPasswordScreenState
 
       await showCenterToast(
         context,
-        title:
-            'Không thể kết nối máy chủ. Vui lòng thử lại.',
+        title: 'Không thể kết nối máy chủ. Vui lòng thử lại.',
       );
     } finally {
       if (mounted) {
@@ -187,7 +206,6 @@ class _ForgotPasswordScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 34),
-
           Row(
             children: [
               IconButton(
@@ -201,9 +219,7 @@ class _ForgotPasswordScreenState
               const SizedBox(width: 48),
             ],
           ),
-
           const SizedBox(height: 16),
-
           Center(
             child: Container(
               width: 54,
@@ -219,9 +235,7 @@ class _ForgotPasswordScreenState
               ),
             ),
           ),
-
           const SizedBox(height: 18),
-
           const Center(
             child: Text(
               'Quên mật khẩu?',
@@ -232,9 +246,7 @@ class _ForgotPasswordScreenState
               ),
             ),
           ),
-
           const SizedBox(height: 10),
-
           const Center(
             child: Text(
               'Nhập email đã đăng ký, chúng tôi sẽ gửi\n'
@@ -246,9 +258,7 @@ class _ForgotPasswordScreenState
               ),
             ),
           ),
-
           const SizedBox(height: 28),
-
           const Text(
             'EMAIL *',
             style: TextStyle(
@@ -257,9 +267,7 @@ class _ForgotPasswordScreenState
               fontSize: 12,
             ),
           ),
-
           const SizedBox(height: 8),
-
           TextFormField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
@@ -289,14 +297,11 @@ class _ForgotPasswordScreenState
               ),
             ),
           ),
-
           const SizedBox(height: 22),
-
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed:
-                  _isSendingOtp ? null : _requestOtp,
+              onPressed: _isSendingOtp ? null : _requestOtp,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primary,
                 foregroundColor: Colors.white,
@@ -324,9 +329,7 @@ class _ForgotPasswordScreenState
                     ),
             ),
           ),
-
           const Spacer(),
-
           Center(
             child: GestureDetector(
               onTap: () => Navigator.of(context).pop(),
@@ -339,7 +342,6 @@ class _ForgotPasswordScreenState
               ),
             ),
           ),
-
           const SizedBox(height: 20),
         ],
       ),
@@ -370,7 +372,6 @@ class _ForgotPasswordScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 34),
-
           Row(
             children: [
               IconButton(
@@ -388,9 +389,7 @@ class _ForgotPasswordScreenState
               const SizedBox(width: 48),
             ],
           ),
-
           const SizedBox(height: 16),
-
           Center(
             child: Container(
               width: 54,
@@ -406,9 +405,7 @@ class _ForgotPasswordScreenState
               ),
             ),
           ),
-
           const SizedBox(height: 18),
-
           const Center(
             child: Text(
               'Nhập mã OTP',
@@ -419,9 +416,7 @@ class _ForgotPasswordScreenState
               ),
             ),
           ),
-
           const SizedBox(height: 10),
-
           const Center(
             child: Text(
               'Mã xác thực đã được gửi qua email\n'
@@ -433,9 +428,7 @@ class _ForgotPasswordScreenState
               ),
             ),
           ),
-
           const SizedBox(height: 22),
-
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: List.generate(6, (index) {
@@ -445,8 +438,7 @@ class _ForgotPasswordScreenState
                   focusNode: FocusNode(skipTraversal: true),
                   onKeyEvent: (event) {
                     if (event is KeyDownEvent &&
-                        event.logicalKey ==
-                            LogicalKeyboardKey.backspace &&
+                        event.logicalKey == LogicalKeyboardKey.backspace &&
                         _otpControllers[index].text.isEmpty) {
                       _onOtpBackspace(index);
                     }
@@ -489,14 +481,11 @@ class _ForgotPasswordScreenState
               );
             }),
           ),
-
           const SizedBox(height: 26),
-
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed:
-                  _isVerifyingOtp ? null : _verifyOtp,
+              onPressed: _isVerifyingOtp ? null : _verifyOtp,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primary,
                 foregroundColor: Colors.white,
@@ -524,30 +513,29 @@ class _ForgotPasswordScreenState
                     ),
             ),
           ),
-
           const Spacer(),
-
           Center(
             child: GestureDetector(
-              onTap: () {
-                for (final controller in _otpControllers) {
-                  controller.clear();
-                }
-
-                setState(() {});
-
-                _requestOtp();
-              },
-              child: const Text(
-                'Gửi lại mã',
+              onTap: _canResend
+                  ? () {
+                      for (final c in _otpControllers) {
+                        c.clear();
+                      }
+                      setState(() {});
+                      _requestOtp();
+                    }
+                  : null,
+              child: Text(
+                _canResend
+                    ? 'Gửi lại mã'
+                    : 'Gửi lại mã (${_countdownSeconds}s)',
                 style: TextStyle(
-                  color: _primary,
+                  color: _canResend ? _primary : Colors.grey,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
           ),
-
           const SizedBox(height: 20),
         ],
       ),
