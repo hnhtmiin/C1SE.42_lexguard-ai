@@ -20,6 +20,7 @@ from app.core.security import (
     hash_password,
     hash_refresh_token,
     verify_password,
+    verify_refresh_token,
 )
 from app.models.user import AuthProvider, User
 from app.repositories.user_repository import UserRepository
@@ -264,6 +265,43 @@ class AuthService:
             "refresh_token": refresh_token,
             "expires_in": settings.ACCESS_TOKEN_MINUTES * 60,
             "user": user,
+        }
+
+    def refresh_access_token(self, refresh_token: str) -> dict:
+        """Đổi refresh token còn hạn lấy access token mới (API Contract 2.4)."""
+        token_hash = hash_refresh_token(refresh_token)
+
+        row = self.repository.get_refresh_token_by_hash(token_hash)
+
+        if row is None or not verify_refresh_token(refresh_token, row.token_hash):
+            raise AuthError(
+                code="INVALID_REFRESH_TOKEN",
+                message="Refresh token không hợp lệ hoặc đã bị thu hồi.",
+                status_code=401,
+            )
+
+        if row.expires_at < datetime.utcnow():
+            raise AuthError(
+                code="REFRESH_TOKEN_EXPIRED",
+                message="Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                status_code=401,
+            )
+
+        user = self.repository.get_by_id(row.user_id)
+
+        if user is None or not user.is_active:
+            raise AuthError(
+                code="INVALID_REFRESH_TOKEN",
+                message="Refresh token không hợp lệ hoặc đã bị thu hồi.",
+                status_code=401,
+            )
+
+        return {
+            "access_token": create_access_token(
+                subject=str(user.id),
+                extra_claims={"role": user.role.value},
+            ),
+            "expires_in": settings.ACCESS_TOKEN_MINUTES * 60,
         }
 
 

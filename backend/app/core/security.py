@@ -1,5 +1,6 @@
 
 from datetime import datetime, timedelta, timezone
+import hashlib
 import secrets
 from typing import Any
 from uuid import UUID
@@ -92,28 +93,14 @@ def create_refresh_token() -> str:
 
 
 def hash_refresh_token(token: str) -> str:
-    token_bytes = token.encode("utf-8")
-
-    if len(token_bytes) > 72:
-        raise ValueError("Refresh token is too long.")
-
-    salt = bcrypt.gensalt()
-    hashed = bcrypt.hashpw(token_bytes, salt)
-
-    return hashed.decode("utf-8")
+    # SHA-256 tất định (token là chuỗi ngẫu nhiên 256-bit nên không cần salt):
+    # bcrypt có salt ngẫu nhiên nên không thể tra cứu bằng so sánh bằng trong
+    # bảng refresh_tokens.
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def verify_refresh_token(token: str, token_hash: str) -> bool:
-    token_bytes = token.encode("utf-8")
-    hash_bytes = token_hash.encode("utf-8")
-
-    if len(token_bytes) > 72:
-        return False
-
-    try:
-        return bcrypt.checkpw(token_bytes, hash_bytes)
-    except (ValueError, TypeError):
-        return False
+    return secrets.compare_digest(hash_refresh_token(token), token_hash)
 
 
 def get_refresh_token_expiry() -> datetime:

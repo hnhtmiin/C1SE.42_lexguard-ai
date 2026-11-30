@@ -15,6 +15,8 @@ from app.schemas.auth import (
     LoginRequest,
     MessageResponse,
     ProfileResponse,
+    RefreshRequest,
+    RefreshResponse,
     RegisterRequest,
     RegisterResponse,
     ResetPasswordRequest,
@@ -171,6 +173,36 @@ def login(
             is_active=user.is_active,
             created_at=user.created_at.isoformat() if user.created_at else "",
         ),
+    )
+
+
+@router.post(
+    "/refresh",
+    response_model=RefreshResponse,
+)
+def refresh(
+    request: RefreshRequest,
+    db: Session = Depends(get_db),
+):
+    service = AuthService(db)
+
+    try:
+        result = service.refresh_access_token(request.refresh_token)
+    except AuthError as exc:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": {
+                    "code": exc.code,
+                    "message": exc.message,
+                    "details": {},
+                }
+            },
+        )
+
+    return RefreshResponse(
+        access_token=result["access_token"],
+        expires_in=result["expires_in"],
     )
 
 

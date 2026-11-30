@@ -86,6 +86,15 @@ class TokenResponse(BaseModel):
     user: UserResponse
 
 
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=1)
+
+
+class RefreshResponse(BaseModel):
+    access_token: str
+    expires_in: int
+
+
 # =========================================================
 # QUÊN MẬT KHẨU
 # =========================================================
