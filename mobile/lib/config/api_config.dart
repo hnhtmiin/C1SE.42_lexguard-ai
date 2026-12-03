@@ -1,3 +1,4 @@
+
 // Địa chỉ backend và các đường dẫn endpoint (xem API Contract).
 //
 // API_BASE_URL đọc từ file `.env` (flutter_dotenv) — chỉ sửa ở 1 chỗ.
@@ -17,28 +18,49 @@ class ApiConfig {
         : url;
   }
 
-  // --- Auth: Quên mật khẩu ---
-  static String get forgotPassword => '$API_BASE_URL/auth/forgot-password';
-  static String get verifyResetOtp => '$API_BASE_URL/auth/verify-reset-otp';
-  static String get resetPassword => '$API_BASE_URL/auth/reset-password';
+  // URL API có hậu tố /api.
+  static String get apiBaseUrl => API_BASE_URL;
 
-  // --- Auth: Đổi mật khẩu (khi đã đăng nhập) ---
-  static String get changePassword => '$API_BASE_URL/auth/password';
+  // URL gốc của backend, không có hậu tố /api.
+  static String get apiOrigin => baseUrl;
+
+  // --- Auth: Quên mật khẩu ---
+  static String get forgotPassword => '$apiBaseUrl/auth/forgot-password';
+  static String get verifyResetOtp => '$apiBaseUrl/auth/verify-reset-otp';
+  static String get resetPassword => '$apiBaseUrl/auth/reset-password';
+
+  // --- Auth: Đổi mật khẩu ---
+  static String get changePassword => '$apiBaseUrl/auth/password';
+
+  // --- Contracts ---
+  static String get contractsUpload => '$apiBaseUrl/contracts/upload';
+
+  static String contractText(String sessionId) =>
+      '$apiBaseUrl/contracts/$sessionId/text';
+
+  static String contractAnalyze(String sessionId) =>
+      '$apiBaseUrl/contracts/$sessionId/analyze';
+
+  static String contractSession(String sessionId) =>
+      '$apiBaseUrl/contracts/$sessionId';
 
   // --- Analysis ---
   static String analysisBySession(String sessionId) =>
-      '$API_BASE_URL/analysis/$sessionId';
+      '$apiBaseUrl/analysis/$sessionId';
+
   static String analysisReport(String sessionId) =>
-      '$API_BASE_URL/analysis/$sessionId/report';
+      '$apiBaseUrl/analysis/$sessionId/report';
+
   static String reAnalyze(String sessionId) =>
-      '$API_BASE_URL/analysis/$sessionId/re-analyze';
+      '$apiBaseUrl/analysis/$sessionId/re-analyze';
+
   static String legalChunkById(String chunkId) =>
-      '$API_BASE_URL/legal-chunks/$chunkId';
+      '$apiBaseUrl/legal-chunks/$chunkId';
 
   // --- Chat ---
   static String clauseChat(String sessionId, String clauseId) =>
-      '$API_BASE_URL/analysis/$sessionId/clauses/$clauseId/chat';
+      '$apiBaseUrl/analysis/$sessionId/clauses/$clauseId/chat';
 
   static String clauseMessages(String sessionId, String clauseId) =>
-      '$API_BASE_URL/analysis/$sessionId/clauses/$clauseId/messages';
+      '$apiBaseUrl/analysis/$sessionId/clauses/$clauseId/messages';
 }
