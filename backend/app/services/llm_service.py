@@ -18,9 +18,15 @@ import urllib.request
 from pydantic import ValidationError
 
 from app.core.config import settings
-from app.rag.prompts import SYSTEM_PHAN_TICH, nhac_sua_khuon, tao_prompt_phan_tich
+from app.rag.prompts import (
+    SYSTEM_CHAT,
+    SYSTEM_PHAN_TICH,
+    nhac_sua_khuon,
+    tao_prompt_chat,
+    tao_prompt_phan_tich,
+)
 from app.rag.types import LegalContextItem
-from app.schemas.llm import LLMClauseOutput
+from app.schemas.llm import LLMChatOutput, LLMClauseOutput
 
 logger = logging.getLogger(__name__)
 
@@ -114,14 +120,14 @@ def _goi_http(system: str, user: str) -> str:
         raise LLMUnavailableError(f"Phản hồi LLM không đúng định dạng nhà cung cấp: {loi}") from loi
 
 
-def _doc_json(text: str) -> LLMClauseOutput:
-    """Bóc ```json ... ``` nếu LLM lỡ bọc markdown, rồi validate đúng khuôn A.1."""
+def _doc_json(text: str, model=LLMClauseOutput):
+    """Bóc ```json ... ``` nếu LLM lỡ bọc markdown, rồi validate đúng khuôn Phụ lục A."""
     s = text.strip()
     if s.startswith("```"):
         s = s.removeprefix("```").removeprefix("json").removesuffix("```").strip()
     if not s.startswith("{") and "{" in s and "}" in s:
         s = s[s.index("{") : s.rindex("}") + 1]  # LLM lỡ viết câu dẫn trước/sau JSON → lấy phần object
-    return LLMClauseOutput.model_validate_json(s)
+    return model.model_validate_json(s)
 
 
 def danh_gia_dieu_khoan(clause: str, legal_context: list[LegalContextItem]) -> LLMClauseOutput:
@@ -140,3 +146,28 @@ def danh_gia_dieu_khoan(clause: str, legal_context: list[LegalContextItem]) -> L
             loi_truoc = str(loi)[:500]
             logger.warning("LLM trả sai khuôn (lần %d): %s", lan, loi_truoc)
     raise LLMUnavailableError(f"LLM trả sai khuôn JSON 2 lần liên tiếp: {loi_truoc}")
+
+
+def tra_loi_chat(
+    clause: str,
+    previous_analysis: dict | None,
+    recent_chat: list[dict],
+    legal_context: list[LegalContextItem],
+    question: str,
+) -> LLMChatOutput:
+    """Hỏi đáp theo điều khoản (Phụ lục A.2). Trả về câu trả lời ĐÃ đúng khuôn
+    (chưa kiểm chứng source_id — việc đó của chat_service, giống citation_service bên phân tích).
+    Lỗi → LLMUnavailableError."""
+    user = tao_prompt_chat(clause, previous_analysis, recent_chat, legal_context, question)
+    loi_truoc = None
+    for lan in (1, 2):
+        noi_dung = user if loi_truoc is None else user + nhac_sua_khuon(loi_truoc)
+        bat_dau = time.perf_counter()
+        tra_loi = _goi_http(SYSTEM_CHAT, noi_dung)
+        logger.info("LLM chat lần %d: %.2f giây", lan, time.perf_counter() - bat_dau)
+        try:
+            return _doc_json(tra_loi, LLMChatOutput)
+        except (ValidationError, ValueError) as loi:
+            loi_truoc = str(loi)[:500]
+            logger.warning("LLM chat trả sai khuôn (lần %d): %s", lan, loi_truoc)
+    raise LLMUnavailableError(f"LLM chat trả sai khuôn JSON 2 lần liên tiếp: {loi_truoc}")

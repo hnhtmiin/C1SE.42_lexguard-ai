@@ -109,3 +109,25 @@ class DieuKhoan(BaseModel):
 
     clause_no: int | None = None  # số "Điều 3" người dùng thấy; None nếu hợp đồng không đánh số
     content: str = Field(min_length=1)
+
+
+# ---------- 4. Câu trả lời thô của LLM cho chat (Phụ lục A.2) ----------
+
+ChatAnswerStatus = Literal["ANSWERED", "INSUFFICIENT_EVIDENCE", "OUT_OF_SCOPE"]
+
+
+class LLMChatOutput(BaseModel):
+    """Khuôn LLM bắt buộc trả về khi hỏi đáp theo điều khoản (API_CONTRACT Phụ lục A.2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    answer_status: ChatAnswerStatus
+    answer: str
+    citations: list[LLMCitation] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _kiem_rang_buoc(self) -> "LLMChatOutput":
+        # Ràng buộc Phụ lục A.2: INSUFFICIENT_EVIDENCE và OUT_OF_SCOPE phải có citations rỗng.
+        if self.answer_status != "ANSWERED" and self.citations:
+            raise ValueError("INSUFFICIENT_EVIDENCE/OUT_OF_SCOPE thì citations phải rỗng")
+        return self

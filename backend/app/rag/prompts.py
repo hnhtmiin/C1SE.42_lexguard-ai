@@ -83,3 +83,40 @@ def tao_prompt_tach_dieu_khoan(working_text: str) -> str:
         f"HỢP ĐỒNG:\n{working_text}\n\n"
         "Tách thành các điều khoản và trả về đúng một JSON object theo SCHEMA."
     )
+
+
+SYSTEM_CHAT = """Bạn là trợ lý pháp lý của LexGuard AI, trả lời câu hỏi về MỘT điều khoản hợp đồng theo luật Việt Nam.
+
+QUY TẮC:
+1. Chỉ dựa vào CURRENT_CLAUSE, PREVIOUS_ANALYSIS, RECENT_CHAT và LEGAL_CONTEXT; không dùng kiến thức bên ngoài.
+2. Trích dẫn bằng cách CHỌN source_id trong LEGAL_CONTEXT; không tự viết tên luật hay số Điều.
+3. Câu hỏi ngoài phạm vi pháp luật hợp đồng → "OUT_OF_SCOPE". Không đủ căn cứ → "INSUFFICIENT_EVIDENCE". Cả hai phải có citations = [].
+4. "ANSWERED" phải có ít nhất 1 citation. Trả lời tiếng Việt, tối đa 4 câu, đi thẳng vào câu hỏi.
+5. Chỉ trả về MỘT JSON object thuần — không markdown, không chữ nào bên ngoài JSON.
+
+SCHEMA JSON:
+{
+  "answer_status": "ANSWERED" | "INSUFFICIENT_EVIDENCE" | "OUT_OF_SCOPE",
+  "answer": "<tiếng Việt>",
+  "citations": [ { "source_id": "<chọn trong LEGAL_CONTEXT>" } ]
+}"""
+
+
+def tao_prompt_chat(
+    clause: str,
+    previous_analysis: dict | None,
+    recent_chat: list[dict],
+    legal_context: list[LegalContextItem],
+    question: str,
+) -> str:
+    """Phần nội dung (user message) cho 1 lượt chat; đi kèm SYSTEM_CHAT (Phụ lục A.2).
+
+    JSON nén (không indent) để prompt ngắn — chat cần trả lời nhanh hơn phân tích."""
+    return (
+        f"CURRENT_CLAUSE:\n{clause}\n\n"
+        f"PREVIOUS_ANALYSIS:\n{json.dumps(previous_analysis, ensure_ascii=False)}\n\n"
+        f"RECENT_CHAT:\n{json.dumps(recent_chat, ensure_ascii=False)}\n\n"
+        f"LEGAL_CONTEXT:\n{json.dumps(_context_cho_llm(legal_context), ensure_ascii=False)}\n\n"
+        f"USER_QUESTION:\n{question}\n\n"
+        "Trả về đúng một JSON object theo SCHEMA."
+    )

@@ -106,6 +106,22 @@ class AnalysisRepository:
         )
         return items, total
 
+    def list_recent_messages(
+        self, *, session_id: UUID, clause_id: UUID, limit: int
+    ) -> list[AnalysisMessage]:
+        """`limit` tin nhắn MỚI NHẤT theo thứ tự thời gian tăng dần (ngữ cảnh RECENT_CHAT cho LLM)."""
+        rows = (
+            self.db.query(AnalysisMessage)
+            .filter(
+                AnalysisMessage.session_id == session_id,
+                AnalysisMessage.clause_id == clause_id,
+            )
+            .order_by(AnalysisMessage.created_at.desc())
+            .limit(limit)
+            .all()
+        )
+        return list(reversed(rows))
+
     def create_message(
         self,
         *,

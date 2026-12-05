@@ -8,19 +8,13 @@ from app.core.errors import AppError
 from app.models.analysis import MessageRole, SessionStatus
 from app.repositories.analysis_repository import AnalysisRepository
 from app.schemas.analysis import ChatMessageOut, ChatMessagesPageOut, ChatReplyOut, CitationOut
+from app.services import llm_service, rag_service
+from app.services.llm_service import LLMUnavailableError
 
-# ---------------------------------------------------------------------------
-# TRẢ LỜI MOCK — dùng tạm khi CHƯA nối LLM/RAG thật.
-# Khi nào llm_service + rag_service hoàn thành thì bỏ 2 hằng này và gọi LLM.
-# Quy ước test:
-#   • Hỏi nội dung LIÊN QUAN điều khoản/luật  -> trả MOCK_LEGAL_ANSWER
-#   • Hỏi KHÔNG liên quan luật                -> trả MOCK_OUT_OF_SCOPE_ANSWER
-# ---------------------------------------------------------------------------
-MOCK_LEGAL_ANSWER = (
-    "Đây là câu trả lời mẫu (dữ liệu AI đang được giả lập): câu hỏi của bạn "
-    "liên quan đến điều khoản đang rà soát và quy định pháp luật liên quan."
-)
-MOCK_OUT_OF_SCOPE_ANSWER = "Câu hỏi của bạn không liên quan đến luật."
+
+def _gia_tri(x):
+    """Enum → giá trị chuỗi; giá trị thường giữ nguyên (dùng cho ngữ cảnh gửi LLM)."""
+    return x.value if hasattr(x, "value") else x
 
 
 class ChatService:
@@ -66,8 +60,8 @@ class ChatService:
         user_id: UUID,
         message: str,
     ) -> ChatReplyOut:
-        self._validate_session(session_id, user_id)
-        self._validate_clause(session_id, clause_id)
+        session = self._validate_session(session_id, user_id)
+        clause = self._validate_clause(session_id, clause_id)
 
         remaining_before = self._remaining_questions(session_id, clause_id)
         if remaining_before <= 0:
@@ -77,35 +71,70 @@ class ChatService:
                 message="Bạn đã dùng hết số câu hỏi của phiên này.",
             )
 
+        question = message.strip()
+
+        # Flow GraphRAG giống luồng phân tích (ai_analysis): tìm luật → LLM → kiểm chứng source_id
+        # (Phụ lục A.2 + A.5).
+        try:
+            legal_context = rag_service.lay_legal_context(question, session.contract_type)
+        except ValueError:  # contract_type lạ → coi như không có căn cứ, không làm hỏng chat
+            legal_context = []
+
+        recent_chat = [
+            {"role": _gia_tri(m.role), "content": m.content}
+            for m in self.repo.list_recent_messages(
+                session_id=session_id, clause_id=clause_id, limit=4
+            )
+        ]
+        previous_analysis = {
+            "assessment_status": _gia_tri(clause.assessment_status),
+            "risk_level": _gia_tri(clause.risk_level),
+            "is_violation": clause.is_violation,
+            "reason": clause.reason,
+        }
+
+        if not legal_context:
+            # Không đủ căn cứ trong kho → không gọi LLM (đỡ tốn tiền, giống ai_analysis)
+            answer_status = "INSUFFICIENT_EVIDENCE"
+            answer = "Không đủ căn cứ trong kho luật để trả lời câu hỏi này."
+            citation_ids: list[str] = []
+        else:
+            try:
+                output = llm_service.tra_loi_chat(
+                    clause.content, previous_analysis, recent_chat, legal_context, question
+                )
+            except LLMUnavailableError as loi:
+                raise AppError(
+                    status_code=503,
+                    code=loi.code,
+                    message="Dịch vụ AI tạm thời không khả dụng, vui lòng thử lại sau.",
+                ) from loi
+            # Phụ lục A.5: bỏ source_id không có trong legal_context (LLM bịa), bỏ trùng
+            theo_ma = {d.source_id for d in legal_context}
+            hop_le: list[str] = []
+            da_co: set[str] = set()
+            for c in output.citations:
+                if c.source_id in theo_ma and c.source_id not in da_co:
+                    da_co.add(c.source_id)
+                    hop_le.append(c.source_id)
+            answer = output.answer
+            if output.answer_status == "ANSWERED" and not hop_le:
+                # A.5 bước 4: không còn trích dẫn hợp lệ → INSUFFICIENT_EVIDENCE
+                answer_status = "INSUFFICIENT_EVIDENCE"
+                citation_ids = []
+            elif output.answer_status == "ANSWERED":
+                answer_status = "ANSWERED"
+                citation_ids = hop_le
+            else:  # INSUFFICIENT_EVIDENCE / OUT_OF_SCOPE → citations rỗng (ràng buộc A.2)
+                answer_status = output.answer_status
+                citation_ids = []
+
         self.repo.create_message(
             session_id=session_id,
             clause_id=clause_id,
             role=MessageRole.user,
-            content=message.strip(),
+            content=question,
         )
-
-        clause_citations = self.repo.list_clause_citations(clause_id)
-        valid_citations = [c for c in clause_citations if c.legal_chunk_id is not None]
-
-        answer_status: str
-        answer: str
-        citation_ids: list[str]
-
-        if self._is_out_of_scope(message):
-            # Nhánh 2 — câu hỏi KHÔNG liên quan luật: từ chối rõ ràng.
-            answer_status = "OUT_OF_SCOPE"
-            answer = MOCK_OUT_OF_SCOPE_ANSWER
-            citation_ids = []
-        elif not valid_citations:
-            # Liên quan nhưng phiên không có trích dẫn để dựa vào.
-            answer_status = "INSUFFICIENT_EVIDENCE"
-            answer = "Không đủ căn cứ trong kho luật để trả lời câu hỏi này."
-            citation_ids = []
-        else:
-            # Nhánh 1 — câu hỏi LIÊN QUAN điều khoản/luật: trả câu mẫu.
-            answer_status = "ANSWERED"
-            answer = MOCK_LEGAL_ANSWER
-            citation_ids = [str(c.legal_chunk_id) for c in valid_citations[:2]]
 
         assistant = self.repo.create_message(
             session_id=session_id,
@@ -192,26 +221,3 @@ class ChatService:
             citations=citations,
             created_at=msg.created_at,
         )
-
-    @staticmethod
-    def _is_out_of_scope(message: str) -> bool:
-        """Phân loại thô (mock): câu hỏi có chứa từ khóa ngoài phạm vi
-        rà soát hợp đồng lao động/thuê nhà hay không.
-
-        Khi nối LLM thật, bước này sẽ được thay bằng phân loại IN_SCOPE/
-        OUT_OF_SCOPE trong prompt (API Contract mục 4B.1).
-        """
-        text = message.lower()
-        out_scope_terms = (
-            "ly hôn",
-            "ly dị",
-            "hôn nhân",
-            "hình sự",
-            "thuế",
-            "đất đai",
-            "bất động sản",
-            "thừa kế",
-            "ma túy",
-            "đánh nhau",
-        )
-        return any(term in text for term in out_scope_terms)

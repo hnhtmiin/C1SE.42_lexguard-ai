@@ -170,10 +170,47 @@ def test_04_reset_password_edge_cases(client, clean_test_user, db_session):
     assert resp_used.json()["error"]["code"] == "RESET_TOKEN_INVALID"
 
 
-def test_05_chat_business_rules(client, clean_test_user, db_session):
+def test_05_chat_business_rules(client, clean_test_user, db_session, monkeypatch):
     user, _ = clean_test_user
     token = create_access_token(subject=str(user.id), extra_claims={"role": user.role.value})
     auth_header = {"Authorization": f"Bearer {token}"}
+
+    # Giả lập RAG + LLM để test nhanh không gọi dịch vụ thật (quy tắc AGENTS.md)
+    from app.rag.types import LegalContextItem
+    from app.schemas.llm import LLMChatOutput, LLMCitation
+    from app.services import llm_service, rag_service
+
+    # source_id phải là chunk có thật trong DB vì citation trong response được làm giàu từ legal_chunks
+    chunk_id = db_session.execute(text("SELECT id FROM legal_chunks LIMIT 1")).scalar()
+    if chunk_id is None:
+        pytest.skip("Chưa nạp kho luật (legal_chunks rỗng) — chạy data/scripts/load_laws.py")
+    fake_ctx = [
+        LegalContextItem(
+            source_id=str(chunk_id),
+            law="Bộ luật Lao động 2019",
+            law_type="labor",
+            article="Điều 25",
+            title="Thử việc",
+            content="Thời gian thử việc không quá 180 ngày đối với công việc của người quản lý doanh nghiệp.",
+            retrieval_method="vector",
+            score=0.81,
+        )
+    ]
+    monkeypatch.setattr(rag_service, "lay_legal_context", lambda question, contract_type: fake_ctx)
+
+    def fake_chat(clause, previous_analysis, recent_chat, legal_context, question):
+        if "ly hôn" in question:
+            return LLMChatOutput(
+                answer_status="OUT_OF_SCOPE",
+                answer="Câu hỏi của bạn không liên quan đến luật.",
+            )
+        return LLMChatOutput(
+            answer_status="ANSWERED",
+            answer="Thử việc 30 ngày là phù hợp quy định.",
+            citations=[LLMCitation(source_id=fake_ctx[0].source_id)],
+        )
+
+    monkeypatch.setattr(llm_service, "tra_loi_chat", fake_chat)
 
     # Tạo session đã hoàn thành
     session_id = uuid.uuid4()
@@ -206,7 +243,7 @@ def test_05_chat_business_rules(client, clean_test_user, db_session):
     assert data["items"] == []
     assert data["remaining_questions"] == 20
 
-    # 2. Gửi câu hỏi in-scope -> nhận mock câu trả lời
+    # 2. Gửi câu hỏi in-scope -> LLM giả trả ANSWERED kèm citation đã kiểm chứng
     send_resp = client.post(
         f"/api/analysis/{session_id}/clauses/{clause_id}/chat",
         json={"message": "Thời gian thử việc này có đúng quy định không?"},
@@ -215,16 +252,20 @@ def test_05_chat_business_rules(client, clean_test_user, db_session):
     assert send_resp.status_code == 200
     chat_reply = send_resp.json()
     assert chat_reply["remaining_questions"] == 19
-    assert chat_reply["answer_status"] in ["ANSWERED", "INSUFFICIENT_EVIDENCE"]
+    assert chat_reply["answer_status"] == "ANSWERED"
+    assert len(chat_reply["citations"]) == 1
+    assert chat_reply["citations"][0]["legal_chunk_id"] == str(chunk_id)
 
-    # 3. Gửi câu hỏi out-of-scope
+    # 3. Gửi câu hỏi out-of-scope -> OUT_OF_SCOPE, citations rỗng
     out_resp = client.post(
         f"/api/analysis/{session_id}/clauses/{clause_id}/chat",
         json={"message": "Tôi muốn ly hôn thì chia tài sản thế nào?"},
         headers=auth_header
     )
     assert out_resp.status_code == 200
-    assert out_resp.json()["answer_status"] == "OUT_OF_SCOPE"
+    out_body = out_resp.json()
+    assert out_body["answer_status"] == "OUT_OF_SCOPE"
+    assert out_body["citations"] == []
 
     # 4. Khi API tải thất bại (clause không tồn tại) -> 404 NOT_FOUND
     fake_clause_id = uuid.uuid4()
@@ -341,3 +382,4 @@ def test_06_re_analyze_updates_history_without_duplicates(client, clean_test_use
     db_session.execute(text("DELETE FROM analysis_clauses WHERE session_id = :s"), {"s": session_id})
     db_session.execute(text("DELETE FROM analysis_sessions WHERE id = :s"), {"s": session_id})
     db_session.commit()
+
