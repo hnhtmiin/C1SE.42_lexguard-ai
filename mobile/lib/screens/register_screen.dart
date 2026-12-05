@@ -245,7 +245,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         AutofillHints.newPassword,
                       ],
                       decoration: InputDecoration(
-                        hintText: '••••••••',
+                        hintText: 'Enter your password',
                         suffixIcon: IconButton(
                           icon: Icon(
                             _obscurePassword
@@ -288,7 +288,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       controller: _confirmPasswordController,
                       obscureText: _obscureConfirmPassword,
                       decoration: InputDecoration(
-                        hintText: '••••••••',
+                        hintText: 'Re-enter your password',
                         suffixIcon: IconButton(
                           icon: Icon(
                             _obscureConfirmPassword
