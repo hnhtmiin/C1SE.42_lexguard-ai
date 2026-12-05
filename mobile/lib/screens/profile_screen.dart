@@ -5,6 +5,7 @@ import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import 'login_screen.dart';
 import 'personal_info_screen.dart';
+import 'change_password_screen.dart';
 import 'terms_screen.dart';
 import 'privacy_screen.dart';
 
@@ -279,11 +280,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _buildMenuCard(
                       icon: Icons.lock_outline,
                       title: 'Đổi mật khẩu',
-                      onTap: () {
-                        _showActionDialog(
-                          'Đổi mật khẩu',
-                          'Chức năng đang được kết nối.',
-                        );
+                      onTap: () async {
+                        final navigator = Navigator.of(context);
+                        final messenger = ScaffoldMessenger.of(context);
+
+                        try {
+                          final user = await _authService.getCurrentUser();
+
+                          navigator.push(
+                            MaterialPageRoute(
+                              builder: (_) => ChangePasswordScreen(
+                                role: user.role,
+                                accessToken: ApiClient.accessToken,
+                              ),
+                            ),
+                          );
+                        } on ApiException catch (e) {
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Không mở được đổi mật khẩu: ${e.message}',
+                              ),
+                            ),
+                          );
+                        }
                       },
                     ),
 
