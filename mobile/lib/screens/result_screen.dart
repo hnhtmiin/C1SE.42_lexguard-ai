@@ -160,9 +160,36 @@ class ResultScreen extends StatelessWidget {
               },
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => _goHome(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1B2D4E),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                child: const Text('Return to home page'),
+              ),
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  void _goHome(BuildContext context) {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      // Về thẳng trang chủ, bỏ các màn trung gian của phiên phân tích.
+      navigator.popUntil((route) => route.isFirst);
+    } else {
+      navigator.pushNamedAndRemoveUntil('/home', (route) => false);
+    }
   }
 
   Widget _summaryCard(String label, int value, Color color) {
