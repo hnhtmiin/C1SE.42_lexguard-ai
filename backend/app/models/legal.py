@@ -5,7 +5,7 @@ quan hệ dẫn chiếu nằm trong Neo4j (node Article). Cả hai liên kết n
 """
 import enum
 
-from sqlalchemy import Column, Date, ForeignKey, Index, String, Text
+from sqlalchemy import Boolean, Column, Date, ForeignKey, Index, String, Text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
@@ -51,3 +51,16 @@ class LegalChunk(Base):
     # liên kết ngược về dòng này qua cột id.
 
     __table_args__ = (Index("idx_chunks_article", "legal_document_id", "article_number"),)
+
+    
+    is_active = Column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default="true",
+    )
+
+    law_title_snapshot = Column(
+        String(255),
+        nullable=True,
+    )

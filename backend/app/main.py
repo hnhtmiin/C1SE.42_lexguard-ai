@@ -22,16 +22,31 @@ app = FastAPI(
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(_: Request, exc: HTTPException):
+    """Return a consistent error response without discarding details."""
+
     detail = exc.detail
 
-    if isinstance(detail, dict) and "code" in detail and "message" in detail:
+    if isinstance(detail, dict):
+        code = detail.get("code", "HTTP_ERROR")
+        message = detail.get("message", "An error occurred.")
+
+        # Preserve additional fields such as errors and warnings.
+        details = {
+            key: value
+            for key, value in detail.items()
+            if key not in {"code", "message"}
+        }
+
+        if "details" in details and len(details) == 1:
+            details = details["details"]
+
         return JSONResponse(
             status_code=exc.status_code,
             content={
                 "error": {
-                    "code": detail["code"],
-                    "message": detail["message"],
-                    "details": {},
+                    "code": code,
+                    "message": message,
+                    "details": details,
                 }
             },
         )
@@ -120,10 +135,14 @@ app.include_router(
 
 # ---------- PERSONAL HISTORY ----------
 
-app.include_router(history.router, prefix="/api/history", tags=["History"])
+app.include_router(
+    history.router,
+    prefix="/api/history",
+    tags=["History"],
+)
 
 
-# ---------- ADMIN STATISTICS ----------
+# ---------- ADMIN ----------
 
 app.include_router(
     admin.router,

@@ -1,126 +1,108 @@
-"""Đọc file JSON luật đã có cấu trúc (data/laws/*.json) và nạp vào PostgreSQL
-(legal_documents + legal_chunks). Chạy lại nhiều lần KHÔNG nhân đôi dữ liệu (idempotent).
 
-chunk_id TẤT ĐỊNH (task C1): mã mỗi Điều = uuid5(số hiệu luật | số Điều) — xem app/rag/chunk_id.py.
-Nạp lại thì CẬP NHẬT Điều đã có (giữ nguyên mã), THÊM Điều mới, chỉ XOÁ Điều không còn trong JSON.
-→ FAISS chỉ dựng lại khi nội dung đổi; Neo4j và nhãn đánh giá không bị trỏ vào mã chết.
+"""Load a structured legal JSON file into PostgreSQL.
 
-Cách chạy:
+The persistence logic is shared with Admin Legal Corpus management.
+Legacy documents with random IDs are cleaned up by this CLI only.
+
+Usage:
     cd backend
-    venv\\Scripts\\activate
-    python ..\\data\\scripts\\load_laws.py                          (mặc định: labor_code_2019.json)
-    python ..\\data\\scripts\\load_laws.py ..\\data\\laws\\ten_file_khac.json
+    python ../data/scripts/load_laws.py
+    python ../data/scripts/load_laws.py ../data/laws/ten_file_khac.json
 """
+
 import os
 import sys
-from datetime import date
 from pathlib import Path
 
-# Console Windows mặc định dùng bảng mã cp1252, không in được tiếng Việt có dấu
-# (từng gặp lỗi y hệt với alembic.ini) -> ép stdout sang UTF-8 trước khi in gì cả.
+# Ensure UTF-8 output on Windows consoles.
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-# Script này nằm NGOÀI thư mục backend/, nhưng cần import package "app" ở trong đó.
-# Nếu chạy trực tiếp mà không xử lý, Python sẽ báo "ModuleNotFoundError: No module named 'app'"
-# (giống lỗi đã gặp với lệnh `alembic` trước đây) — nên tự thêm backend/ vào sys.path.
+# This script is located outside backend/.
+# Add backend/ to sys.path so that package "app" can be imported.
 _BACKEND_DIR = Path(__file__).resolve().parents[2] / "backend"
+
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
-# app.core.config đọc file ".env" theo ĐƯỜNG DẪN TƯƠNG ĐỐI với thư mục đang đứng (cwd).
-# Nếu script được chạy từ thư mục khác backend/, sẽ không tìm thấy .env -> lỗi thiếu DATABASE_URL.
-# Chủ động đổi cwd về backend/ để luôn tìm đúng .env, bất kể gọi script từ đâu.
+# Ensure the backend .env file is loaded regardless of the caller's cwd.
 os.chdir(_BACKEND_DIR)
 
-import json  # noqa: E402  (import sau khi đã chỉnh sys.path, để chắc chắn "app" import được)
-
-from sqlalchemy.dialects.postgresql import insert  # noqa: E402
+import json  # noqa: E402
 
 from app.core.database import SessionLocal  # noqa: E402
-from app.models.legal import LawType, LegalChunk, LegalDocument  # noqa: E402
-from app.rag.chunk_id import ma_dieu, ma_van_ban, phan_loai_thay_doi  # noqa: E402
+from app.models.legal import LegalDocument  # noqa: E402
+from app.rag.chunk_id import ma_van_ban  # noqa: E402
+from app.services.legal_corpus_persistence_service import (
+    persist_legal_corpus,
+)
 
 
 def load_laws(json_path: Path) -> dict[str, int]:
-    """Nạp 1 file luật. Trả về số Điều {them, cap_nhat, khong_doi, xoa} để in và để kiểm tra."""
-    with open(json_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+    """Load one legal JSON file and return persistence statistics."""
+
+    with open(json_path, "r", encoding="utf-8") as file:
+        data = json.load(file)
 
     version = data["version"]
-    doc_id = ma_van_ban(version)
-
-    so_dieu = [art["article_number"] for art in data["articles"]]
-    trung = sorted({x for x in so_dieu if so_dieu.count(x) > 1})
-    if trung:
-        raise ValueError(f"{json_path.name}: article_number bị trùng {trung} — chunk_id sẽ đè lên nhau")
-
-    # Dữ liệu mới từ JSON: {chunk_id: (chapter, article_number, title, content)}
-    moi = {
-        str(ma_dieu(version, art["article_number"])): (
-            art.get("chapter"), art["article_number"], art.get("title"), art["content"]
-        )
-        for art in data["articles"]
-    }
+    document_id = ma_van_ban(version)
 
     db = SessionLocal()
+
     try:
-        # --- Chuyển đổi 1 lần: bản ghi cũ cùng version nhưng mang mã NGẪU NHIÊN (trước C1) → xoá ---
-        # CASCADE xoá luôn chunk con; clause_citations.legal_chunk_id là ON DELETE SET NULL nên không chặn.
-        so_cu = (
+        # Legacy migration:
+        # Remove old documents that have the same version but random IDs.
+        # This cleanup is intentionally kept in the CLI and is not performed
+        # by the shared persistence service.
+        old_count = (
             db.query(LegalDocument)
-            .filter(LegalDocument.version == version, LegalDocument.id != doc_id)
+            .filter(
+                LegalDocument.version == version,
+                LegalDocument.id != document_id,
+            )
             .delete(synchronize_session=False)
         )
-        if so_cu:
-            print(f"Chuyển sang chunk_id tất định: xoá {so_cu} legal_documents mang mã ngẫu nhiên cũ (version='{version}').")
 
-        # --- Upsert bộ luật (mã cố định) ---
-        thong_tin_luat = dict(
-            title=data["title"],
-            law_type=LawType(data["law_type"]),
-            version=version,
-            effective_date=date.fromisoformat(data["effective_date"]) if data.get("effective_date") else None,
-            source=data.get("source"),
-        )
-        db.execute(
-            insert(LegalDocument)
-            .values(id=doc_id, **thong_tin_luat)
-            .on_conflict_do_update(index_elements=[LegalDocument.id], set_=thong_tin_luat)
-        )
-
-        # --- So với các Điều đang có của bộ luật này ---
-        hien_co = {
-            str(c.id): (c.chapter, c.article_number, c.title, c.content)
-            for c in db.query(LegalChunk).filter(LegalChunk.legal_document_id == doc_id)
-        }
-        them, cap_nhat, khong_doi, xoa = phan_loai_thay_doi(hien_co, moi)
-
-        # --- Upsert chỉ những Điều thêm mới / có thay đổi ---
-        for chunk_id in them + cap_nhat:
-            chapter, article_number, title, content = moi[chunk_id]
-            cot = dict(chapter=chapter, article_number=article_number, title=title, content=content)
-            db.execute(
-                insert(LegalChunk)
-                .values(id=chunk_id, legal_document_id=doc_id, **cot)
-                .on_conflict_do_update(index_elements=[LegalChunk.id], set_=cot)
+        if old_count:
+            print(
+                f"Chuyen doi chunk_id: da xoa {old_count} legal_documents "
+                f"co ID ngau nhien (version='{version}')."
             )
 
-        # --- Xoá Điều không còn trong JSON ---
-        if xoa:
-            db.query(LegalChunk).filter(LegalChunk.id.in_(xoa)).delete(synchronize_session=False)
+            # Use deterministic document ID to choose Add or Replace.
+            existing_document = (
+                db.query(LegalDocument)
+                .filter(LegalDocument.id == document_id)
+                .one_or_none()
+            )
 
+            mode = "replace" if existing_document is not None else "add"
+
+            # Replace removes chunks absent from JSON, preserving CLI behavior.
+            result = persist_legal_corpus(
+                db,
+                data,
+                mode=mode,
+            )
         db.commit()
-        ket_qua = {"them": len(them), "cap_nhat": len(cap_nhat), "khong_doi": len(khong_doi), "xoa": len(xoa)}
+
+        total_articles = len(data["articles"])
+
         print(
-            f"{data['title']} ({version}): thêm {ket_qua['them']}, cập nhật {ket_qua['cap_nhat']}, "
-            f"không đổi {ket_qua['khong_doi']}, xoá {ket_qua['xoa']} — tổng {len(moi)} Điều"
+            f"{data['title']} ({version}): "
+            f"them {result['them']}, "
+            f"cap nhat {result['cap_nhat']}, "
+            f"khong doi {result['khong_doi']}, "
+            f"xoa {result['xoa']} "
+            f"-- tong {total_articles} dieu"
         )
-        return ket_qua
+
+        return result
 
     except Exception:
         db.rollback()
         raise
+
     finally:
         db.close()
 
@@ -129,5 +111,10 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         target = Path(sys.argv[1]).resolve()
     else:
-        target = Path(__file__).resolve().parents[1] / "laws" / "labor_code_2019.json"
+        target = (
+            Path(__file__).resolve().parents[1]
+            / "laws"
+            / "labor_code_2019.json"
+        )
+
     load_laws(target)

@@ -4,6 +4,9 @@
 from math import ceil
 
 from app.repositories.legal_repository import LegalRepository
+from app.services.legal_corpus_persistence_service import (
+    persist_legal_corpus,
+)
 
 
 def get_summary(db):
@@ -89,3 +92,37 @@ def get_document_chunks(
         "total": total,
         "total_pages": ceil(total / page_size) if total else 0,
     }
+
+
+def save_legal_document(
+    db,
+    document_data: dict,
+    *,
+    mode: str,
+):
+    """Save extracted legal data to PostgreSQL only.
+
+    The persistence service handles Add/Replace and citation history.
+    This function owns the transaction.
+    No FAISS or Neo4j operations are performed.
+    """
+
+    try:
+        counts = persist_legal_corpus(
+            db,
+            document_data,
+            mode=mode,
+        )
+
+        db.commit()
+
+        return {
+            "success": True,
+            "mode": mode,
+            "version": document_data["version"],
+            **counts,
+        }
+
+    except Exception:
+        db.rollback()
+        raise

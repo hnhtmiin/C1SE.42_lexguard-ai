@@ -2,9 +2,10 @@
 """Pydantic schemas for Admin Legal Corpus management."""
 
 from datetime import date
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class AdminLegalSummaryOut(BaseModel):
@@ -47,3 +48,41 @@ class AdminLegalChunkListOut(BaseModel):
     page_size: int
     total: int
     total_pages: int
+
+
+class AdminLegalPreviewArticleOut(BaseModel):
+    chapter: str | None = None
+    article_number: str
+    title: str
+    content: str
+
+
+class AdminLegalPreviewCountsOut(BaseModel):
+    them: int = 0
+    cap_nhat: int = 0
+    khong_doi: int = 0
+    xoa: int = 0
+
+
+class AdminLegalPreviewOut(BaseModel):
+    filename: str
+    file_type: str
+
+    title: str
+    law_type: str
+    version: str
+    effective_date: date | None = None
+    source: str | None = None
+
+    total_articles: int
+    total_chunks: int
+
+    articles: list[AdminLegalPreviewArticleOut]
+
+    warnings: list[str] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+
+    version_exists: bool
+    suggested_action: Literal["add", "replace"]
+
+    changes: AdminLegalPreviewCountsOut

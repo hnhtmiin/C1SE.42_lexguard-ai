@@ -1,164 +1,329 @@
-"""Dựng knowledge graph trong Neo4j: tạo node Article/Chapter/LegalDocument và quan hệ REFERENCES/PART_OF. Có đối chiếu PostgreSQL trước khi tạo quan hệ."""
+
+"""Build the Neo4j knowledge graph from active PostgreSQL legal chunks."""
+
 import re
+from typing import Any
 
 from app.core.database import SessionLocal
 from app.models.legal import LegalChunk, LegalDocument
 from app.rag.entity_extractor import extract_entities
 from app.rag.graph_search import _get_driver
 
-def lay_so_dieu(article_number: str) -> int:
-    return int(re.search(r"\d+", article_number).group())
 
-PATTERN_CHUONG = re.compile(r"Chương\s+([IVXLC]+)")
+def lay_so_dieu(article_number: str) -> int:
+    """Extract the integer part of an article number."""
+    match = re.search(r"\d+", article_number)
+    if not match:
+        raise ValueError(f"Invalid article_number: {article_number!r}")
+    return int(match.group())
+
+
+def _so_dieu_tham_chieu(article_number: str) -> int | None:
+    """
+    Return a reference number only when the article number is unambiguous.
+
+    Examples:
+        '2'       -> 2
+        'Điều 2'  -> 2
+        '2a'      -> None
+        '2b'      -> None
+    """
+    match = re.fullmatch(
+        r"\s*(?:Điều\s*)?(\d+)\s*",
+        article_number,
+        flags=re.IGNORECASE,
+    )
+    return int(match.group(1)) if match else None
+
+
+PATTERN_CHUONG = re.compile(r"Chương\s+([IVXLC]+)", re.IGNORECASE)
+
 
 def so_la_ma(chapter: str) -> str:
-    """'Chương III' → 'III' (spec GRAPHRAG 2.2). Không khớp thì giữ nguyên."""
-    m = PATTERN_CHUONG.search(chapter)
-    return m.group(1) if m else chapter
+    """Extract the Roman numeral from a chapter title."""
+    match = PATTERN_CHUONG.search(chapter)
+    return match.group(1) if match else chapter
+
+
+def _build_graph_transaction(
+    tx: Any,
+    documents: list[dict[str, Any]],
+    chunks: list[dict[str, Any]],
+    so_dieu_to_chunk: dict[str, dict[int, str]],
+    ten_luat_theo_doc: dict[str, str],
+) -> dict[str, int]:
+    """Rebuild the graph atomically inside one Neo4j transaction."""
+
+    # Remove old relationships first. If any later operation fails,
+    # Neo4j rolls back these deletions together with the rest.
+    tx.run(
+        """
+        MATCH ()-[r]->()
+        WHERE type(r) IN ['REFERENCES', 'PART_OF', 'CONTAINS']
+        DELETE r
+        """
+    ).consume()
+
+    # Create/update LegalDocument nodes.
+    for doc in documents:
+        tx.run(
+            """
+            MERGE (d:LegalDocument {doc_id: $doc_id})
+            SET d.title = $title,
+                d.law_type = $law_type,
+                d.version = $version
+            """,
+            **doc,
+        ).consume()
+
+    # Create/update Article nodes.
+    for chunk in chunks:
+        tx.run(
+            """
+            MERGE (a:Article {chunk_id: $chunk_id})
+            SET a.doc_id = $doc_id,
+                a.article_number = $article_number,
+                a.article_no = $article_no,
+                a.title = $title
+            """,
+            chunk_id=chunk["chunk_id"],
+            doc_id=chunk["doc_id"],
+            article_number=chunk["article_number"],
+            article_no=chunk["article_no"],
+            title=chunk["title"],
+        ).consume()
+
+    # Remove Article nodes that no longer exist in active PostgreSQL data.
+    tx.run(
+        """
+        MATCH (a:Article)
+        WHERE NOT a.chunk_id IN $ids
+        DETACH DELETE a
+        """,
+        ids=[chunk["chunk_id"] for chunk in chunks],
+    ).consume()
+
+    # Remove LegalDocument nodes that no longer exist in PostgreSQL.
+    tx.run(
+        """
+        MATCH (d:LegalDocument)
+        WHERE NOT d.doc_id IN $ids
+        DETACH DELETE d
+        """,
+        ids=[doc["doc_id"] for doc in documents],
+    ).consume()
+
+    # Rebuild Chapter nodes and their relationships.
+    so_chunk_co_chuong = 0
+
+    for chunk in chunks:
+        chapter = chunk["chapter"]
+        if not chapter:
+            continue
+
+        so_chunk_co_chuong += 1
+
+        tx.run(
+            """
+            MERGE (c:Chapter {doc_id: $doc_id, number: $number})
+            SET c.title = $title
+            WITH c
+            MATCH (a:Article {chunk_id: $chunk_id})
+            MERGE (a)-[:PART_OF]->(c)
+            WITH c
+            MATCH (d:LegalDocument {doc_id: $doc_id})
+            MERGE (d)-[:CONTAINS]->(c)
+            """,
+            doc_id=chunk["doc_id"],
+            number=so_la_ma(chapter),
+            title=chapter,
+            chunk_id=chunk["chunk_id"],
+        ).consume()
+
+    # Remove chapters that no longer contain active articles.
+    tx.run(
+        """
+        MATCH (c:Chapter)
+        WHERE NOT (:Article)-[:PART_OF]->(c)
+        DETACH DELETE c
+        """
+    ).consume()
+
+    # Rebuild REFERENCES using only active chunks.
+    so_references_tao = 0
+    so_khong_ton_tai = 0
+
+    for chunk in chunks:
+        so_noi = chunk["article_no"]
+        doc_key = chunk["doc_id"]
+        doc_map = so_dieu_to_chunk.get(doc_key, {})
+
+        numbers = extract_entities(
+            chunk["content"],
+            so_noi,
+            ten_luat=ten_luat_theo_doc.get(doc_key, ""),
+        )
+
+        for so in numbers:
+            dich_chunk_id = doc_map.get(so)
+
+            if dich_chunk_id is None:
+                so_khong_ton_tai += 1
+                continue
+
+            tx.run(
+                """
+                MATCH (nguon:Article {chunk_id: $nguon_id})
+                MATCH (dich:Article {chunk_id: $dich_id})
+                MERGE (nguon)-[:REFERENCES]->(dich)
+                """,
+                nguon_id=chunk["chunk_id"],
+                dich_id=dich_chunk_id,
+            ).consume()
+
+            so_references_tao += 1
+
+    return {
+        "documents": len(documents),
+        "articles": len(chunks),
+        "chapters": so_chunk_co_chuong,
+        "references": so_references_tao,
+        "missing_references": so_khong_ton_tai,
+    }
+
 
 def build_graph() -> None:
-    # ===== Bước 0: đọc PostgreSQL =====
+    """Build the Neo4j graph from current active legal chunks."""
+
     db = SessionLocal()
+
     try:
-        documents = db.query(LegalDocument).all()
-        chunks = db.query(LegalChunk).all()
+        documents_db = db.query(LegalDocument).all()
+
+        chunks_db = (
+            db.query(LegalChunk)
+            .filter(LegalChunk.is_active.is_(True))
+            .all()
+        )
+
+        # Convert ORM objects to plain data before closing the DB session.
+        documents = [
+            {
+                "doc_id": str(doc.id),
+                "title": doc.title,
+                "law_type": (
+                    doc.law_type.value
+                    if hasattr(doc.law_type, "value")
+                    else doc.law_type
+                ),
+                "version": doc.version,
+            }
+            for doc in documents_db
+        ]
+
+        chunks = [
+            {
+                "chunk_id": str(chunk.id),
+                "doc_id": str(chunk.legal_document_id),
+                "article_number": chunk.article_number,
+                "article_no": lay_so_dieu(chunk.article_number),
+                "title": chunk.title,
+                "content": chunk.content,
+                "chapter": chunk.chapter,
+            }
+            for chunk in chunks_db
+        ]
+
     finally:
         db.close()
 
-    # Map đối chiếu cho bước 3: {doc_id -> {article_no -> chunk_id}}
+    # Build an unambiguous map for integer article references.
+    # Suffixed article numbers such as 2a and 2b are not mapped to 2.
     so_dieu_to_chunk: dict[str, dict[int, str]] = {}
+
     for chunk in chunks:
-        doc_key = str(chunk.legal_document_id)
-        if doc_key not in so_dieu_to_chunk:
-            so_dieu_to_chunk[doc_key] = {}
-        so_dieu_to_chunk[doc_key][lay_so_dieu(chunk.article_number)] = str(chunk.id)
+        so_dieu = _so_dieu_tham_chieu(chunk["article_number"])
+        if so_dieu is None:
+            continue
 
-    # Tên luật theo doc_id — để phân biệt "của Bộ luật này" / tên đầy đủ với dẫn chiếu luật khác
-    ten_luat_theo_doc = {str(d.id): d.title for d in documents}
+        doc_key = chunk["doc_id"]
+        doc_map = so_dieu_to_chunk.setdefault(doc_key, {})
 
-    print(f"Đã đọc {len(chunks)} chunks, {len(documents)} legal_documents từ PostgreSQL")
+        if so_dieu in doc_map:
+            raise ValueError(
+                "Duplicate numeric article number in active chunks: "
+                f"document={doc_key}, article={so_dieu}"
+            )
 
- # ===== Bước 1: tạo node =====
+        doc_map[so_dieu] = chunk["chunk_id"]
+
+    ten_luat_theo_doc = {
+        doc["doc_id"]: doc["title"]
+        for doc in documents
+    }
+
+    print(
+        f"Read {len(chunks)} active chunks and "
+        f"{len(documents)} legal documents from PostgreSQL"
+    )
+
+    # All graph modifications happen in one transaction.
     with _get_driver().session() as neo:
-        # Nội dung/chương có thể đã đổi → dựng lại quan hệ từ đầu
-        neo.run(
-            "MATCH ()-[r]->() WHERE type(r) IN ['REFERENCES','PART_OF','CONTAINS'] DELETE r"
-        ).consume()
+        stats = neo.execute_write(
+            _build_graph_transaction,
+            documents,
+            chunks,
+            so_dieu_to_chunk,
+            ten_luat_theo_doc,
+        )
 
-        # Node LegalDocument (1 dòng)
-        for doc in documents:
-            neo.run(
-                """
-                MERGE (d:LegalDocument {doc_id: $doc_id})
-                SET d.title    = $title,
-                    d.law_type = $law_type,
-                    d.version  = $version
-                RETURN d.doc_id
-                """,
-                doc_id=str(doc.id),
-                title=doc.title,
-                law_type=doc.law_type.value if hasattr(doc.law_type, "value") else doc.law_type,
-                version=doc.version,
-            ).consume()
-        print(f"Tạo {len(documents)} node :LegalDocument")
-
-        # Node Article (45 dòng)
-        for chunk in chunks:
-            neo.run(
-                """
-                MERGE (a:Article {chunk_id: $chunk_id})
-                SET a.doc_id         = $doc_id,
-                    a.article_number = $article_number,
-                    a.article_no     = $article_no,
-                    a.title          = $title
-                RETURN a.chunk_id
-                """,
-                chunk_id=str(chunk.id),
-                doc_id=str(chunk.legal_document_id),
-                article_number=chunk.article_number,
-                article_no=lay_so_dieu(chunk.article_number),
-                title=chunk.title,
-            ).consume()
-        print(f"Tạo {len(chunks)} node :Article")
-
-        # ===== Bước 2: dọn node mồ côi (đã xoá khỏi PostgreSQL) =====
-        neo.run(
-            "MATCH (a:Article) WHERE NOT a.chunk_id IN $ids DETACH DELETE a",
-            ids=[str(c.id) for c in chunks],
-        ).consume()
-        neo.run(
-            "MATCH (d:LegalDocument) WHERE NOT d.doc_id IN $ids DETACH DELETE d",
-            ids=[str(d.id) for d in documents],
-        ).consume()
-
-        # Chapter + PART_OF + CONTAINS (bước 2)
-        so_chunk_co_chuong = 0
-        for chunk in chunks:
-            if not chunk.chapter:
-                continue
-            so_chunk_co_chuong += 1
-            neo.run(
-                """
-                MERGE (c:Chapter {doc_id: $doc_id, number: $number})
-                WITH c
-                SET c.title = $title
-                WITH c
-                MATCH (a:Article {chunk_id: $chunk_id})
-                MERGE (a)-[:PART_OF]->(c)
-                WITH c
-                MATCH (d:LegalDocument {doc_id: $doc_id})
-                MERGE (d)-[:CONTAINS]->(c)
-                """,
-                doc_id=str(chunk.legal_document_id),
-                number=so_la_ma(chunk.chapter),
-                title=chunk.chapter,
-                chunk_id=str(chunk.id),
-            ).consume()
-        print(f"Tạo PART_OF/CONTAINS cho {so_chunk_co_chuong} chunks (chapter không rỗng)")
-
-        # Chapter không còn Điều nào → mồ côi
-        neo.run(
-            "MATCH (c:Chapter) WHERE NOT (:Article)-[:PART_OF]->(c) DETACH DELETE c"
-        ).consume()
-
-        # ===== Bước 3 — REFERENCES =====
-        so_references_tao = 0
-        so_khong_ton_tai = 0
-        for chunk in chunks:
-            so_noi = lay_so_dieu(chunk.article_number)
-            doc_key = str(chunk.legal_document_id)
-            doc_map = so_dieu_to_chunk.get(doc_key, {})
-            numbers = extract_entities(chunk.content, so_noi, ten_luat=ten_luat_theo_doc.get(doc_key, ""))
-
-            for so in numbers:
-                dich_chunk_id = doc_map.get(so)
-                if dich_chunk_id is None:
-                    so_khong_ton_tai += 1
-                    print(f"  Điều {so_noi} nhắc đến Điều {so} — không có trong kho, bỏ qua")
-                    continue
-                neo.run(
-                    """
-                    MATCH (nguon:Article {chunk_id: $nguon_id})
-                    MATCH (dich:Article  {chunk_id: $dich_id})
-                    MERGE (nguon)-[:REFERENCES]->(dich)
-                    """,
-                    nguon_id=str(chunk.id),
-                    dich_id=dich_chunk_id,
-                ).consume()
-                so_references_tao += 1
-                print(f"  Tạo: Điều {so_noi} → Điều {so}")
-        print(f"Tạo {so_references_tao} quan hệ REFERENCES, {so_khong_ton_tai} lần bỏ qua (không trong kho)")
-
-    # ===== Kiểm tra cuối: đếm node/quan hệ thật trong Neo4j =====
+    # Verify the committed graph.
     with _get_driver().session() as neo:
-        so_article = neo.run("MATCH (a:Article) RETURN count(a)").single()["count(a)"]
-        so_chapter = neo.run("MATCH (c:Chapter) RETURN count(c)").single()["count(c)"]
-        so_doc = neo.run("MATCH (d:LegalDocument) RETURN count(d)").single()["count(d)"]
-        so_part_of = neo.run("MATCH ()-[:PART_OF]->() RETURN count(*)").single()["count(*)"]
-        so_contains = neo.run("MATCH ()-[:CONTAINS]->() RETURN count(*)").single()["count(*)"]
-        so_references = neo.run("MATCH ()-[:REFERENCES]->() RETURN count(*)").single()["count(*)"]
-    print(f"Neo4j: {so_doc} LegalDocument, {so_chapter} Chapter, {so_article} Article")
-    print(f"Quan hệ: {so_contains} CONTAINS, {so_part_of} PART_OF, {so_references} REFERENCES")
+        so_article = neo.run(
+            "MATCH (a:Article) RETURN count(a) AS total"
+        ).single()["total"]
+
+        so_chapter = neo.run(
+            "MATCH (c:Chapter) RETURN count(c) AS total"
+        ).single()["total"]
+
+        so_doc = neo.run(
+            "MATCH (d:LegalDocument) RETURN count(d) AS total"
+        ).single()["total"]
+
+        so_part_of = neo.run(
+            "MATCH ()-[:PART_OF]->() RETURN count(*) AS total"
+        ).single()["total"]
+
+        so_contains = neo.run(
+            "MATCH ()-[:CONTAINS]->() RETURN count(*) AS total"
+        ).single()["total"]
+
+        so_references = neo.run(
+            "MATCH ()-[:REFERENCES]->() RETURN count(*) AS total"
+        ).single()["total"]
+
+    print(
+        f"Built {stats['documents']} LegalDocument nodes, "
+        f"{stats['articles']} Article nodes"
+    )
+    print(
+        f"Processed {stats['chapters']} chapter relationships and "
+        f"{stats['references']} REFERENCES"
+    )
+    print(
+        f"Skipped {stats['missing_references']} references "
+        "whose target article is not in the active corpus"
+    )
+    print(
+        f"Neo4j verification: {so_doc} LegalDocument, "
+        f"{so_chapter} Chapter, {so_article} Article"
+    )
+    print(
+        f"Relationships: {so_contains} CONTAINS, "
+        f"{so_part_of} PART_OF, {so_references} REFERENCES"
+    )
+
 
 if __name__ == "__main__":
     build_graph()

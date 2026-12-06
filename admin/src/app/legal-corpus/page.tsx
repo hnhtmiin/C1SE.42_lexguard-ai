@@ -55,10 +55,81 @@ interface LegalChunkResponse {
   total_pages: number;
 }
 
+interface PreviewArticle {
+  chapter: string | null;
+  article_number: string;
+  title: string;
+  content: string;
+}
+
+interface PreviewChanges {
+  them: number;
+  cap_nhat: number;
+  khong_doi: number;
+  xoa: number;
+}
+
+interface LegalPreview {
+  filename: string;
+  file_type: string;
+  title: string;
+  law_type: string;
+  version: string;
+  effective_date: string | null;
+  source: string | null;
+  total_articles: number;
+  total_chunks: number;
+  articles: PreviewArticle[];
+  warnings: string[];
+  errors: string[];
+  version_exists: boolean;
+  suggested_action: "add" | "replace";
+  changes: PreviewChanges;
+}
+
+interface SaveResult {
+  success?: boolean;
+  mode?: string;
+  version?: string;
+  them?: number;
+  cap_nhat?: number;
+  khong_doi?: number;
+  xoa?: number;
+  [key: string]: unknown;
+}
+
+async function handleApiError(
+  response: Response,
+  fallback: string
+): Promise<void> {
+  if (response.status === 401) {
+    throw new Error("Your session has expired. Please log in again.");
+  }
+
+  if (response.status === 403) {
+    throw new Error("Administrator permission is required.");
+  }
+
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const detail = result?.detail;
+    const message =
+      result?.error?.message ||
+      (typeof detail === "string"
+        ? detail
+        : detail
+          ? JSON.stringify(detail)
+          : fallback);
+
+    throw new Error(message);
+  }
+}
+
 export default function LegalCorpusPage() {
+  // Existing document list
   const [summary, setSummary] = useState<LegalSummary | null>(null);
   const [data, setData] = useState<LegalDocumentResponse | null>(null);
-
   const [loading, setLoading] = useState(true);
   const [summaryError, setSummaryError] = useState("");
   const [error, setError] = useState("");
@@ -68,44 +139,34 @@ export default function LegalCorpusPage() {
   const [lawType, setLawType] = useState("");
   const [page, setPage] = useState(1);
 
+  // Existing document details
   const [selectedDocument, setSelectedDocument] =
     useState<LegalDocument | null>(null);
   const [chunkData, setChunkData] =
     useState<LegalChunkResponse | null>(null);
-
   const [chunkSearchInput, setChunkSearchInput] = useState("");
   const [chunkSearch, setChunkSearch] = useState("");
   const [chunkPage, setChunkPage] = useState(1);
-
   const [chunkLoading, setChunkLoading] = useState(false);
   const [chunkError, setChunkError] = useState("");
 
+  // Upload and preview
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadTitle, setUploadTitle] = useState("");
+  const [uploadLawType, setUploadLawType] = useState("labor");
+  const [uploadVersion, setUploadVersion] = useState("");
+  const [uploadEffectiveDate, setUploadEffectiveDate] = useState("");
+  const [uploadSource, setUploadSource] = useState("");
+
+  const [preview, setPreview] = useState<LegalPreview | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+  const [saveLoading, setSaveLoading] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [saveSuccess, setSaveSuccess] = useState<SaveResult | null>(null);
+
   const getToken = () =>
     sessionStorage.getItem("lexguard_admin_access_token");
-
-  const handleApiError = async (response: Response, fallback: string) => {
-    if (response.status === 401) {
-      throw new Error("Your session has expired. Please log in again.");
-    }
-
-    if (response.status === 403) {
-      throw new Error("Administrator permission is required.");
-    }
-
-    if (response.status === 404) {
-      throw new Error("The requested resource was not found.");
-    }
-
-    if (!response.ok) {
-      const result = await response.json().catch(() => null);
-
-      throw new Error(
-        result?.error?.message ||
-          result?.detail ||
-          fallback
-      );
-    }
-  };
 
   const fetchSummary = useCallback(async () => {
     const token = getToken();
@@ -128,13 +189,18 @@ export default function LegalCorpusPage() {
         }
       );
 
-      await handleApiError(response, "Failed to load legal corpus statistics.");
+      await handleApiError(
+        response,
+        "Failed to load legal corpus statistics."
+      );
 
       const result: LegalSummary = await response.json();
       setSummary(result);
     } catch (err) {
       setSummaryError(
-        err instanceof Error ? err.message : "An unexpected error occurred."
+        err instanceof Error
+          ? err.message
+          : "An unexpected error occurred."
       );
     }
   }, []);
@@ -176,7 +242,9 @@ export default function LegalCorpusPage() {
       setData(result);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "An unexpected error occurred."
+        err instanceof Error
+          ? err.message
+          : "An unexpected error occurred."
       );
     } finally {
       setLoading(false);
@@ -223,7 +291,9 @@ export default function LegalCorpusPage() {
       setChunkData(result);
     } catch (err) {
       setChunkError(
-        err instanceof Error ? err.message : "An unexpected error occurred."
+        err instanceof Error
+          ? err.message
+          : "An unexpected error occurred."
       );
     } finally {
       setChunkLoading(false);
@@ -241,6 +311,145 @@ export default function LegalCorpusPage() {
   useEffect(() => {
     fetchChunks();
   }, [fetchChunks]);
+
+  // Preview must be repeated whenever upload metadata changes.
+  function invalidatePreview() {
+    setPreview(null);
+    setPreviewError("");
+    setSaveError("");
+    setSaveSuccess(null);
+  }
+
+  function updateUploadFile(file: File | null) {
+    setUploadFile(file);
+    invalidatePreview();
+
+    if (file && !uploadTitle.trim()) {
+      setUploadTitle(file.name.replace(/\.[^.]+$/, ""));
+    }
+  }
+
+  async function handlePreview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!uploadFile) {
+      setPreviewError("Please select a PDF, DOCX, or TXT file.");
+      return;
+    }
+
+    const token = getToken();
+
+    if (!token) {
+      setPreviewError("Authentication required. Please log in again.");
+      return;
+    }
+
+    setPreviewLoading(true);
+    setPreviewError("");
+    setSaveError("");
+    setSaveSuccess(null);
+    setPreview(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", uploadFile);
+      formData.append("title", uploadTitle.trim());
+      formData.append("law_type", uploadLawType);
+      formData.append("version", uploadVersion.trim());
+
+      if (uploadEffectiveDate) {
+        formData.append("effective_date", uploadEffectiveDate);
+      }
+
+      if (uploadSource.trim()) {
+        formData.append("source", uploadSource.trim());
+      }
+
+      const response = await fetch(
+        `${API_URL}/admin/legal-corpus/preview`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        }
+      );
+
+      await handleApiError(response, "Failed to preview legal document.");
+
+      const result: LegalPreview = await response.json();
+      setPreview(result);
+    } catch (err) {
+      setPreviewError(
+        err instanceof Error
+          ? err.message
+          : "An unexpected error occurred."
+      );
+    } finally {
+      setPreviewLoading(false);
+    }
+  }
+
+  async function handleSave() {
+    if (!preview || !uploadFile) return;
+
+    const token = getToken();
+
+    if (!token) {
+      setSaveError("Authentication required. Please log in again.");
+      return;
+    }
+
+    setSaveLoading(true);
+    setSaveError("");
+    setSaveSuccess(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", uploadFile);
+      formData.append("title", uploadTitle.trim());
+      formData.append("law_type", uploadLawType);
+      formData.append("version", uploadVersion.trim());
+      formData.append("mode", preview.suggested_action);
+
+      if (uploadEffectiveDate) {
+        formData.append("effective_date", uploadEffectiveDate);
+      }
+
+      if (uploadSource.trim()) {
+        formData.append("source", uploadSource.trim());
+      }
+
+      const response = await fetch(
+        `${API_URL}/admin/legal-corpus/save`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        }
+      );
+
+      await handleApiError(response, "Failed to save legal document.");
+
+      const result: SaveResult = await response.json();
+      setSaveSuccess(result);
+      setPreview(null);
+
+      // Refresh the existing list and statistics after successful save.
+      await Promise.all([fetchSummary(), fetchDocuments()]);
+    } catch (err) {
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : "An unexpected error occurred."
+      );
+    } finally {
+      setSaveLoading(false);
+    }
+  }
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -325,7 +534,9 @@ export default function LegalCorpusPage() {
     border: "1px solid #D8D8D8",
     borderRadius: "8px",
     background: "#FFFFFF",
-  } as const;
+    width: "100%",
+    boxSizing: "border-box" as const,
+  };
 
   const secondaryButtonStyle = {
     padding: "10px 16px",
@@ -344,6 +555,12 @@ export default function LegalCorpusPage() {
     cursor: "pointer",
   } as const;
 
+  const messageStyle = {
+    padding: "14px",
+    marginBottom: "16px",
+    borderRadius: "8px",
+  } as const;
+
   return (
     <AdminLayout>
       <div className="dashboard-page">
@@ -352,8 +569,8 @@ export default function LegalCorpusPage() {
             <p className="section-eyebrow">MANAGEMENT</p>
             <h2>Legal Corpus Management</h2>
             <p>
-              Browse legal documents and review the articles used by the
-              LexGuard legal knowledge base.
+              Upload, preview, add, and replace legal documents.
+              Review the legal documents currently stored in PostgreSQL.
             </p>
           </div>
         </section>
@@ -361,9 +578,7 @@ export default function LegalCorpusPage() {
         {summaryError && (
           <div
             style={{
-              padding: "14px",
-              marginBottom: "16px",
-              borderRadius: "8px",
+              ...messageStyle,
               background: "#FEECEC",
               color: "#B42318",
             }}
@@ -372,8 +587,7 @@ export default function LegalCorpusPage() {
           </div>
         )}
 
-        {/* SUMMARY CARDS */}
-
+        {/* SUMMARY */}
         <section
           style={{
             display: "flex",
@@ -411,8 +625,442 @@ export default function LegalCorpusPage() {
           </div>
         </section>
 
-        {/* DOCUMENT DETAILS */}
+        {/* UPLOAD AND PREVIEW */}
+        {!selectedDocument && (
+          <section
+            className="dashboard-panel"
+            style={{ padding: "24px", marginBottom: "24px" }}
+          >
+            <div style={{ marginBottom: "20px" }}>
+              <h3>Upload Legal Document</h3>
+              <p style={{ color: "#6B6B6B", marginTop: "6px" }}>
+                Select a PDF, DOCX, or TXT file. Preview the changes
+                before saving them.
+              </p>
+            </div>
 
+            <form onSubmit={handlePreview}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                  gap: "16px",
+                }}
+              >
+                <label>
+                  <span style={{ ...labelStyle, display: "block" }}>
+                    Document title *
+                  </span>
+                  <input
+                    required
+                    maxLength={255}
+                    value={uploadTitle}
+                    onChange={(event) => {
+                      setUploadTitle(event.target.value);
+                      invalidatePreview();
+                    }}
+                    placeholder="Enter legal document title"
+                    style={inputStyle}
+                  />
+                </label>
+
+                <label>
+                  <span style={{ ...labelStyle, display: "block" }}>
+                    Law type *
+                  </span>
+                  <select
+                    required
+                    value={uploadLawType}
+                    onChange={(event) => {
+                      setUploadLawType(event.target.value);
+                      invalidatePreview();
+                    }}
+                    style={inputStyle}
+                  >
+                    <option value="labor">Labor Law</option>
+                    <option value="civil">Civil Law</option>
+                  </select>
+                </label>
+
+                <label>
+                  <span style={{ ...labelStyle, display: "block" }}>
+                    Version *
+                  </span>
+                  <input
+                    required
+                    maxLength={50}
+                    value={uploadVersion}
+                    onChange={(event) => {
+                      setUploadVersion(event.target.value);
+                      invalidatePreview();
+                    }}
+                    placeholder="Example: 45/2019/QH14"
+                    style={inputStyle}
+                  />
+                </label>
+
+                <label>
+                  <span style={{ ...labelStyle, display: "block" }}>
+                    Effective date
+                  </span>
+                  <input
+                    type="date"
+                    value={uploadEffectiveDate}
+                    onChange={(event) => {
+                      setUploadEffectiveDate(event.target.value);
+                      invalidatePreview();
+                    }}
+                    style={inputStyle}
+                  />
+                </label>
+
+                <label>
+                  <span style={{ ...labelStyle, display: "block" }}>
+                    Source
+                  </span>
+                  <input
+                    maxLength={255}
+                    value={uploadSource}
+                    onChange={(event) => {
+                      setUploadSource(event.target.value);
+                      invalidatePreview();
+                    }}
+                    placeholder="Document source"
+                    style={inputStyle}
+                  />
+                </label>
+
+                <label>
+                  <span style={{ ...labelStyle, display: "block" }}>
+                    Legal document file *
+                  </span>
+                  <input
+                    required
+                    type="file"
+                    accept=".pdf,.docx,.txt"
+                    onChange={(event) =>
+                      updateUploadFile(event.target.files?.[0] ?? null)
+                    }
+                    style={inputStyle}
+                  />
+                </label>
+              </div>
+
+              {uploadFile && (
+                <p
+                  style={{
+                    marginTop: "12px",
+                    color: "#475467",
+                    fontSize: "13px",
+                  }}
+                >
+                  Selected: {uploadFile.name} (
+                  {(uploadFile.size / 1024 / 1024).toFixed(2)} MB)
+                </p>
+              )}
+
+              {previewError && (
+                <div
+                  style={{
+                    ...messageStyle,
+                    marginTop: "16px",
+                    background: "#FEECEC",
+                    color: "#B42318",
+                  }}
+                >
+                  {previewError}
+                </div>
+              )}
+
+              <div style={{ marginTop: "18px" }}>
+                <button
+                  type="submit"
+                  disabled={previewLoading || saveLoading}
+                  style={{
+                    ...primaryButtonStyle,
+                    opacity: previewLoading || saveLoading ? 0.6 : 1,
+                  }}
+                >
+                  {previewLoading ? "Generating preview..." : "Preview"}
+                </button>
+              </div>
+            </form>
+
+            {/* PREVIEW RESULT */}
+            {preview && (
+              <div
+                style={{
+                  marginTop: "28px",
+                  paddingTop: "24px",
+                  borderTop: "1px solid #EEEEEE",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "12px",
+                    flexWrap: "wrap",
+                    marginBottom: "18px",
+                  }}
+                >
+                  <div>
+                    <h3>Preview Result</h3>
+                    <p style={{ color: "#6B6B6B", marginTop: "6px" }}>
+                      {preview.filename} · {preview.file_type.toUpperCase()}
+                    </p>
+                  </div>
+
+                  <span
+                    style={{
+                      padding: "7px 12px",
+                      borderRadius: "20px",
+                      background:
+                        preview.suggested_action === "replace"
+                          ? "#FFF4E5"
+                          : "#ECFDF3",
+                      color:
+                        preview.suggested_action === "replace"
+                          ? "#B54708"
+                          : "#027A48",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {preview.suggested_action.toUpperCase()} SUGGESTED
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                    gap: "12px",
+                    marginBottom: "20px",
+                  }}
+                >
+                  <div style={cardStyle}>
+                    <p style={labelStyle}>Articles found</p>
+                    <p style={valueStyle}>{preview.total_articles}</p>
+                  </div>
+                  <div style={cardStyle}>
+                    <p style={labelStyle}>Chunks found</p>
+                    <p style={valueStyle}>{preview.total_chunks}</p>
+                  </div>
+                  <div style={cardStyle}>
+                    <p style={labelStyle}>Version exists</p>
+                    <p style={{ ...valueStyle, fontSize: "20px" }}>
+                      {preview.version_exists ? "Yes" : "No"}
+                    </p>
+                  </div>
+                </div>
+
+                <h4 style={{ marginBottom: "12px" }}>
+                  Change Summary
+                </h4>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+                    gap: "12px",
+                    marginBottom: "20px",
+                  }}
+                >
+                  {[
+                    ["To add", preview.changes.them],
+                    ["To update", preview.changes.cap_nhat],
+                    ["Unchanged", preview.changes.khong_doi],
+                    ["To delete", preview.changes.xoa],
+                  ].map(([label, count]) => (
+                    <div
+                      key={String(label)}
+                      style={{
+                        padding: "14px",
+                        border: "1px solid #EEEEEE",
+                        borderRadius: "8px",
+                      }}
+                    >
+                      <p style={labelStyle}>{label}</p>
+                      <strong style={{ fontSize: "22px", color: "#14203B" }}>
+                        {count}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+
+                {preview.errors.length > 0 && (
+                  <div
+                    style={{
+                      ...messageStyle,
+                      background: "#FEECEC",
+                      color: "#B42318",
+                    }}
+                  >
+                    <strong>Preview errors</strong>
+                    <ul style={{ paddingLeft: "20px", marginTop: "8px" }}>
+                      {preview.errors.map((item, index) => (
+                        <li key={index}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {preview.warnings.length > 0 && (
+                  <div
+                    style={{
+                      ...messageStyle,
+                      background: "#FFFAEB",
+                      color: "#B54708",
+                    }}
+                  >
+                    <strong>Warnings</strong>
+                    <ul style={{ paddingLeft: "20px", marginTop: "8px" }}>
+                      {preview.warnings.map((item, index) => (
+                        <li key={index}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <h4 style={{ marginBottom: "10px" }}>
+                  Extracted Articles (first 5)
+                </h4>
+
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "10px",
+                    marginBottom: "20px",
+                  }}
+                >
+                  {preview.articles.slice(0, 5).map((article, index) => (
+                    <article
+                      key={`${article.article_number}-${index}`}
+                      style={{
+                        padding: "14px",
+                        border: "1px solid #EEEEEE",
+                        borderRadius: "8px",
+                      }}
+                    >
+                      <strong>
+                        Article {article.article_number}
+                        {article.title ? ` — ${article.title}` : ""}
+                      </strong>
+                      {article.chapter && (
+                        <p
+                          style={{
+                            color: "#6B6B6B",
+                            fontSize: "12px",
+                            marginTop: "5px",
+                          }}
+                        >
+                          {article.chapter}
+                        </p>
+                      )}
+                      <p
+                        style={{
+                          marginTop: "8px",
+                          color: "#475467",
+                          whiteSpace: "pre-wrap",
+                          overflowWrap: "anywhere",
+                          lineHeight: 1.6,
+                        }}
+                      >
+                        {article.content.slice(0, 500)}
+                        {article.content.length > 500 ? "..." : ""}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+
+                {saveError && (
+                  <div
+                    style={{
+                      ...messageStyle,
+                      background: "#FEECEC",
+                      color: "#B42318",
+                    }}
+                  >
+                    {saveError}
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "12px",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    disabled={
+                      saveLoading ||
+                      previewLoading ||
+                      preview.errors.length > 0
+                    }
+                    style={{
+                      ...primaryButtonStyle,
+                      opacity:
+                        saveLoading || preview.errors.length > 0 ? 0.6 : 1,
+                    }}
+                  >
+                    {saveLoading
+                      ? "Saving..."
+                      : `Confirm ${preview.suggested_action.toUpperCase()}`}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={saveLoading}
+                    onClick={() => {
+                      setPreview(null);
+                      setSaveError("");
+                    }}
+                    style={secondaryButtonStyle}
+                  >
+                    Cancel Preview
+                  </button>
+
+                  <span style={{ color: "#6B6B6B", fontSize: "13px" }}>
+                    Saving writes to PostgreSQL only.
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {saveSuccess && (
+              <div
+                style={{
+                  ...messageStyle,
+                  marginTop: "20px",
+                  background: "#ECFDF3",
+                  color: "#027A48",
+                }}
+              >
+                <strong>Legal document saved successfully.</strong>
+                <pre
+                  style={{
+                    marginTop: "10px",
+                    whiteSpace: "pre-wrap",
+                    overflowWrap: "anywhere",
+                    color: "#344054",
+                    fontSize: "12px",
+                  }}
+                >
+                  {JSON.stringify(saveSuccess, null, 2)}
+                </pre>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* DOCUMENT DETAILS */}
         {selectedDocument ? (
           <section
             className="dashboard-panel"
@@ -478,17 +1126,14 @@ export default function LegalCorpusPage() {
                 <p style={labelStyle}>Document Type</p>
                 <strong>{formatLawType(selectedDocument.law_type)}</strong>
               </div>
-
               <div>
                 <p style={labelStyle}>Version</p>
                 <strong>{selectedDocument.version || "Not specified"}</strong>
               </div>
-
               <div>
                 <p style={labelStyle}>Effective Date</p>
                 <strong>{formatDate(selectedDocument.effective_date)}</strong>
               </div>
-
               <div>
                 <p style={labelStyle}>Source</p>
                 <strong>{selectedDocument.source || "Not specified"}</strong>
@@ -533,9 +1178,7 @@ export default function LegalCorpusPage() {
             >
               <input
                 value={chunkSearchInput}
-                onChange={(event) =>
-                  setChunkSearchInput(event.target.value)
-                }
+                onChange={(event) => setChunkSearchInput(event.target.value)}
                 placeholder="Search legal articles..."
                 style={{ ...inputStyle, flex: 1, minWidth: "220px" }}
               />
@@ -560,9 +1203,7 @@ export default function LegalCorpusPage() {
             {chunkError && (
               <div
                 style={{
-                  padding: "14px",
-                  marginBottom: "16px",
-                  borderRadius: "8px",
+                  ...messageStyle,
                   background: "#FEECEC",
                   color: "#B42318",
                 }}
@@ -571,7 +1212,13 @@ export default function LegalCorpusPage() {
               </div>
             )}
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "14px",
+              }}
+            >
               {chunkLoading && !chunkData ? (
                 <p style={{ padding: "30px", textAlign: "center" }}>
                   Loading legal articles...
@@ -586,34 +1233,21 @@ export default function LegalCorpusPage() {
                       padding: "18px",
                     }}
                   >
-                    <div
+                    <p
                       style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "flex-start",
-                        gap: "12px",
-                        flexWrap: "wrap",
-                        marginBottom: "12px",
+                        color: "#C79A3C",
+                        fontSize: "12px",
+                        fontWeight: 700,
+                        marginBottom: "6px",
                       }}
                     >
-                      <div>
-                        <p
-                          style={{
-                            color: "#C79A3C",
-                            fontSize: "12px",
-                            fontWeight: 700,
-                            marginBottom: "6px",
-                          }}
-                        >
-                          {chunk.chapter || "Chapter not specified"}
-                        </p>
+                      {chunk.chapter || "Chapter not specified"}
+                    </p>
 
-                        <h4 style={{ color: "#14203B" }}>
-                          Article {chunk.article_number}
-                          {chunk.title ? ` – ${chunk.title}` : ""}
-                        </h4>
-                      </div>
-                    </div>
+                    <h4 style={{ color: "#14203B" }}>
+                      Article {chunk.article_number}
+                      {chunk.title ? ` — ${chunk.title}` : ""}
+                    </h4>
 
                     <p
                       style={{
@@ -621,6 +1255,7 @@ export default function LegalCorpusPage() {
                         lineHeight: 1.7,
                         whiteSpace: "pre-wrap",
                         overflowWrap: "anywhere",
+                        marginTop: "12px",
                       }}
                     >
                       {chunk.content}
@@ -698,7 +1333,6 @@ export default function LegalCorpusPage() {
           </section>
         ) : (
           /* DOCUMENT LIST */
-
           <section
             className="dashboard-panel"
             style={{ padding: "24px" }}
@@ -748,11 +1382,7 @@ export default function LegalCorpusPage() {
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
                 placeholder="Search by document title or legal content..."
-                style={{
-                  ...inputStyle,
-                  flex: 1,
-                  minWidth: "220px",
-                }}
+                style={{ ...inputStyle, flex: 1, minWidth: "220px" }}
               />
 
               <button type="submit" style={primaryButtonStyle}>
@@ -774,7 +1404,7 @@ export default function LegalCorpusPage() {
                   setLawType(event.target.value);
                   setPage(1);
                 }}
-                style={inputStyle}
+                style={{ ...inputStyle, width: "auto" }}
               >
                 <option value="">All document types</option>
                 <option value="labor">Labor Law</option>
@@ -793,9 +1423,7 @@ export default function LegalCorpusPage() {
             {error && (
               <div
                 style={{
-                  padding: "14px",
-                  marginBottom: "16px",
-                  borderRadius: "8px",
+                  ...messageStyle,
                   background: "#FEECEC",
                   color: "#B42318",
                 }}
@@ -901,7 +1529,12 @@ export default function LegalCorpusPage() {
                           {formatDate(document.effective_date)}
                         </td>
 
-                        <td style={{ padding: "14px 12px", textAlign: "center" }}>
+                        <td
+                          style={{
+                            padding: "14px 12px",
+                            textAlign: "center",
+                          }}
+                        >
                           {document.total_chunks}
                         </td>
 

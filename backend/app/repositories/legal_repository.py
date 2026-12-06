@@ -128,6 +128,48 @@ class LegalRepository:
             .first()
         )
 
+    def get_document_by_version(
+        self,
+        version: str,
+    ) -> LegalDocument | None:
+        """Find one legal document by version.
+
+        Raise an error if duplicate versions exist.
+        """
+
+        documents = (
+            self.db.query(LegalDocument)
+            .filter(LegalDocument.version == version)
+            .order_by(LegalDocument.id.asc())
+            .limit(2)
+            .all()
+        )
+
+        if len(documents) > 1:
+            raise ValueError(
+                f"Phát hiện nhiều văn bản cùng phiên bản {version}. "
+                "Cần kiểm tra dữ liệu PostgreSQL trước khi tiếp tục."
+            )
+
+        return documents[0] if documents else None
+
+    
+    def list_active_chunks(self, document_id: UUID) -> list[LegalChunk]:
+        """Get only current chunks, excluding historical revisions."""
+        return (
+            self.db.query(LegalChunk)
+            .filter(
+                LegalChunk.legal_document_id == document_id,
+                LegalChunk.is_active.is_(True),
+            )
+            .order_by(
+                LegalChunk.article_number.asc(),
+                LegalChunk.id.asc(),
+            )
+            .all()
+        )
+
+
     def list_chunks(
         self,
         *,
@@ -215,7 +257,7 @@ def lay_dieu_theo_ids(ids: Iterable[str]) -> dict[str, DieuLuat]:
 
     return {
         str(chunk.id): DieuLuat(
-            law=doc.title,
+            law=chunk.law_title_snapshot or doc.title,
             law_type=doc.law_type.value,
             article_number=chunk.article_number,
             title=chunk.title,

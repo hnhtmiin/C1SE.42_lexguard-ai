@@ -186,6 +186,7 @@ def build_index(force: bool = False) -> str:
         ket_qua = (
             db.query(LegalChunk.id, LegalDocument.law_type, LegalChunk.content)
             .join(LegalDocument, LegalChunk.legal_document_id == LegalDocument.id)
+            .filter(LegalChunk.is_active.is_(True))
             .all()
         )
     finally:
