@@ -40,7 +40,7 @@ class ContractRepository:
 
         self.db.add(session)
         self.db.flush()
-        HistoryRepository(self.db).add_generated_draft(session)
+        HistoryRepository(self.db).add_draft(session)
         self.db.commit()
         self.db.refresh(session)
 

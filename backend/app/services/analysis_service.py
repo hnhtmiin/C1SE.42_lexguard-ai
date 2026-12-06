@@ -24,6 +24,7 @@ from app.schemas.contract import (
     ContractUploadResponse,
 )
 from app.services.extraction_service import GIOI_HAN_BYTE, UnsupportedFileType, trich_xuat
+from app.services.ocr_service import OCRUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -134,6 +135,13 @@ class AnalysisService:
             text, extraction_method, ocr_confidence = trich_xuat(data, filename)
         except UnsupportedFileType as exc:
             raise AppError(status_code=415, code="UNSUPPORTED_FILE_TYPE", message=str(exc))
+        except OCRUnavailable as exc:
+            logger.warning("Không chạy được OCR trên backend: %s", type(exc.__cause__).__name__)
+            raise AppError(
+                status_code=503,
+                code="LLM_SERVICE_UNAVAILABLE",
+                message="Dịch vụ đọc ảnh trên máy chủ chưa sẵn sàng. Vui lòng thử lại sau.",
+            ) from exc
         except Exception:
             logger.exception("Không trích xuất được nội dung tệp %s", filename)
             raise AppError(

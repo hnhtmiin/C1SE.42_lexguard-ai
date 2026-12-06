@@ -31,6 +31,9 @@ dependencies = [
     # --- Document processing ---
     "python-docx",
     "pymupdf",
+    "Pillow",
+    "pillow-heif",
+    "rawpy",
     "pytesseract",
     "opencv-python",
 

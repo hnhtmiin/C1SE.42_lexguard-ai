@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import '../services/contract_service.dart';
 import '../theme/app_theme.dart';
-import 'create_contract_result_screen.dart';
 
 class CreateContractScreen extends StatefulWidget {
   const CreateContractScreen({
@@ -245,8 +244,7 @@ class _CreateContractScreenState
         }
       }
 
-      final result =
-          await _contractService.generateContract(
+      await _contractService.generateContract(
         templateId: template.id,
         contractType: template.contractType,
         data: data,
@@ -256,14 +254,7 @@ class _CreateContractScreenState
         return;
       }
 
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) =>
-              CreateContractResultScreen(
-            result: result,
-          ),
-        ),
-      );
+      Navigator.of(context).pop(true);
     } on ApiException catch (error) {
       if (!mounted) {
         return;

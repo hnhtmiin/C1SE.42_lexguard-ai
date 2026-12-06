@@ -35,6 +35,10 @@ class UploadScreen extends StatefulWidget {
 }
 
 class _UploadScreenState extends State<UploadScreen> {
+  static const _imageExtensions = {'jpg', 'jpeg', 'png', 'heic', 'heif', 'dng'};
+  static const _documentExtensions = {'pdf', 'docx'};
+  static const _maxUploadBytes = 10 * 1024 * 1024;
+
   String _contractType = 'labor';
 
   final List<UploadItem> _selectedItems = [];
@@ -48,16 +52,8 @@ class _UploadScreenState extends State<UploadScreen> {
     try {
       // Không được lọc theo picked.path: trên Android path luôn null vì trình
       // chọn file trả về Uri "content://". Đọc byte trực tiếp từ file.
-      final files = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: [
-          'pdf',
-          'docx',
-          'jpg',
-          'jpeg',
-          'png',
-        ],
-      );
+      // Android providers may not advertise MIME types for HEIF or DNG.
+      final files = await FilePicker.pickFiles(type: FileType.any);
 
       // Người dùng hủy chọn -> danh sách rỗng.
       if (!mounted || files.isEmpty) {
@@ -65,13 +61,21 @@ class _UploadScreenState extends State<UploadScreen> {
       }
 
       final picked = files.first;
+      final extension = (picked.extension ?? '').toLowerCase();
+      final isImage = _imageExtensions.contains(extension);
+      if (!isImage && !_documentExtensions.contains(extension)) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Chọn tệp PDF, DOCX, JPG, PNG, HEIC, HEIF hoặc DNG.'),
+        ));
+        return;
+      }
       final bytes = await picked.readAsBytes();
 
       if (!mounted) {
         return;
       }
 
-      if (bytes.length > 10 * 1024 * 1024) {
+      if (bytes.length > _maxUploadBytes) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -83,22 +87,13 @@ class _UploadScreenState extends State<UploadScreen> {
         return;
       }
 
-      final extension = (picked.extension ?? '').toLowerCase();
-
-      final isImage = [
-        'jpg',
-        'jpeg',
-        'png',
-      ].contains(extension);
-
       setState(() {
         _selectedItems.add(
           UploadItem(
             bytes: bytes,
             name: picked.name,
             isImage: isImage,
-            fileSize:
-                '${(bytes.length / (1024 * 1024)).toStringAsFixed(1)} MB',
+            fileSize: '${(bytes.length / (1024 * 1024)).toStringAsFixed(1)} MB',
           ),
         );
       });
@@ -116,12 +111,10 @@ class _UploadScreenState extends State<UploadScreen> {
 
   // Mở màn hình CameraScreen để chụp ảnh.
   Future<void> _takePhoto() async {
-    final String? imagePath =
-        await Navigator.push<String>(
+    final String? imagePath = await Navigator.push<String>(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-            const camera_screen.CameraScreen(),
+        builder: (context) => const camera_screen.CameraScreen(),
       ),
     );
 
@@ -129,23 +122,40 @@ class _UploadScreenState extends State<UploadScreen> {
       return;
     }
 
-    final bytes = await File(imagePath).readAsBytes();
+    final photo = File(imagePath);
+    final Uint8List bytes;
+    try {
+      bytes = await photo.readAsBytes();
+    } on FileSystemException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không đọc được ảnh vừa chụp.')),
+        );
+      }
+      return;
+    }
 
     if (!mounted) {
       return;
     }
+    if (bytes.length > _maxUploadBytes) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ảnh vượt quá giới hạn 10 MB.')),
+      );
+      return;
+    }
 
     final int pageNumber =
-        _selectedItems
-                .where((item) => item.isImage)
-                .length +
-            1;
+        _selectedItems.where((item) => item.isImage).length + 1;
 
+    final path = photo.uri.pathSegments.last;
+    final extension = path.split('.').last.toLowerCase();
+    final suffix = _imageExtensions.contains(extension) ? extension : 'jpg';
     setState(() {
       _selectedItems.add(
         UploadItem(
           bytes: bytes,
-          name: 'Page $pageNumber',
+          name: 'Page $pageNumber.$suffix',
           isImage: true,
         ),
       );
@@ -171,8 +181,7 @@ class _UploadScreenState extends State<UploadScreen> {
         );
       }
 
-      // Backend nhận đúng MỘT file cho mỗi phiên (API Contract 3.1).
-      // shortcut: nhiều trang chỉ gửi được hết sau khi OCR (Bước 4) xong.
+      // Mỗi phiên nhận một tệp theo API Contract 3.1.
       final item = _selectedItems.first;
 
       final data = await _apiClient.postMultipart(
@@ -483,7 +492,7 @@ class _UploadScreenState extends State<UploadScreen> {
                             ),
                           ),
                           Text(
-                            'PDF or DOCX',
+                            'PDF, DOCX or image',
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.grey,
@@ -565,8 +574,9 @@ class _UploadScreenState extends State<UploadScreen> {
                                       child: Image.memory(
                                         item.bytes,
                                         fit: BoxFit.cover,
-                                        width:
-                                            double.infinity,
+                                        width: double.infinity,
+                                        errorBuilder: (_, error, stackTrace) =>
+                                            const Center(child: Icon(Icons.image_outlined)),
                                       ),
                                     )
                                   : Container(
@@ -666,7 +676,7 @@ class _UploadScreenState extends State<UploadScreen> {
               ),
               child: const Text(
                 'Max file size 10MB. Supported: '
-                'PDF, DOCX, JPG, PNG.',
+                'PDF, DOCX, JPG, PNG, HEIC, HEIF, DNG.',
                 style: TextStyle(
                   fontSize: 12,
                   color: Color(0xFF8A7968),

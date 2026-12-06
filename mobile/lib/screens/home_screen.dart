@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/history_service.dart';
 import 'create_contract_screen.dart';
+import 'history_detail_screen.dart';
 import 'history_screen.dart';
 import 'profile_screen.dart';
 import 'upload_screen.dart';
@@ -25,7 +27,10 @@ class _HomeScreenState extends State<HomeScreen> {
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          const HomeContentTab(),
+          HomeContentTab(
+            isActive: _currentIndex == 0,
+            onSeeAll: () => _selectTab(1),
+          ),
           HistoryScreen(isActive: _currentIndex == 1),
           const ProfileScreen(),
         ],
@@ -36,11 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
         unselectedItemColor: Colors.grey,
         backgroundColor: Colors.white,
         type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
+        onTap: _selectTab,
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.home_outlined),
@@ -61,12 +62,19 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+
+  void _selectTab(int index) => setState(() => _currentIndex = index);
 }
 
 class HomeContentTab extends StatefulWidget {
   const HomeContentTab({
     super.key,
+    required this.isActive,
+    required this.onSeeAll,
   });
+
+  final bool isActive;
+  final VoidCallback onSeeAll;
 
   @override
   State<HomeContentTab> createState() => _HomeContentTabState();
@@ -74,6 +82,8 @@ class HomeContentTab extends StatefulWidget {
 
 class _HomeContentTabState extends State<HomeContentTab> {
   final AuthService _authService = AuthService();
+  static const _history = HistoryService();
+  late Future<HistoryPage> _recent = _history.list(pageSize: 3);
 
   String _email = 'User';
 
@@ -81,6 +91,61 @@ class _HomeContentTabState extends State<HomeContentTab> {
   void initState() {
     super.initState();
     _loadCurrentUser();
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeContentTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) _refreshRecent();
+  }
+
+  void _refreshRecent() {
+    if (mounted) setState(() => _recent = _history.list(pageSize: 3));
+  }
+
+  Widget _buildRecent() {
+    return FutureBuilder<HistoryPage>(
+      future: _recent,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return TextButton(
+            onPressed: _refreshRecent,
+            child: const Text('Không tải được hồ sơ gần đây. Thử lại'),
+          );
+        }
+        final entries = snapshot.requireData.items;
+        if (entries.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: Text('Chưa có hợp đồng gần đây.')),
+          );
+        }
+        return Column(
+          children: [
+            for (final entry in entries)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: Text(entry.displayName),
+                  subtitle: Text(MaterialLocalizations.of(context)
+                      .formatCompactDate(entry.createdAt.toLocal())),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    await Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => HistoryDetailScreen(entry: entry),
+                    ));
+                    _refreshRecent();
+                  },
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _loadCurrentUser() async {
@@ -215,13 +280,14 @@ class _HomeContentTabState extends State<HomeContentTab> {
                         children: [
                           Expanded(
                             child: GestureDetector(
-                              onTap: () {
-                                Navigator.push(
+                              onTap: () async {
+                                await Navigator.push<void>(
                                   context,
                                   MaterialPageRoute(
                                     builder: (context) => const UploadScreen(),
                                   ),
                                 );
+                                _refreshRecent();
                               },
                               child: _buildActionCard(
                                 icon: Icons.add,
@@ -235,14 +301,20 @@ class _HomeContentTabState extends State<HomeContentTab> {
                           ),
                           Expanded(
                             child: GestureDetector(
-                              onTap: () {
-                                Navigator.push(
+                              onTap: () async {
+                                final created = await Navigator.push<bool>(
                                   context,
                                   MaterialPageRoute(
                                     builder: (context) =>
                                         const CreateContractScreen(),
                                   ),
                                 );
+                                if (created == true && mounted) {
+                                  _refreshRecent();
+                                  ScaffoldMessenger.of(this.context).showSnackBar(
+                                    const SnackBar(content: Text('Đã tạo hợp đồng.')),
+                                  );
+                                }
                               },
                               child: _buildActionCard(
                                 icon: Icons.description_outlined,
@@ -256,31 +328,23 @@ class _HomeContentTabState extends State<HomeContentTab> {
                       const SizedBox(
                         height: 24,
                       ),
-                      const Text(
-                        'Recent',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF151E32),
-                        ),
-                      ),
-                      const SizedBox(
-                        height: 12,
-                      ),
-                      const Center(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            vertical: 40,
-                          ),
-                          child: Text(
-                            'Chưa có hợp đồng gần đây.',
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Recent',
                             style: TextStyle(
-                              color: Colors.grey,
-                              fontSize: 13,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF151E32),
                             ),
                           ),
-                        ),
+                          TextButton(
+                              onPressed: widget.onSeeAll,
+                              child: const Text('See all')),
+                        ],
                       ),
+                      _buildRecent(),
                     ],
                   ),
                 ),

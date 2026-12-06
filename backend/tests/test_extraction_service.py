@@ -1,9 +1,11 @@
 """Test trich_xuat (API Contract 3.1) — thuần, không cần DB/mạng."""
 from io import BytesIO
+from subprocess import CompletedProcess
 
 import pymupdf
 import pytest
 from docx import Document
+from PIL import Image, UnidentifiedImageError
 
 from app.services.extraction_service import UnsupportedFileType, duoi_tep, trich_xuat
 
@@ -56,6 +58,36 @@ def test_duoi_khong_hop_le_thi_bao_loi(ten):
         trich_xuat(b"noi dung", ten)
 
 
-def test_anh_chua_ho_tro_ocr():
-    with pytest.raises(UnsupportedFileType):
+@pytest.mark.parametrize("extension, image_format", [("jpg", "JPEG"), ("png", "PNG")])
+def test_ocr_camera_image(monkeypatch, extension, image_format):
+    def run(command, *, input, **kwargs):
+        assert command[1:3] == ["stdin", "stdout"]
+        with Image.open(BytesIO(input)) as prepared:
+            assert prepared.mode == "L"
+            assert prepared.format == "PNG"
+        return CompletedProcess(command, 0, "Điều 1. Công việc\n".encode())
+
+    monkeypatch.setattr("app.services.ocr_service.subprocess.run", run)
+    photo = BytesIO()
+    Image.new("RGB", (32, 32), "white").save(photo, format=image_format)
+
+    assert trich_xuat(photo.getvalue(), f"chup_anh.{extension}") == (
+        "Điều 1. Công việc", "ocr", None,
+    )
+
+
+def test_corrupt_camera_image_is_a_decode_error():
+    with pytest.raises(UnidentifiedImageError):
         trich_xuat(b"\xff\xd8\xff", "chup_anh.jpg")
+
+
+@pytest.mark.parametrize("extension", ["heic", "heif"])
+def test_ocr_heif_image(monkeypatch, extension):
+    heif = pytest.importorskip("pillow_heif")
+    image = BytesIO()
+    heif.from_pillow(Image.new("RGB", (64, 64), "white")).save(image)
+    monkeypatch.setattr(
+        "app.services.ocr_service.subprocess.run",
+        lambda command, **kwargs: CompletedProcess(command, 0, b"Contract"),
+    )
+    assert trich_xuat(image.getvalue(), f"photo.{extension}") == ("Contract", "ocr", None)

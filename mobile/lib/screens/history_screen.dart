@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../models/history.dart';
 import '../services/api_client.dart';
+import '../services/history_service.dart';
+import 'history_detail_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key, this.isActive = true});
@@ -13,8 +15,7 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
-  static const _api = ApiClient();
-  static const _path = '/api/history';
+  static const _history = HistoryService();
   List<HistoryEntry> _historyList = [];
   Map<String, dynamic> _stats = {};
   bool _isLoading = false;
@@ -40,36 +41,39 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (nextPage && _isLoading) return;
     final request = ++_request;
     final page = nextPage ? _page + 1 : 1;
-    final typeFilter = _selectedFilter == 'All'
-        ? ''
-        : '&contract_type=${_selectedFilter.toLowerCase()}';
+    final contractType =
+        _selectedFilter == 'All' ? null : _selectedFilter.toLowerCase();
     setState(() {
       _isLoading = true;
       _loadFailed = false;
     });
     try {
-      final data = await _api.get('$_path?page=$page$typeFilter');
-      final entries = (data['items'] as List<dynamic>)
-          .cast<Map<String, dynamic>>()
-          .map(HistoryEntry.fromJson);
-      final stats = nextPage ? _stats : await _api.get('$_path/summary');
+      final data = await _history.list(page: page, contractType: contractType);
+      final stats = nextPage ? _stats : await _history.summary();
       if (!mounted || request != _request) return;
       final entriesById = {
         if (nextPage)
           for (final item in _historyList) item.id: item,
-        for (final item in entries) item.id: item,
+        for (final item in data.items) item.id: item,
       };
       setState(() {
         _historyList = entriesById.values.toList();
         _stats = stats;
-        _page = data['page'] as int;
-        _hasMore = _page * (data['page_size'] as int) < (data['total'] as int);
+        _page = data.page;
+        _hasMore = data.hasMore;
       });
     } catch (_) {
       if (mounted && request == _request) setState(() => _loadFailed = true);
     } finally {
       if (mounted && request == _request) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _openEntry(HistoryEntry item) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => HistoryDetailScreen(entry: item)),
+    );
+    if (mounted) await _fetchHistoryData();
   }
 
   Future<void> _editEntry(HistoryEntry item) async {
@@ -96,7 +100,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (!mounted || action == null) return;
 
     try {
-      final path = '$_path/${item.id}';
       if (action == _HistoryAction.rename) {
         var label = item.label ?? '';
         final name = await showDialog<String>(
@@ -120,7 +123,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         );
         if (!mounted || name == null) return;
-        await _api.patch(path, body: {'label': name});
+        await _history.rename(item.id, name);
       } else {
         final confirmed = await showDialog<bool>(
           context: context,
@@ -137,7 +140,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         );
         if (!mounted || confirmed != true) return;
-        await _api.delete(path);
+        await _history.delete(item.id);
       }
       if (mounted) await _fetchHistoryData();
     } on ApiException catch (error) {
@@ -186,7 +189,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 await _editEntry(item);
                 return false;
               },
-              child: _buildContractItemCard(item),
+              child: GestureDetector(
+                onTap: () => _openEntry(item),
+                child: _buildContractItemCard(item),
+              ),
             ),
           if (_hasMore)
             TextButton(

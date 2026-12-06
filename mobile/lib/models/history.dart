@@ -41,6 +41,11 @@ class HistoryEntry {
   final int low;
   final int insufficient;
 
+  String get displayName {
+    final name = label?.trim();
+    return name == null || name.isEmpty ? typeLabel : name;
+  }
+
   String get typeLabel => switch (contractType) {
         'labor' => 'Hợp đồng lao động',
         'lease' => 'Hợp đồng thuê',

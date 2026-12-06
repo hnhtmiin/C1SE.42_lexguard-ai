@@ -11,7 +11,9 @@ import 'change_password_screen.dart';
 enum ForgotPasswordStep { email, otp }
 
 class ForgotPasswordScreen extends StatefulWidget {
-  const ForgotPasswordScreen({super.key});
+  const ForgotPasswordScreen({super.key, this.authService});
+
+  final AuthService? authService;
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
@@ -27,7 +29,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   final List<FocusNode> _otpFocusNodes = List.generate(6, (_) => FocusNode());
 
-  final _service = AuthService();
+  late final _service = widget.authService ?? AuthService();
 
   ForgotPasswordStep _step = ForgotPasswordStep.email;
 
@@ -79,6 +81,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _showMessage('Vui lòng nhập email hợp lệ');
       return;
     }
+
+    FocusScope.of(context).unfocus();
 
     setState(() {
       _isSendingOtp = true;
@@ -183,16 +187,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1F2227),
-      body: Center(
-        child: Container(
-          width: 430,
-          height: 760,
-          color: const Color(0xFFF4F2EE),
-          child: SafeArea(
-            child: _step == ForgotPasswordStep.email
-                ? _buildEmailStep()
-                : _buildOtpStep(),
+      backgroundColor: const Color(0xFFF4F2EE),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 430),
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: _step == ForgotPasswordStep.email
+                  ? _buildEmailStep()
+                  : _buildOtpStep(),
+            ),
           ),
         ),
       ),
@@ -329,7 +335,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(height: 24),
           Center(
             child: GestureDetector(
               onTap: () => Navigator.of(context).pop(),
@@ -432,47 +438,57 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: List.generate(6, (index) {
-              return SizedBox(
-                width: 42,
-                child: KeyboardListener(
-                  focusNode: FocusNode(skipTraversal: true),
-                  onKeyEvent: (event) {
-                    if (event is KeyDownEvent &&
-                        event.logicalKey == LogicalKeyboardKey.backspace &&
-                        _otpControllers[index].text.isEmpty) {
-                      _onOtpBackspace(index);
-                    }
-                  },
-                  child: TextFormField(
-                    controller: _otpControllers[index],
-                    focusNode: _otpFocusNodes[index],
-                    textAlign: TextAlign.center,
-                    keyboardType: TextInputType.number,
-                    maxLength: 1,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
-                    onChanged: (value) {
-                      _onOtpDigitChanged(value, index);
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: index == 5 ? 0 : 8),
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: (_, event) {
+                      if (event is KeyDownEvent &&
+                          event.logicalKey == LogicalKeyboardKey.backspace &&
+                          _otpControllers[index].text.isEmpty) {
+                        _onOtpBackspace(index);
+                        return KeyEventResult.handled;
+                      }
+                      return KeyEventResult.ignored;
                     },
-                    decoration: InputDecoration(
-                      counterText: '',
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(
-                          color: _primary.withValues(alpha: 0.25),
+                    child: TextFormField(
+                      controller: _otpControllers[index],
+                      focusNode: _otpFocusNodes[index],
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 22, fontWeight: FontWeight.w600),
+                      keyboardType: TextInputType.number,
+                      maxLength: 1,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                      ],
+                      onChanged: (value) {
+                        _onOtpDigitChanged(value, index);
+                      },
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 12),
+                        counterText: '',
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(
-                          color: _primary,
-                          width: 1.5,
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(
+                            color: _primary.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(
+                            color: _primary,
+                            width: 1.5,
+                          ),
                         ),
                       ),
                     ),
@@ -513,7 +529,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(height: 24),
           Center(
             child: GestureDetector(
               onTap: _canResend

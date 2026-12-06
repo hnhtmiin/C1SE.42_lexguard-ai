@@ -320,6 +320,16 @@ Bấm thử "Try it out" → "Execute" ở `/health`, phải nhận về:
 
 ---
 
+## 3.6 B?t OCR cho ?nh h?p ??ng
+
+Tr?n m?y ch?y FastAPI, c?i c?c th? vi?n t? `backend/requirements.txt` v? [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html) c?ng d? li?u ng?n ng? `vie` v? `eng`. Ch?y `tesseract --list-langs` ?? ki?m tra hai ng?n ng? ?? ???c c?i.
+
+N?u Tesseract n?m ngo?i `PATH`, ??t `TESSERACT_CMD` trong `backend/.env` th?nh ???ng d?n ??y ?? t?i ch??ng tr?nh r?i kh?i ??ng l?i FastAPI. `OCR_LANGUAGE` m?c ??nh l? `vie+eng`.
+
+New scan nh?n PDF, DOCX, JPG/JPEG, PNG, HEIC/HEIF v? DNG, t?i ?a 10 MB m?i t?p.
+
+---
+
 ## PHẦN 3B — CÔNG CỤ RIÊNG CHO AI DEV (GraphRAG)
 
 > **Chỉ AI Dev cần làm**, sau khi đã xong Phần 3.

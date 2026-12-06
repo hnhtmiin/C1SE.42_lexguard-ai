@@ -25,6 +25,9 @@ openai                    # hoặc: anthropic — tuỳ nhóm chốt
 # --- Đọc tài liệu ---
 python-docx               # đọc file .docx
 pymupdf                   # đọc PDF có sẵn text
+Pillow                    # đọc và chuẩn hóa ảnh OCR
+pillow-heif               # đọc HEIC/HEIF
+rawpy                     # đọc DNG
 pytesseract               # OCR (hoặc dùng vietocr)
 opencv-python             # tiền xử lý ảnh trước khi OCR
 

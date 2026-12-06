@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
@@ -21,6 +20,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Map<String, dynamic> _userData = {};
   bool _isLoading = true;
+  bool _isDeleting = false;
   String? _errorMessage;
 
   @override
@@ -77,21 +77,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Hiển thị thông báo.
-  void _showActionDialog(String title, String message) {
-    showDialog(
+  Future<void> _handleDeleteAccount() async {
+    if (_isDeleting) return;
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
+        title: const Text('Xóa tài khoản?'),
+        content:
+            const Text('Tài khoản và lịch sử hợp đồng sẽ bị xóa vĩnh viễn.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Đóng'),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Hủy'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Xóa vĩnh viễn'),
           ),
         ],
       ),
     );
+    if (!mounted || confirmed != true || _isDeleting) return;
+
+    setState(() => _isDeleting = true);
+    try {
+      await _authService.deleteAccount();
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _isDeleting = false);
+    }
   }
 
   @override
@@ -164,9 +184,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final String name = _userData['name']?.toString() ?? '';
     final String displayName = name.isNotEmpty ? name : email;
 
-    final String initial = displayName.isNotEmpty
-        ? displayName[0].toUpperCase()
-        : 'U';
+    final String initial =
+        displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U';
 
     return Scaffold(
       backgroundColor: const Color(0xFF151E32),
@@ -246,7 +265,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-
                     _buildMenuCard(
                       icon: Icons.person_outline,
                       title: 'Thông tin cá nhân',
@@ -264,9 +282,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         _fetchUserProfile();
                       },
                     ),
-
                     const SizedBox(height: 16),
-
                     const Text(
                       'TÀI KHOẢN',
                       style: TextStyle(
@@ -276,7 +292,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-
                     _buildMenuCard(
                       icon: Icons.lock_outline,
                       title: 'Đổi mật khẩu',
@@ -306,9 +321,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         }
                       },
                     ),
-
                     const SizedBox(height: 16),
-
                     const Text(
                       'PHÁP LÝ',
                       style: TextStyle(
@@ -318,7 +331,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-
                     _buildMenuCard(
                       icon: Icons.description_outlined,
                       title: 'Điều khoản dịch vụ',
@@ -331,9 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         );
                       },
                     ),
-
                     const SizedBox(height: 8),
-
                     _buildMenuCard(
                       icon: Icons.security_outlined,
                       title: 'Chính sách bảo mật',
@@ -346,9 +356,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         );
                       },
                     ),
-
                     const SizedBox(height: 16),
-
                     const Text(
                       'PHIÊN ĐĂNG NHẬP',
                       style: TextStyle(
@@ -358,15 +366,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-
                     _buildMenuCard(
                       icon: Icons.logout,
                       title: 'Đăng xuất',
-                      onTap: _handleLogout,
+                      onTap: () {
+                        if (!_isDeleting) _handleLogout();
+                      },
                     ),
-
                     const SizedBox(height: 16),
-
                     const Text(
                       'VÙNG NGUY HIỂM',
                       style: TextStyle(
@@ -376,7 +383,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-
                     Container(
                       decoration: BoxDecoration(
                         color: Colors.white,
@@ -398,15 +404,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             fontSize: 14,
                           ),
                         ),
-                        onTap: () {
-                          _showActionDialog(
-                            'Xóa tài khoản',
-                            'Hành động này sẽ vĩnh viễn xóa dữ liệu tài khoản của bạn.',
-                          );
-                        },
+                        onTap: _isDeleting ? null : _handleDeleteAccount,
                       ),
                     ),
-
                     const SizedBox(height: 20),
                   ],
                 ),

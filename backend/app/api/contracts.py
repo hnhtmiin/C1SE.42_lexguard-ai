@@ -13,6 +13,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.core.database import get_db
 from app.core.errors import AppError, error_response
@@ -30,6 +31,7 @@ from app.schemas.contract import (
 )
 from app.services.analysis_service import AnalysisService
 from app.services.contract_service import ContractService
+from app.services.extraction_service import GIOI_HAN_BYTE
 
 
 router = APIRouter()
@@ -193,11 +195,12 @@ async def upload_contract(
     service = AnalysisService(AnalysisRepository(db))
 
     try:
-        return service.upload_contract(
+        return await run_in_threadpool(
+            service.upload_contract,
             user_id=user.id,
             contract_type=contract_type,
             filename=file.filename or "",
-            data=await file.read(),
+            data=await file.read(GIOI_HAN_BYTE + 1),
         )
     except AppError as err:
         return error_response(err)

@@ -425,3 +425,49 @@ def test_generated_contracts_appear_in_history(client, clean_test_user, db_sessi
     assert client.post(f"/api/analysis/{first_id}/re-analyze", headers=headers).status_code == 202
     rows = client.get("/api/history", headers=headers).json()["items"]
     assert [row["id"] for row in rows] == [second_id]
+
+
+def test_uploaded_drafts_appear_in_history_and_open_for_review(client, clean_test_user, monkeypatch):
+    user, _ = clean_test_user
+    headers = {"Authorization": f"Bearer {create_access_token(subject=str(user.id))}"}
+    monkeypatch.setattr("app.services.extraction_service.read_image_text", lambda data, ext: "Hợp đồng đã đọc")
+
+    uploads = []
+    for page in range(4):
+        response = client.post(
+            "/api/contracts/upload",
+            headers=headers,
+            files={"file": (f"page-{page}.jpg", b"mock image", "image/jpeg")},
+            data={"contract_type": "labor"},
+        )
+        assert response.status_code == 201
+        uploads.append(response.json()["session_id"])
+
+    recent = client.get("/api/history?page_size=3", headers=headers).json()
+    assert recent["total"] == 4
+    assert [row["id"] for row in recent["items"]] == list(reversed(uploads[1:]))
+    older = client.get("/api/history?page_size=3&page=2", headers=headers).json()
+    assert [row["id"] for row in older["items"]] == [uploads[0]]
+
+    draft = client.get(f"/api/contracts/{uploads[-1]}", headers=headers).json()
+    assert draft["status"] == "extracted"
+    assert draft["text"] == "Hợp đồng đã đọc"
+
+
+def test_delete_account_with_password_reset_token(client, clean_test_user, db_session):
+    user, _ = clean_test_user
+    user_id = user.id
+    headers = {"Authorization": f"Bearer {create_access_token(subject=str(user_id))}"}
+    reset = PasswordResetToken(
+        user_id=user_id,
+        token_hash=uuid.uuid4().hex,
+        expires_at=datetime.utcnow() + timedelta(minutes=30),
+    )
+    db_session.add(reset)
+    db_session.commit()
+    reset_id = reset.id
+
+    assert client.delete("/api/auth/me", headers=headers).status_code == 204
+    db_session.expire_all()
+    assert db_session.query(User).filter_by(id=user_id).one_or_none() is None
+    assert db_session.query(PasswordResetToken).filter_by(id=reset_id).one_or_none() is None

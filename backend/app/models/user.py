@@ -67,7 +67,9 @@ class User(Base):
         ),
     )
 
-    password_reset_tokens = relationship("PasswordResetToken", back_populates="user")
+    password_reset_tokens = relationship(
+        "PasswordResetToken", back_populates="user", cascade="all, delete", passive_deletes=True
+    )
 
 
 class RefreshToken(Base):

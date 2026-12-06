@@ -10,12 +10,14 @@ from io import BytesIO
 import pymupdf
 from docx import Document
 
+from app.services.ocr_service import read_image_text
+
 # Khớp giới hạn FilePicker bên app: quá cỡ thì trả 413 FILE_TOO_LARGE
 GIOI_HAN_BYTE = 10 * 1024 * 1024
 
 _PDF = {".pdf"}
 _DOCX = {".docx"}
-_ANH = {".jpg", ".jpeg", ".png"}
+_ANH = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".dng"}
 
 
 class UnsupportedFileType(Exception):
@@ -61,11 +63,8 @@ def trich_xuat(data: bytes, filename: str) -> tuple[str, str, float | None]:
         return _docx(data), "docx", None
 
     if duoi in _ANH:
-        # shortcut: OCR ảnh chưa làm (bước 4), tạm trả 415; thêm ở extract_ocr khi cần chụp ảnh hợp đồng
-        raise UnsupportedFileType(
-            "Chưa hỗ trợ đọc ảnh (OCR). Vui lòng tải lên tệp PDF hoặc DOCX."
-        )
+        return read_image_text(data, duoi), "ocr", None
 
     raise UnsupportedFileType(
-        f"Định dạng '{duoi or filename}' không được hỗ trợ. Chỉ nhận .pdf, .docx, .jpg, .jpeg, .png."
+        f"Định dạng '{duoi or filename}' không được hỗ trợ. Chỉ nhận PDF, DOCX, JPG, JPEG, PNG, HEIC, HEIF và DNG."
     )

@@ -260,6 +260,8 @@ class AnalysisRepository:
             working_text=working_text,
         )
         self.db.add(row)
+        self.db.flush()
+        HistoryRepository(self.db).add_draft(row)
         self.db.commit()
         self.db.refresh(row)
         return row
@@ -293,10 +295,15 @@ class AnalysisRepository:
         )
         if row is None:
             return
-        # Generated entries were saved earlier. If a user deletes a history
-        # entry, finishing or repeating its analysis should not restore it.
-        create_missing = row.source_type == SourceType.uploaded and row.completed_at is None
-        HistoryRepository(self.db).record_result(row, create_missing=create_missing)
+        # Current sessions have a draft entry. Only legacy sessions completed
+        # without a recorded completion time may be missing their first entry.
+        legacy_result = (
+            reanalysis
+            and row.source_type == SourceType.uploaded
+            and row.status == SessionStatus.completed
+            and row.completed_at is None
+        )
+        HistoryRepository(self.db).record_result(row, create_missing=legacy_result)
         row.status = SessionStatus.completed
         if reanalysis:
             row.analysis_started_at = func.now()

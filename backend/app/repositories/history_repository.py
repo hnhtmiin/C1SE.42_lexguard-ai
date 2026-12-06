@@ -13,7 +13,7 @@ class HistoryRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def add_generated_draft(self, session: AnalysisSession) -> None:
+    def add_draft(self, session: AnalysisSession) -> None:
         # A shared ID links the summary during analysis without making it expire
         # with the temporary session.
         self.db.add(AnalysisHistory(
