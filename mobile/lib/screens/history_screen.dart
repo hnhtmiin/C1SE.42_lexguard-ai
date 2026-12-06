@@ -1,53 +1,202 @@
-// Lịch sử các lần phân tích.
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
+
+import '../models/history.dart';
+import '../services/api_client.dart';
 
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({super.key});
+  const HistoryScreen({super.key, this.isActive = true});
+
+  final bool isActive;
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
-  List<dynamic> _historyList = [];
-  Map<String, dynamic> _stats = {
-    "total": 0,
-    "high": 0,
-    "medium": 0,
-    "low": 0
-  };
-  bool _isLoading = true;
+  static const _api = ApiClient();
+  static const _path = '/api/history';
+  List<HistoryEntry> _historyList = [];
+  Map<String, dynamic> _stats = {};
+  bool _isLoading = false;
+  bool _loadFailed = false;
+  int _page = 0;
+  int _request = 0;
+  bool _hasMore = false;
   String _selectedFilter = 'All';
 
   @override
   void initState() {
     super.initState();
-    _fetchHistoryData();
+    if (widget.isActive) _fetchHistoryData();
   }
 
-  // Gọi API lấy danh sách lịch sử từ Backend FastAPI kết nối Database
-  Future<void> _fetchHistoryData() async {
+  @override
+  void didUpdateWidget(covariant HistoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) _fetchHistoryData();
+  }
+
+  Future<void> _fetchHistoryData({bool nextPage = false}) async {
+    if (nextPage && _isLoading) return;
+    final request = ++_request;
+    final page = nextPage ? _page + 1 : 1;
+    final typeFilter = _selectedFilter == 'All'
+        ? ''
+        : '&contract_type=${_selectedFilter.toLowerCase()}';
+    setState(() {
+      _isLoading = true;
+      _loadFailed = false;
+    });
     try {
-      final response = await http.get(Uri.parse('http://10.0.2.2:8000/api/history'));
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        setState(() {
-          _historyList = data['contracts'] ?? [];
-          _stats = data['stats'] ?? {"total": 0, "high": 0, "medium": 0, "low": 0};
-          _isLoading = false;
-        });
-      } else {
-        setState(() => _isLoading = false);
-      }
-    } catch (e) {
-      // Nếu chưa có dữ liệu hoặc lỗi kết nối, hiển thị danh sách trống thực tế
+      final data = await _api.get('$_path?page=$page$typeFilter');
+      final entries = (data['items'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .map(HistoryEntry.fromJson);
+      final stats = nextPage ? _stats : await _api.get('$_path/summary');
+      if (!mounted || request != _request) return;
+      final entriesById = {
+        if (nextPage)
+          for (final item in _historyList) item.id: item,
+        for (final item in entries) item.id: item,
+      };
       setState(() {
-        _historyList = [];
-        _isLoading = false;
+        _historyList = entriesById.values.toList();
+        _stats = stats;
+        _page = data['page'] as int;
+        _hasMore = _page * (data['page_size'] as int) < (data['total'] as int);
       });
+    } catch (_) {
+      if (mounted && request == _request) setState(() => _loadFailed = true);
+    } finally {
+      if (mounted && request == _request) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _editEntry(HistoryEntry item) async {
+    final action = await showModalBottomSheet<_HistoryAction>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Rename'),
+              onTap: () => Navigator.pop(context, _HistoryAction.rename),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Delete'),
+              onTap: () => Navigator.pop(context, _HistoryAction.delete),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+
+    try {
+      final path = '$_path/${item.id}';
+      if (action == _HistoryAction.rename) {
+        var label = item.label ?? '';
+        final name = await showDialog<String>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Rename contract'),
+            content: TextFormField(
+              autofocus: true,
+              maxLength: 255,
+              initialValue: label,
+              onChanged: (value) => label = value,
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel')),
+              TextButton(
+                  onPressed: () => Navigator.pop(context, label),
+                  child: const Text('Save')),
+            ],
+          ),
+        );
+        if (!mounted || name == null) return;
+        await _api.patch(path, body: {'label': name});
+      } else {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Delete this history entry?'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel')),
+              TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Delete')),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true) return;
+        await _api.delete(path);
+      }
+      if (mounted) await _fetchHistoryData();
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
+  }
+
+  Widget _buildHistoryList() {
+    if (_isLoading && _historyList.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_loadFailed) {
+      return Center(
+        child: TextButton(
+          onPressed: _fetchHistoryData,
+          child: const Text('Không tải được lịch sử. Thử lại'),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _fetchHistoryData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        children: [
+          if (_historyList.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('Chưa có hợp đồng trong lịch sử.')),
+            ),
+          for (final item in _historyList)
+            Dismissible(
+              key: ValueKey(item.id),
+              direction: DismissDirection.endToStart,
+              background: const Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Icon(Icons.edit_outlined)),
+              ),
+              confirmDismiss: (_) async {
+                await _editEntry(item);
+                return false;
+              },
+              child: _buildContractItemCard(item),
+            ),
+          if (_hasMore)
+            TextButton(
+              onPressed:
+                  _isLoading ? null : () => _fetchHistoryData(nextPage: true),
+              child: const Text('Xem thêm'),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -77,10 +226,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _buildStatCard('Total', '${_stats['total']}', const Color(0xFF151E32)),
-                  _buildStatCard('High', '${_stats['high']}', Colors.redAccent),
-                  _buildStatCard('Medium', '${_stats['medium']}', Colors.orange),
-                  _buildStatCard('Low', '${_stats['low']}', Colors.green),
+                  _buildStatCard('Total', _stats['total_analyses'],
+                      const Color(0xFF151E32)),
+                  _buildStatCard(
+                      'High', _stats['total_high'], Colors.redAccent),
+                  _buildStatCard(
+                      'Medium', _stats['total_medium'], Colors.orange),
+                  _buildStatCard('Low', _stats['total_low'], Colors.green),
                 ],
               ),
             ),
@@ -92,7 +244,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20.0),
               child: Row(
                 children: [
-                  const Text('Filter: ', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                  const Text('Filter: ',
+                      style: TextStyle(color: Colors.grey, fontSize: 13)),
                   const SizedBox(width: 8),
                   _buildFilterChip('All'),
                   const SizedBox(width: 8),
@@ -105,34 +258,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
             const SizedBox(height: 12),
 
-            // Danh sách lịch sử hợp đồng hoặc trạng thái trống
-            Expanded(
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _historyList.isEmpty
-                  ? const Center(
-                child: Text(
-                  'Chưa có hợp đồng nào được quét hoặc tải lên.',
-                  style: TextStyle(color: Colors.grey, fontSize: 14),
-                ),
-              )
-                  : ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                itemCount: _historyList.length,
-                itemBuilder: (context, index) {
-                  final item = _historyList[index];
-                  return _buildContractItemCard(
-                    title: item['title'] ?? 'Hợp đồng',
-                    date: item['date'] ?? '',
-                    type: item['type'] ?? '',
-                    hCount: item['h_count'] ?? 0,
-                    mCount: item['m_count'] ?? 0,
-                    lCount: item['l_count'] ?? 0,
-                    qCount: item['q_count'] ?? 0,
-                  );
-                },
-              ),
-            ),
+            Expanded(child: _buildHistoryList()),
 
             // Dòng chú thích phía dưới cùng
             const Padding(
@@ -151,7 +277,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildStatCard(String label, String value, Color textColor) {
+  Widget _buildStatCard(String label, int? value, Color textColor) {
     return Container(
       width: 75,
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -163,8 +289,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
       child: Column(
         children: [
           Text(
-            value,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
+            '${value ?? 0}',
+            style: TextStyle(
+                fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
           ),
           const SizedBox(height: 2),
           Text(
@@ -177,12 +304,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _buildFilterChip(String label) {
-    bool isSelected = _selectedFilter == label;
+    final isSelected = _selectedFilter == label;
     return GestureDetector(
       onTap: () {
+        if (_isLoading || isSelected) return;
         setState(() {
           _selectedFilter = label;
+          _historyList = [];
         });
+        _fetchHistoryData();
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -203,15 +333,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildContractItemCard({
-    required String title,
-    required String date,
-    required String type,
-    required int hCount,
-    required int mCount,
-    required int lCount,
-    required int qCount,
-  }) {
+  Widget _buildContractItemCard(HistoryEntry item) {
+    final date = MaterialLocalizations.of(context)
+        .formatCompactDate(item.createdAt.toLocal());
+    final details = '$date — ${item.typeLabel}';
+    final label = item.label?.trim() ?? '';
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -221,41 +347,43 @@ class _HistoryScreenState extends State<HistoryScreen> {
         border: Border.all(color: const Color(0xFFE5E0D5)),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.description_outlined, color: Color(0xFF151E32), size: 28),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF151E32)),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '$date - $type',
-                    style: const TextStyle(color: Colors.grey, fontSize: 11),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      _buildRiskBadge('H $hCount', Colors.redAccent),
-                      const SizedBox(width: 6),
-                      _buildRiskBadge('M $mCount', Colors.orange),
-                      const SizedBox(width: 6),
-                      _buildRiskBadge('L $lCount', Colors.green),
-                      const SizedBox(width: 6),
-                      _buildRiskBadge('? $qCount', Colors.grey),
-                    ],
-                  ),
-                ],
-              ),
-            ],
+          const Icon(Icons.description_outlined,
+              color: Color(0xFF151E32), size: 28),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label.isEmpty ? details : label,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: Color(0xFF151E32)),
+                ),
+                if (label.isNotEmpty)
+                  Text(details,
+                      style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    _buildRiskBadge('H ${item.high}', Colors.redAccent),
+                    _buildRiskBadge('M ${item.medium}', Colors.orange),
+                    _buildRiskBadge('L ${item.low}', Colors.green),
+                    _buildRiskBadge('? ${item.insufficient}', Colors.grey),
+                  ],
+                ),
+              ],
+            ),
           ),
-          const Icon(Icons.edit_outlined, size: 18, color: Colors.grey),
+          IconButton(
+            tooltip: 'History actions',
+            onPressed: _isLoading ? null : () => _editEntry(item),
+            icon: const Icon(Icons.edit_outlined, size: 18, color: Colors.grey),
+          ),
         ],
       ),
     );
@@ -270,8 +398,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
       child: Text(
         text,
-        style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold),
+        style:
+            TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold),
       ),
     );
   }
 }
+
+enum _HistoryAction { rename, delete }

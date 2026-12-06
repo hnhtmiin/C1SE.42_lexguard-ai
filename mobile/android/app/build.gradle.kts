@@ -9,6 +9,11 @@ android {
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
+    androidResources {
+        // Keep Flutter's .env asset by omitting the default .* exclusion.
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

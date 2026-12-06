@@ -12,6 +12,7 @@ from app.models.analysis import (
     SessionStatus,
     SourceType,
 )
+from app.repositories.history_repository import HistoryRepository
 
 
 class ContractRepository:
@@ -38,6 +39,8 @@ class ContractRepository:
         )
 
         self.db.add(session)
+        self.db.flush()
+        HistoryRepository(self.db).add_generated_draft(session)
         self.db.commit()
         self.db.refresh(session)
 

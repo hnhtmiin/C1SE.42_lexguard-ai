@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import admin, analysis, auth, chat, contracts
+from app.api import admin, analysis, auth, chat, contracts, history
 
 
 app = FastAPI(
@@ -116,6 +116,11 @@ app.include_router(
     prefix="/api",
     tags=["Contracts"],
 )
+
+
+# ---------- PERSONAL HISTORY ----------
+
+app.include_router(history.router, prefix="/api/history", tags=["History"])
 
 
 # ---------- ADMIN STATISTICS ----------

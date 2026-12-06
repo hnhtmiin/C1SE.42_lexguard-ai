@@ -19,6 +19,7 @@ from app.models.analysis import (
     SourceType,
 )
 from app.models.legal import LegalChunk, LegalDocument
+from app.repositories.history_repository import HistoryRepository
 
 
 class AnalysisRepository:
@@ -282,11 +283,23 @@ class AnalysisRepository:
         self.db.commit()
         self.db.refresh(row)
 
-    def mark_completed(self, session_id: UUID) -> None:
-        row = self.get_session(session_id)
+    def mark_completed(self, session_id: UUID, *, reanalysis: bool = False) -> None:
+        row = (
+            self.db.query(AnalysisSession)
+            .filter(AnalysisSession.id == session_id)
+            .populate_existing()
+            .with_for_update()
+            .one_or_none()
+        )
         if row is None:
             return
+        # Generated entries were saved earlier. If a user deletes a history
+        # entry, finishing or repeating its analysis should not restore it.
+        create_missing = row.source_type == SourceType.uploaded and row.completed_at is None
+        HistoryRepository(self.db).record_result(row, create_missing=create_missing)
         row.status = SessionStatus.completed
+        if reanalysis:
+            row.analysis_started_at = func.now()
         row.completed_at = func.now()
         self.db.commit()
         self.db.refresh(row)

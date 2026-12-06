@@ -383,3 +383,45 @@ def test_06_re_analyze_updates_history_without_duplicates(client, clean_test_use
     db_session.execute(text("DELETE FROM analysis_sessions WHERE id = :s"), {"s": session_id})
     db_session.commit()
 
+
+def test_generated_contracts_appear_in_history(client, clean_test_user, db_session):
+    user, _ = clean_test_user
+    headers = {"Authorization": f"Bearer {create_access_token(subject=str(user.id))}"}
+    payload = {
+        "template_id": "tpl_labor_basic",
+        "contract_type": "labor",
+        "data": {"employer_name": "Example Company", "employee_name": "Example", "salary": 10000000},
+    }
+
+    first = client.post("/api/contracts/generate", json=payload, headers=headers)
+    second = client.post("/api/contracts/generate", json=payload, headers=headers)
+    assert first.status_code == second.status_code == 201
+    first_id = first.json()["session_id"]
+    second_id = second.json()["session_id"]
+
+    page = client.get("/api/history?page_size=1&contract_type=labor", headers=headers).json()
+    assert (page["page"], page["page_size"], page["total"]) == (1, 1, 2)
+    rows = client.get("/api/history", headers=headers).json()["items"]
+    assert {row["id"] for row in rows} == {first_id, second_id}
+    assert all("text" not in row and row["risk_high_count"] == 0 for row in rows)
+    assert client.get("/api/history?contract_type=lease", headers=headers).json()["items"] == []
+
+    entry_path = f"/api/history/{first_id}"
+    renamed = client.patch(entry_path, json={"label": "Hợp đồng thứ nhất"}, headers=headers)
+    assert renamed.status_code == 200
+    assert renamed.json()["label"] == "Hợp đồng thứ nhất"
+
+    db_session.add(AnalysisClause(session_id=uuid.UUID(first_id), risk_level="HIGH"))
+    db_session.commit()
+    assert client.post(f"/api/analysis/{first_id}/re-analyze", headers=headers).status_code == 202
+    rows = {row["id"]: row for row in client.get("/api/history", headers=headers).json()["items"]}
+    assert rows[first_id]["risk_high_count"] == 1
+    assert rows[first_id]["label"] == "Hợp đồng thứ nhất"
+    assert rows[second_id]["risk_high_count"] == 0
+    summary = client.get("/api/history/summary", headers=headers).json()
+    assert summary["total_analyses"] == 2 and summary["total_high"] == 1
+
+    assert client.delete(entry_path, headers=headers).status_code == 204
+    assert client.post(f"/api/analysis/{first_id}/re-analyze", headers=headers).status_code == 202
+    rows = client.get("/api/history", headers=headers).json()["items"]
+    assert [row["id"] for row in rows] == [second_id]
