@@ -6,9 +6,7 @@ import '../services/history_service.dart';
 import 'history_detail_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({super.key, this.isActive = true});
-
-  final bool isActive;
+  const HistoryScreen({super.key});
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
@@ -28,13 +26,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.isActive) _fetchHistoryData();
-  }
-
-  @override
-  void didUpdateWidget(covariant HistoryScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isActive && !oldWidget.isActive) _fetchHistoryData();
+    _fetchHistoryData();
   }
 
   Future<void> _fetchHistoryData({bool nextPage = false}) async {

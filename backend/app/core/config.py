@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     OCR_PROVIDER: str = "vietocr"
     OCR_API_KEY: str = ""
     TESSERACT_CMD: str = "tesseract"
+    TESSDATA_PREFIX: str | None = None
     OCR_LANGUAGE: str = "vie+eng"
 
     # ---------- 9. Đăng nhập Google ----------

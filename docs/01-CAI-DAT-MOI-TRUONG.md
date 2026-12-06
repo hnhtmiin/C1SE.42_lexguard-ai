@@ -320,13 +320,13 @@ Bấm thử "Try it out" → "Execute" ở `/health`, phải nhận về:
 
 ---
 
-## 3.6 B?t OCR cho ?nh h?p ??ng
+## 3.6 Bật OCR cho ảnh hợp đồng
 
-Tr?n m?y ch?y FastAPI, c?i c?c th? vi?n t? `backend/requirements.txt` v? [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html) c?ng d? li?u ng?n ng? `vie` v? `eng`. Ch?y `tesseract --list-langs` ?? ki?m tra hai ng?n ng? ?? ???c c?i.
+Trên máy chạy FastAPI, cài các thư viện từ `backend/requirements.txt` và [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html). Chạy `tesseract --list-langs` để kiểm tra máy có dữ liệu tiếng Việt (`vie`) và tiếng Anh (`eng`).
 
-N?u Tesseract n?m ngo?i `PATH`, ??t `TESSERACT_CMD` trong `backend/.env` th?nh ???ng d?n ??y ?? t?i ch??ng tr?nh r?i kh?i ??ng l?i FastAPI. `OCR_LANGUAGE` m?c ??nh l? `vie+eng`.
+Nếu Tesseract nằm ngoài `PATH`, đặt `TESSERACT_CMD` trong `backend/.env` thành đường dẫn đến chương trình. Nếu đặt các tệp `.traineddata` trong thư mục riêng, khai báo đường dẫn thư mục đó bằng `TESSDATA_PREFIX`. Mặc định `OCR_LANGUAGE=vie+eng`. Khởi động lại FastAPI sau khi sửa `.env`.
 
-New scan nh?n PDF, DOCX, JPG/JPEG, PNG, HEIC/HEIF v? DNG, t?i ?a 10 MB m?i t?p.
+New scan nhận PDF, DOCX, JPG/JPEG, PNG, HEIC/HEIF và DNG, tối đa 10 MB mỗi tệp.
 
 ---
 

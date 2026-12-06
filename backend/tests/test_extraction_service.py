@@ -1,6 +1,6 @@
 """Test trich_xuat (API Contract 3.1) — thuần, không cần DB/mạng."""
 from io import BytesIO
-from subprocess import CompletedProcess
+from subprocess import CalledProcessError, CompletedProcess
 
 import pymupdf
 import pytest
@@ -8,6 +8,7 @@ from docx import Document
 from PIL import Image, UnidentifiedImageError
 
 from app.services.extraction_service import UnsupportedFileType, duoi_tep, trich_xuat
+from app.services.ocr_service import OCRUnavailable
 
 
 def _docx_bytes(*doan: str) -> bytes:
@@ -79,6 +80,24 @@ def test_ocr_camera_image(monkeypatch, extension, image_format):
 def test_corrupt_camera_image_is_a_decode_error():
     with pytest.raises(UnidentifiedImageError):
         trich_xuat(b"\xff\xd8\xff", "chup_anh.jpg")
+
+
+@pytest.mark.parametrize(
+    "failure, message",
+    [
+        (FileNotFoundError(), "TESSERACT_CMD"),
+        (CalledProcessError(1, "tesseract", stderr=b"Error opening data file"), "TESSDATA_PREFIX"),
+    ],
+)
+def test_ocr_explains_missing_executable_or_language(monkeypatch, failure, message):
+    def run(*args, **kwargs):
+        raise failure
+
+    monkeypatch.setattr("app.services.ocr_service.subprocess.run", run)
+    photo = BytesIO()
+    Image.new("RGB", (32, 32), "white").save(photo, format="JPEG")
+    with pytest.raises(OCRUnavailable, match=message):
+        trich_xuat(photo.getvalue(), "photo.jpg")
 
 
 @pytest.mark.parametrize("extension", ["heic", "heif"])

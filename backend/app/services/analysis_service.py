@@ -136,11 +136,11 @@ class AnalysisService:
         except UnsupportedFileType as exc:
             raise AppError(status_code=415, code="UNSUPPORTED_FILE_TYPE", message=str(exc))
         except OCRUnavailable as exc:
-            logger.warning("Không chạy được OCR trên backend: %s", type(exc.__cause__).__name__)
+            logger.warning("Không chạy được OCR trên backend: %s", exc)
             raise AppError(
                 status_code=503,
                 code="LLM_SERVICE_UNAVAILABLE",
-                message="Dịch vụ đọc ảnh trên máy chủ chưa sẵn sàng. Vui lòng thử lại sau.",
+                message=str(exc),
             ) from exc
         except Exception:
             logger.exception("Không trích xuất được nội dung tệp %s", filename)

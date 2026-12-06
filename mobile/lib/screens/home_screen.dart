@@ -24,17 +24,11 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          HomeContentTab(
-            isActive: _currentIndex == 0,
-            onSeeAll: () => _selectTab(1),
-          ),
-          HistoryScreen(isActive: _currentIndex == 1),
-          const ProfileScreen(),
-        ],
-      ),
+      body: switch (_currentIndex) {
+        1 => const HistoryScreen(),
+        2 => const ProfileScreen(),
+        _ => HomeContentTab(onSeeAll: () => _selectTab(1)),
+      },
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         selectedItemColor: const Color(0xFFD4A373),
@@ -63,17 +57,19 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _selectTab(int index) => setState(() => _currentIndex = index);
+  void _selectTab(int index) {
+    if (index == _currentIndex) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _currentIndex = index);
+  }
 }
 
 class HomeContentTab extends StatefulWidget {
   const HomeContentTab({
     super.key,
-    required this.isActive,
     required this.onSeeAll,
   });
 
-  final bool isActive;
   final VoidCallback onSeeAll;
 
   @override
@@ -91,12 +87,6 @@ class _HomeContentTabState extends State<HomeContentTab> {
   void initState() {
     super.initState();
     _loadCurrentUser();
-  }
-
-  @override
-  void didUpdateWidget(covariant HomeContentTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isActive && !oldWidget.isActive) _refreshRecent();
   }
 
   void _refreshRecent() {
@@ -117,7 +107,7 @@ class _HomeContentTabState extends State<HomeContentTab> {
             child: const Text('Không tải được hồ sơ gần đây. Thử lại'),
           );
         }
-        final entries = snapshot.requireData.items;
+        final entries = snapshot.data?.items ?? [];
         if (entries.isEmpty) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
