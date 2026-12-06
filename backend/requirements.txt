@@ -1,4 +1,5 @@
 # Thư viện backend — cài bằng: pip install -r requirements.txt
+# PyMuPDF cung cấp Tesseract tích hợp cho OCR vie/eng.
 # TODO (Sprint 0): ghim phiên bản cụ thể sau khi chạy thử thành công.
 
 # --- Web framework ---
@@ -24,11 +25,10 @@ openai                    # hoặc: anthropic — tuỳ nhóm chốt
 
 # --- Đọc tài liệu ---
 python-docx               # đọc file .docx
-pymupdf                   # đọc PDF có sẵn text
+pymupdf>=1.26.0           # đọc PDF và OCR qua Tesseract tích hợp
 Pillow                    # đọc và chuẩn hóa ảnh OCR
 pillow-heif               # đọc HEIC/HEIF
 rawpy                     # đọc DNG
-pytesseract               # OCR (hoặc dùng vietocr)
 opencv-python             # tiền xử lý ảnh trước khi OCR
 
 # --- Bảo mật ---

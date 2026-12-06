@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=70.1"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "lexguard-backend"
 version = "0.1.0"
@@ -30,11 +34,10 @@ dependencies = [
 
     # --- Document processing ---
     "python-docx",
-    "pymupdf",
+    "pymupdf>=1.26.0",      # đọc PDF và OCR qua Tesseract tích hợp
     "Pillow",
     "pillow-heif",
     "rawpy",
-    "pytesseract",
     "opencv-python",
 
     # --- Security ---
@@ -68,6 +71,13 @@ dev = [
     "httpx",
     "ragas",
 ]
+
+[tool.setuptools.packages.find]
+include = ["app", "app.*", "templates"]
+
+[tool.setuptools.package-data]
+"app.services" = ["tessdata/*.traineddata", "tessdata/LICENSE", "tessdata/README.md"]
+"templates" = ["*.txt"]
 
 [tool.uv]
 package = false

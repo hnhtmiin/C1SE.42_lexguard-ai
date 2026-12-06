@@ -5,10 +5,10 @@ from subprocess import CalledProcessError, CompletedProcess
 import pymupdf
 import pytest
 from docx import Document
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 
 from app.services.extraction_service import UnsupportedFileType, duoi_tep, trich_xuat
-from app.services.ocr_service import OCRUnavailable
+from app.services.ocr_service import EMBEDDED_OCR, OCRUnavailable
 
 
 def _docx_bytes(*doan: str) -> bytes:
@@ -62,7 +62,7 @@ def test_duoi_khong_hop_le_thi_bao_loi(ten):
 @pytest.mark.parametrize("extension, image_format", [("jpg", "JPEG"), ("png", "PNG")])
 def test_ocr_camera_image(monkeypatch, extension, image_format):
     def run(command, *, input, **kwargs):
-        assert command[1:3] == ["stdin", "stdout"]
+        assert str(EMBEDDED_OCR) in command
         with Image.open(BytesIO(input)) as prepared:
             assert prepared.mode == "L"
             assert prepared.format == "PNG"
@@ -82,6 +82,29 @@ def test_corrupt_camera_image_is_a_decode_error():
         trich_xuat(b"\xff\xd8\xff", "chup_anh.jpg")
 
 
+def test_ocr_uses_bundled_models_without_a_system_executable(monkeypatch, tmp_path):
+    from app.services import ocr_service
+
+    def system_ocr_not_available(*args, **kwargs):
+        pytest.fail("Bundled OCR must not call the system Tesseract executable")
+
+    monkeypatch.setattr(ocr_service.settings, "TESSDATA_PREFIX", str(tmp_path))
+    monkeypatch.setattr(ocr_service.settings, "OCR_LANGUAGE", "vie+eng")
+    monkeypatch.setattr(ocr_service, "tesseract_command", system_ocr_not_available)
+    image = Image.new("RGB", (1300, 400), "white")
+    canvas = ImageDraw.Draw(image)
+    font = ImageFont.load_default(size=55)
+    canvas.text((60, 65), "HOP DONG LAO DONG", fill="black", font=font)
+    canvas.text((60, 170), "Dieu 1. Thoi han hop dong la 12 thang.", fill="black", font=font)
+    photo = BytesIO()
+    image.save(photo, format="JPEG", quality=95)
+
+    text, method, _ = trich_xuat(photo.getvalue(), "photo.jpg")
+
+    assert method == "ocr"
+    assert "LAO" in text.upper() and "12" in text
+
+
 @pytest.mark.parametrize(
     "failure, message",
     [
@@ -89,11 +112,13 @@ def test_corrupt_camera_image_is_a_decode_error():
         (CalledProcessError(1, "tesseract", stderr=b"Error opening data file"), "TESSDATA_PREFIX"),
     ],
 )
-def test_ocr_explains_missing_executable_or_language(monkeypatch, failure, message):
+def test_ocr_explains_missing_executable_or_language(monkeypatch, tmp_path, failure, message):
     def run(*args, **kwargs):
         raise failure
 
     monkeypatch.setattr("app.services.ocr_service.subprocess.run", run)
+    monkeypatch.setattr("app.services.ocr_service.BUNDLED_TESSDATA", tmp_path)
+    monkeypatch.setattr("app.services.ocr_service.tessdata_dir", lambda configured: None)
     photo = BytesIO()
     Image.new("RGB", (32, 32), "white").save(photo, format="JPEG")
     with pytest.raises(OCRUnavailable, match=message):

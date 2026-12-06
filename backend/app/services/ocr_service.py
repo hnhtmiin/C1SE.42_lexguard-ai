@@ -1,34 +1,22 @@
-"""Chuẩn hóa ảnh và chạy Tesseract qua stdin/stdout."""
+"""Chuẩn hóa ảnh và chạy OCR Tesseract trong tiến trình riêng."""
 
-import os
-import shutil
 import subprocess
+import sys
 from io import BytesIO
 from pathlib import Path
 
 from PIL import Image, ImageOps
 
 from app.core.config import settings
+from app.core.ocr_runtime import tessdata_dir, tesseract_command
+
+
+BUNDLED_TESSDATA = Path(__file__).with_name("tessdata")
+EMBEDDED_OCR = Path(__file__).with_name("embedded_ocr.py")
 
 
 class OCRUnavailable(Exception):
     """Máy chủ thiếu bộ giải mã, Tesseract hoặc dữ liệu ngôn ngữ."""
-
-
-def _tesseract_command() -> str:
-    configured = settings.TESSERACT_CMD
-    if configured != "tesseract" or os.name != "nt":
-        return configured
-    in_path = shutil.which(configured)
-    if in_path:
-        return in_path
-    for key in ("ProgramFiles", "ProgramFiles(x86)"):
-        root = os.environ.get(key)
-        if root:
-            candidate = Path(root) / "Tesseract-OCR" / "tesseract.exe"
-            if candidate.is_file():
-                return str(candidate)
-    return configured
 
 
 def _decode_image(data: bytes, extension: str) -> Image.Image:
@@ -63,9 +51,22 @@ def read_image_text(data: bytes, extension: str) -> str:
             image.save(png, format="PNG")
             prepared = png.getvalue()
 
-    command = [_tesseract_command(), "stdin", "stdout", "-l", settings.OCR_LANGUAGE, "--dpi", "300"]
-    if settings.TESSDATA_PREFIX:
-        command.extend(["--tessdata-dir", settings.TESSDATA_PREFIX])
+    configured_dir = tessdata_dir(settings.TESSDATA_PREFIX)
+    languages = settings.OCR_LANGUAGE.split("+")
+    embedded_data = next(
+        (
+            directory for directory in (configured_dir, str(BUNDLED_TESSDATA))
+            if directory and all((Path(directory) / f"{lang}.traineddata").is_file() for lang in languages)
+        ),
+        None,
+    )
+    if embedded_data:
+        command = [sys.executable, "-B", str(EMBEDDED_OCR), settings.OCR_LANGUAGE, embedded_data]
+    else:
+        # Preserve support for languages provided by a system Tesseract installation.
+        command = [tesseract_command(settings.TESSERACT_CMD), "stdin", "stdout", "-l", settings.OCR_LANGUAGE, "--dpi", "300"]
+        if configured_dir:
+            command.extend(["--tessdata-dir", configured_dir])
 
     try:
         result = subprocess.run(
@@ -76,11 +77,15 @@ def read_image_text(data: bytes, extension: str) -> str:
             check=True,
         )
     except FileNotFoundError as exc:
+        if embedded_data:
+            raise OCRUnavailable("Máy chủ không khởi động được tiến trình OCR Python.") from exc
         raise OCRUnavailable("Máy chủ chưa tìm thấy Tesseract. Kiểm tra TESSERACT_CMD.") from exc
     except subprocess.CalledProcessError as exc:
         diagnostics = exc.stderr or b""
         if b"Error opening data file" in diagnostics or b"Failed loading language" in diagnostics:
             raise OCRUnavailable("Máy chủ thiếu dữ liệu ngôn ngữ OCR. Kiểm tra TESSDATA_PREFIX và OCR_LANGUAGE.") from exc
+        if embedded_data:
+            raise OCRUnavailable("Không chạy được OCR tích hợp. Kiểm tra gói PyMuPDF trên máy chủ.") from exc
         raise OCRUnavailable("Tesseract không xử lý được ảnh. Vui lòng thử lại.") from exc
     except (OSError, subprocess.SubprocessError) as exc:
         raise OCRUnavailable("Dịch vụ đọc ảnh trên máy chủ chưa sẵn sàng. Vui lòng thử lại sau.") from exc

@@ -320,11 +320,25 @@ Bấm thử "Try it out" → "Execute" ở `/health`, phải nhận về:
 
 ---
 
-## 3.6 Bật OCR cho ảnh hợp đồng
+## 3.6 OCR cho ảnh hợp đồng
 
-Trên máy chạy FastAPI, cài các thư viện từ `backend/requirements.txt` và [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html). Chạy `tesseract --list-langs` để kiểm tra máy có dữ liệu tiếng Việt (`vie`) và tiếng Anh (`eng`).
+Sau khi lấy đủ mã nguồn và cài các thư viện Python, backend có thể đọc ảnh tiếng Việt và tiếng Anh. PyMuPDF cung cấp Tesseract tích hợp, còn mã nguồn đi kèm dữ liệu `vie` và `eng`. [Tài liệu PyMuPDF](https://pymupdf.readthedocs.io/en/latest/installation.html#enabling-integrated-ocr-support)
 
-Nếu Tesseract nằm ngoài `PATH`, đặt `TESSERACT_CMD` trong `backend/.env` thành đường dẫn đến chương trình. Nếu đặt các tệp `.traineddata` trong thư mục riêng, khai báo đường dẫn thư mục đó bằng `TESSDATA_PREFIX`. Mặc định `OCR_LANGUAGE=vie+eng`. Khởi động lại FastAPI sau khi sửa `.env`.
+Chọn lệnh cài phù hợp trong thư mục `backend`.
+
+```bash
+pip install -r requirements.txt
+```
+
+```bash
+pip install .
+```
+
+```bash
+uv sync --extra gpu
+```
+
+Lệnh `uv` ở trên dùng cấu hình GPU đã khai báo trong `pyproject.toml`. OCR ảnh dùng CPU ở cả hai cách cài. Nếu cần thêm ngôn ngữ, đặt `OCR_LANGUAGE` và `TESSDATA_PREFIX` trong `backend/.env` để trỏ tới bộ `.traineddata` tương ứng. Mặc định `OCR_LANGUAGE=vie+eng`.
 
 New scan nhận PDF, DOCX, JPG/JPEG, PNG, HEIC/HEIF và DNG, tối đa 10 MB mỗi tệp.
 
