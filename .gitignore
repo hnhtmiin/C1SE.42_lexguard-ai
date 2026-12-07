@@ -65,3 +65,4 @@ backend/data/*.pickle
 # Ignore project documentation folder
 /img/
 mobile/google_signin_log.txt
+*.tsbuildinfo 
