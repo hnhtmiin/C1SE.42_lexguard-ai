@@ -192,7 +192,7 @@ def _build_graph_transaction(
     }
 
 
-def build_graph() -> None:
+def build_graph() -> dict[str, Any]:
     """Build the Neo4j graph from current active legal chunks."""
 
     db = SessionLocal()
@@ -323,7 +323,17 @@ def build_graph() -> None:
         f"Relationships: {so_contains} CONTAINS, "
         f"{so_part_of} PART_OF, {so_references} REFERENCES"
     )
+    # Return build statistics for Admin synchronization.
+    stats["verification"] = {
+        "documents": so_doc,
+        "chapters": so_chapter,
+        "articles": so_article,
+        "contains": so_contains,
+        "part_of": so_part_of,
+        "references": so_references,
+    }
 
+    return stats
 
 if __name__ == "__main__":
     build_graph()

@@ -1,12 +1,16 @@
 
 """Business logic for Admin Legal Corpus management."""
 
+import logging
 from math import ceil
 
 from app.repositories.legal_repository import LegalRepository
 from app.services.legal_corpus_persistence_service import (
     persist_legal_corpus,
 )
+from app.services.legal_corpus_sync_service import sync_legal_corpus
+
+logger = logging.getLogger(__name__)
 
 
 def get_summary(db):
@@ -100,13 +104,13 @@ def save_legal_document(
     *,
     mode: str,
 ):
-    """Save extracted legal data to PostgreSQL only.
+    """Save legal data to PostgreSQL, then synchronize RAG indexes.
 
-    The persistence service handles Add/Replace and citation history.
-    This function owns the transaction.
-    No FAISS or Neo4j operations are performed.
+    PostgreSQL is the source of truth.
+    A synchronization failure must not undo a successful database commit.
     """
 
+    # Step 1: Persist the legal corpus in PostgreSQL.
     try:
         counts = persist_legal_corpus(
             db,
@@ -116,13 +120,40 @@ def save_legal_document(
 
         db.commit()
 
-        return {
-            "success": True,
-            "mode": mode,
-            "version": document_data["version"],
-            **counts,
-        }
-
     except Exception:
         db.rollback()
         raise
+
+    # Step 2: Synchronize FAISS and Neo4j after PostgreSQL commit.
+    try:
+        sync_result = sync_legal_corpus()
+
+    except Exception as exc:
+        # Defensive fallback: the database has already been committed.
+        logger.exception(
+            "Unexpected legal corpus synchronization error."
+        )
+
+        sync_result = {
+            "success": False,
+            "status": "failed",
+            "faiss": {
+                "success": False,
+                "status": "unknown",
+                "error": str(exc),
+            },
+            "neo4j": {
+                "success": False,
+                "status": "unknown",
+                "error": str(exc),
+            },
+        }
+
+    # Step 3: Keep the save operation successful even if an index fails.
+    return {
+        "success": True,
+        "mode": mode,
+        "version": document_data["version"],
+        **counts,
+        "sync": sync_result,
+    }
