@@ -57,11 +57,24 @@ class AdminLegalPreviewArticleOut(BaseModel):
     content: str
 
 
+class AdminLegalPreviewAppendixOut(BaseModel):
+    appendix_number: str
+    title: str | None = None
+    content: str
+
+
 class AdminLegalPreviewCountsOut(BaseModel):
+    # Article comparison
     them: int = 0
     cap_nhat: int = 0
     khong_doi: int = 0
     xoa: int = 0
+
+    # Appendix comparison
+    phu_luc_them: int = 0
+    phu_luc_cap_nhat: int = 0
+    phu_luc_khong_doi: int = 0
+    phu_luc_xoa: int = 0
 
 
 class AdminLegalPreviewOut(BaseModel):
@@ -78,6 +91,12 @@ class AdminLegalPreviewOut(BaseModel):
     total_chunks: int
 
     articles: list[AdminLegalPreviewArticleOut]
+
+    # Additive fields: existing callers may omit appendix data.
+    total_appendices: int = 0
+    appendices: list[AdminLegalPreviewAppendixOut] = Field(
+        default_factory=list
+    )
 
     warnings: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)

@@ -1,11 +1,13 @@
-"""Model ORM ánh xạ 11 bảng trong ERD."""
+
+"""Model ORM for the application."""
+
 from app.models.analysis import (
     AnalysisClause,
     AnalysisMessage,
     AnalysisSession,
     ClauseCitation,
 )
-from app.models.legal import LegalChunk, LegalDocument
+from app.models.legal import LegalAppendix, LegalChunk, LegalDocument
 from app.models.stats import AnalysisHistory, AnalysisStats
 from app.models.user import AuditLog, RefreshToken, User
 
@@ -15,6 +17,7 @@ __all__ = [
     "AuditLog",
     "LegalDocument",
     "LegalChunk",
+    "LegalAppendix",
     "AnalysisSession",
     "AnalysisClause",
     "ClauseCitation",

@@ -13,7 +13,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models.analysis import AnalysisMessage, ClauseCitation
-from app.models.legal import LawType, LegalChunk, LegalDocument
+from app.models.legal import LawType, LegalAppendix, LegalChunk, LegalDocument
 from app.rag.chunk_id import ma_dieu, ma_dieu_revision, ma_van_ban
 from app.repositories.legal_repository import LegalRepository
 
@@ -51,6 +51,55 @@ def _normalize_articles(
             chapter,
             article_number,
             article_title,
+            content,
+        )
+
+    return incoming
+
+
+def _normalize_appendices(
+    appendices: list[dict[str, Any]],
+) -> dict[str, tuple[str, str | None, str]]:
+    """Validate appendices and index them by appendix_number."""
+    if not isinstance(appendices, list):
+        raise ValueError("appendices phai la danh sach.")
+
+    incoming: dict[str, tuple[str, str | None, str]] = {}
+
+    for index, appendix in enumerate(appendices, start=1):
+        if not isinstance(appendix, dict):
+            raise ValueError(f"Phu luc thu {index} phai la JSON object.")
+
+        appendix_number = str(
+            appendix.get("appendix_number") or ""
+        ).strip()
+
+        if not appendix_number:
+            raise ValueError(
+                f"Phu luc thu {index} thieu appendix_number."
+            )
+
+        if appendix_number in incoming:
+            raise ValueError(
+                f"Trung so phu luc: {appendix_number}."
+            )
+
+        title_value = appendix.get("title")
+        appendix_title = (
+            str(title_value).strip() or None
+            if title_value is not None
+            else None
+        )
+
+        content = appendix.get("content")
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError(
+                f"Noi dung cua Phu luc {appendix_number} khong duoc de trong."
+            )
+
+        incoming[appendix_number] = (
+            appendix_number,
+            appendix_title,
             content,
         )
 
@@ -216,7 +265,6 @@ def _create_revision_chunk(
     )
 
 
-
 def _retire_chunk(
     chunk: LegalChunk,
     *,
@@ -233,6 +281,62 @@ def _retire_chunk(
     )
 
 
+def _get_current_appendices(
+    db: Session,
+    document_id: UUID,
+) -> dict[str, LegalAppendix]:
+    """Load active appendices and reject ambiguous existing data."""
+    rows = (
+        db.query(LegalAppendix)
+        .filter(
+            LegalAppendix.legal_document_id == document_id,
+            LegalAppendix.is_active.is_(True),
+        )
+        .all()
+    )
+
+    current: dict[str, LegalAppendix] = {}
+
+    for appendix in rows:
+        appendix_number = str(
+            appendix.appendix_number or ""
+        ).strip()
+
+        if not appendix_number:
+            raise LegalCorpusConflictError(
+                "PostgreSQL co phu luc thieu appendix_number; "
+                "khong the thay the an toan."
+            )
+
+        if appendix_number in current:
+            raise LegalCorpusConflictError(
+                "PostgreSQL co nhieu phu luc trung appendix_number "
+                "(cac phu luc hien hanh): "
+                f"{appendix_number}. Can kiem tra du lieu truoc."
+            )
+
+        current[appendix_number] = appendix
+
+    return current
+
+
+def _retire_appendix(
+    appendix: LegalAppendix,
+    *,
+    old_document_title: str,
+) -> None:
+    """Keep the old appendix as an inactive historical record."""
+    appendix.is_active = False
+
+    existing_snapshot = getattr(
+        appendix,
+        "law_title_snapshot",
+        None,
+    )
+    appendix.law_title_snapshot = (
+        existing_snapshot or old_document_title
+    )
+
 
 def persist_legal_corpus(
     db: Session,
@@ -240,16 +344,19 @@ def persist_legal_corpus(
     *,
     mode: Literal["add", "replace"] = "add",
 ) -> dict[str, int]:
-    """Persist one legal document and its articles.
+    """Persist one legal document, its articles, and optional appendices.
 
     Add:
         Rejects an existing version and creates deterministic UUIDv5 IDs.
 
     Replace:
-        Compares only active chunks.
+        Compares only active chunks and appendices.
         Referenced changed/deleted chunks are retained as historical rows.
-        Unreferenced changed chunks are updated in place.
-        Unreferenced removed chunks are deleted.
+        Changed/deleted appendices are marked inactive, not physically deleted.
+
+    Backward compatibility:
+        If the document_data does not contain the "appendices" key,
+        existing appendix records are left untouched.
 
     The caller owns the SQLAlchemy session and is responsible for
     commit/rollback.
@@ -267,8 +374,17 @@ def persist_legal_corpus(
     ) = _normalize_document_data(document_data)
 
     incoming = _normalize_articles(articles)
-    repository = LegalRepository(db)
 
+    # Distinguish an old caller that does not know about appendices from
+    # a new caller explicitly sending an empty appendix list.
+    appendices_provided = "appendices" in document_data
+    incoming_appendices = (
+        _normalize_appendices(document_data["appendices"])
+        if appendices_provided
+        else None
+    )
+
+    repository = LegalRepository(db)
     existing_document = repository.get_document_by_version(version)
 
     if mode == "add" and existing_document is not None:
@@ -307,6 +423,17 @@ def persist_legal_corpus(
 
             current_by_number[article_number] = chunk
 
+    current_appendices: dict[str, LegalAppendix] = {}
+
+    if (
+        appendices_provided
+        and existing_document is not None
+    ):
+        current_appendices = _get_current_appendices(
+            db,
+            existing_document.id,
+        )
+
     current_numbers = set(current_by_number)
     incoming_numbers = set(incoming)
 
@@ -334,9 +461,48 @@ def persist_legal_corpus(
     ]
 
     protected_ids = _find_protected_chunk_ids(db, affected_chunks)
+
     old_document_title = (
         existing_document.title if existing_document is not None else title
     )
+
+    # Compare appendices only when the caller explicitly supplies them.
+    if incoming_appendices is not None:
+        current_appendix_numbers = set(current_appendices)
+        incoming_appendix_numbers = set(incoming_appendices)
+
+        added_appendix_numbers = (
+            incoming_appendix_numbers - current_appendix_numbers
+        )
+        removed_appendix_numbers = (
+            current_appendix_numbers - incoming_appendix_numbers
+        )
+        common_appendix_numbers = (
+            incoming_appendix_numbers & current_appendix_numbers
+        )
+
+        updated_appendix_numbers = {
+            number
+            for number in common_appendix_numbers
+            if (
+                str(current_appendices[number].appendix_number).strip(),
+                (
+                    str(current_appendices[number].title).strip() or None
+                    if current_appendices[number].title is not None
+                    else None
+                ),
+                current_appendices[number].content,
+            ) != incoming_appendices[number]
+        }
+
+        unchanged_appendix_numbers = (
+            common_appendix_numbers - updated_appendix_numbers
+        )
+    else:
+        added_appendix_numbers = set()
+        removed_appendix_numbers = set()
+        updated_appendix_numbers = set()
+        unchanged_appendix_numbers = set()
 
     # All validation and citation checks have passed.
     # ORM mutations start only from this point.
@@ -351,6 +517,10 @@ def persist_legal_corpus(
             source=source,
         )
         db.add(existing_document)
+
+        # Insert the parent row before creating chunks and appendices
+        # that reference its ID through foreign keys.
+        db.flush()
     else:
         document_id = existing_document.id
 
@@ -417,16 +587,69 @@ def persist_legal_corpus(
 
         db.add(new_chunk)
 
-    if existing_document is not None:
-        existing_document.title = title
-        existing_document.law_type = law_type
-        existing_document.version = version
-        existing_document.effective_date = effective_date
-        existing_document.source = source
+    # Persist appendix changes independently from article chunks.
+    if incoming_appendices is not None:
+        for number in sorted(updated_appendix_numbers):
+            old_appendix = current_appendices[number]
+            _retire_appendix(
+                old_appendix,
+                old_document_title=old_document_title,
+            )
 
-    return {
+            appendix_number, appendix_title, content = (
+                incoming_appendices[number]
+            )
+            db.add(
+                LegalAppendix(
+                    legal_document_id=document_id,
+                    appendix_number=appendix_number,
+                    title=appendix_title,
+                    content=content,
+                    is_active=True,
+                    law_title_snapshot=None,
+                )
+            )
+
+        for number in sorted(removed_appendix_numbers):
+            _retire_appendix(
+                current_appendices[number],
+                old_document_title=old_document_title,
+            )
+
+        for number in sorted(added_appendix_numbers):
+            appendix_number, appendix_title, content = (
+                incoming_appendices[number]
+            )
+            db.add(
+                LegalAppendix(
+                    legal_document_id=document_id,
+                    appendix_number=appendix_number,
+                    title=appendix_title,
+                    content=content,
+                    is_active=True,
+                    law_title_snapshot=None,
+                )
+            )
+
+    existing_document.title = title
+    existing_document.law_type = law_type
+    existing_document.version = version
+    existing_document.effective_date = effective_date
+    existing_document.source = source
+
+    result = {
         "them": len(added_numbers),
         "cap_nhat": len(updated_numbers),
         "khong_doi": len(unchanged_numbers),
         "xoa": len(removed_numbers),
     }
+
+    if incoming_appendices is not None:
+        result.update({
+            "phu_luc_them": len(added_appendix_numbers),
+            "phu_luc_cap_nhat": len(updated_appendix_numbers),
+            "phu_luc_khong_doi": len(unchanged_appendix_numbers),
+            "phu_luc_xoa": len(removed_appendix_numbers),
+        })
+
+    return result

@@ -62,11 +62,21 @@ interface PreviewArticle {
   content: string;
 }
 
+interface PreviewAppendix {
+  appendix_number: string;
+  title: string | null;
+  content: string;
+}
+
 interface PreviewChanges {
   them: number;
   cap_nhat: number;
   khong_doi: number;
   xoa: number;
+  phu_luc_them: number;
+  phu_luc_cap_nhat: number;
+  phu_luc_khong_doi: number;
+  phu_luc_xoa: number;
 }
 
 interface LegalPreview {
@@ -79,7 +89,9 @@ interface LegalPreview {
   source: string | null;
   total_articles: number;
   total_chunks: number;
+  total_appendices: number;
   articles: PreviewArticle[];
+  appendices: PreviewAppendix[];
   warnings: string[];
   errors: string[];
   version_exists: boolean;
@@ -95,6 +107,10 @@ interface SaveResult {
   cap_nhat?: number;
   khong_doi?: number;
   xoa?: number;
+  phu_luc_them?: number;
+  phu_luc_cap_nhat?: number;
+  phu_luc_khong_doi?: number;
+  phu_luc_xoa?: number;
   [key: string]: unknown;
 }
 
@@ -110,20 +126,22 @@ async function handleApiError(
     throw new Error("Administrator permission is required.");
   }
 
+  if (response.ok) {
+    return;
+  }
+
   const result = await response.json().catch(() => null);
 
-  if (!response.ok) {
-    const detail = result?.detail;
-    const message =
-      result?.error?.message ||
-      (typeof detail === "string"
-        ? detail
-        : detail
-          ? JSON.stringify(detail)
-          : fallback);
+  const detail = result?.detail;
+  const message =
+    result?.error?.message ||
+    (typeof detail === "string"
+      ? detail
+      : detail
+        ? JSON.stringify(detail)
+        : fallback);
 
-    throw new Error(message);
-  }
+  throw new Error(message);
 }
 
 export default function LegalCorpusPage() {
@@ -438,7 +456,6 @@ export default function LegalCorpusPage() {
       setSaveSuccess(result);
       setPreview(null);
 
-      // Refresh the existing list and statistics after successful save.
       await Promise.all([fetchSummary(), fetchDocuments()]);
     } catch (err) {
       setSaveError(
@@ -832,6 +849,7 @@ export default function LegalCorpusPage() {
                   </span>
                 </div>
 
+                {/* PREVIEW METADATA */}
                 <div
                   style={{
                     display: "grid",
@@ -844,10 +862,17 @@ export default function LegalCorpusPage() {
                     <p style={labelStyle}>Articles found</p>
                     <p style={valueStyle}>{preview.total_articles}</p>
                   </div>
+
                   <div style={cardStyle}>
                     <p style={labelStyle}>Chunks found</p>
                     <p style={valueStyle}>{preview.total_chunks}</p>
                   </div>
+
+                  <div style={cardStyle}>
+                    <p style={labelStyle}>Appendices found</p>
+                    <p style={valueStyle}>{preview.total_appendices ?? preview.appendices?.length ?? 0}</p>
+                  </div>
+
                   <div style={cardStyle}>
                     <p style={labelStyle}>Version exists</p>
                     <p style={{ ...valueStyle, fontSize: "20px" }}>
@@ -856,8 +881,9 @@ export default function LegalCorpusPage() {
                   </div>
                 </div>
 
+                {/* ARTICLE CHANGE SUMMARY */}
                 <h4 style={{ marginBottom: "12px" }}>
-                  Change Summary
+                  Article Change Summary
                 </h4>
 
                 <div
@@ -873,6 +899,41 @@ export default function LegalCorpusPage() {
                     ["To update", preview.changes.cap_nhat],
                     ["Unchanged", preview.changes.khong_doi],
                     ["To delete", preview.changes.xoa],
+                  ].map(([label, count]) => (
+                    <div
+                      key={String(label)}
+                      style={{
+                        padding: "14px",
+                        border: "1px solid #EEEEEE",
+                        borderRadius: "8px",
+                      }}
+                    >
+                      <p style={labelStyle}>{label}</p>
+                      <strong style={{ fontSize: "22px", color: "#14203B" }}>
+                        {count}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+
+                {/* APPENDIX CHANGE SUMMARY */}
+                <h4 style={{ marginBottom: "12px" }}>
+                  Appendix Change Summary
+                </h4>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+                    gap: "12px",
+                    marginBottom: "20px",
+                  }}
+                >
+                  {[
+                    ["To add", preview.changes.phu_luc_them],
+                    ["To update", preview.changes.phu_luc_cap_nhat],
+                    ["Unchanged", preview.changes.phu_luc_khong_doi],
+                    ["To delete", preview.changes.phu_luc_xoa],
                   ].map(([label, count]) => (
                     <div
                       key={String(label)}
@@ -924,6 +985,7 @@ export default function LegalCorpusPage() {
                   </div>
                 )}
 
+                {/* EXTRACTED ARTICLES */}
                 <h4 style={{ marginBottom: "10px" }}>
                   Extracted Articles (first 5)
                 </h4>
@@ -933,7 +995,7 @@ export default function LegalCorpusPage() {
                     display: "flex",
                     flexDirection: "column",
                     gap: "10px",
-                    marginBottom: "20px",
+                    marginBottom: "24px",
                   }}
                 >
                   {preview.articles.slice(0, 5).map((article, index) => (
@@ -949,6 +1011,7 @@ export default function LegalCorpusPage() {
                         Article {article.article_number}
                         {article.title ? ` — ${article.title}` : ""}
                       </strong>
+
                       {article.chapter && (
                         <p
                           style={{
@@ -960,6 +1023,7 @@ export default function LegalCorpusPage() {
                           {article.chapter}
                         </p>
                       )}
+
                       <p
                         style={{
                           marginTop: "8px",
@@ -974,6 +1038,96 @@ export default function LegalCorpusPage() {
                       </p>
                     </article>
                   ))}
+
+                  {preview.articles.length === 0 && (
+                    <p style={{ color: "#6B6B6B" }}>
+                      No articles were extracted.
+                    </p>
+                  )}
+                </div>
+
+                {/* EXTRACTED APPENDICES */}
+                <h4 style={{ marginBottom: "10px" }}>
+                  Extracted Appendices ({preview.total_appendices ?? preview.appendices?.length ?? 0})
+                </h4>
+
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "14px",
+                    marginBottom: "24px",
+                  }}
+                >
+                  {(preview.appendices ?? []).map((appendix, index) => (
+                    <article
+                      key={`${appendix.appendix_number}-${index}`}
+                      style={{
+                        border: "1px solid #D8E2F0",
+                        borderRadius: "10px",
+                        overflow: "hidden",
+                      }}
+                    >
+                      <div
+                        style={{
+                          padding: "14px 16px",
+                          background: "#F6F8FC",
+                          borderBottom: "1px solid #D8E2F0",
+                        }}
+                      >
+                        <strong style={{ color: "#14203B" }}>
+                          Appendix {appendix.appendix_number}
+                          {appendix.title ? ` — ${appendix.title}` : ""}
+                        </strong>
+
+                        <p
+                          style={{
+                            marginTop: "5px",
+                            color: "#6B6B6B",
+                            fontSize: "12px",
+                          }}
+                        >
+                          {appendix.content.length.toLocaleString()} characters
+                        </p>
+                      </div>
+
+                      <div
+                        style={{
+                          padding: "16px",
+                          maxHeight: "480px",
+                          overflowY: "auto",
+                          background: "#FFFFFF",
+                        }}
+                      >
+                        <pre
+                          style={{
+                            margin: 0,
+                            whiteSpace: "pre-wrap",
+                            overflowWrap: "anywhere",
+                            fontFamily: "inherit",
+                            fontSize: "14px",
+                            lineHeight: 1.7,
+                            color: "#344054",
+                          }}
+                        >
+                          {appendix.content}
+                        </pre>
+                      </div>
+                    </article>
+                  ))}
+
+                  {(!preview.appendices || preview.appendices.length === 0) && (
+                    <div
+                      style={{
+                        padding: "18px",
+                        border: "1px dashed #D8D8D8",
+                        borderRadius: "8px",
+                        color: "#6B6B6B",
+                      }}
+                    >
+                      No appendices were extracted from this document.
+                    </div>
+                  )}
                 </div>
 
                 {saveError && (

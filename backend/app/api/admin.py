@@ -2,6 +2,7 @@
 """Admin API endpoints for statistics, accounts, analyses, and legal corpus."""
 
 from datetime import date
+import logging
 from uuid import UUID
 
 from fastapi import (
@@ -48,7 +49,7 @@ from app.services.legal_corpus_preview_service import (
 
 
 router = APIRouter(prefix="/api/admin")
-
+logger = logging.getLogger(__name__)
 
 # ---------- ADMIN STATISTICS ----------
 
@@ -303,6 +304,7 @@ async def preview_admin_legal_corpus(
                 effective_date=effective_date,
                 source=source,
                 articles=extraction.chunks,
+                appendices=extraction.appendices,
                 warnings=extraction.warnings,
             )
         except ValueError as exc:
@@ -391,6 +393,7 @@ async def save_admin_legal_corpus(
             "effective_date": effective_date,
             "source": source,
             "articles": extraction.chunks,
+            "appendices": extraction.appendices,
         }
 
         try:
@@ -419,6 +422,11 @@ async def save_admin_legal_corpus(
             ) from exc
 
         except IntegrityError as exc:
+            logger.exception(
+                "Legal corpus database integrity error. "
+                "Original PostgreSQL error: %s",
+                getattr(exc.orig, "diag", None),
+            )
             raise HTTPException(
                 status_code=409,
                 detail={
@@ -429,7 +437,6 @@ async def save_admin_legal_corpus(
                     ),
                 },
             ) from exc
-
         return {
             **result,
             "filename": extraction.filename,
