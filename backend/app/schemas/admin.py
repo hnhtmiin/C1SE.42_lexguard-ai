@@ -20,3 +20,12 @@ class AdminAccountListOut(BaseModel):
     page_size: int
     total: int
     total_pages: int
+
+
+class AdminAccountStatusUpdateIn(BaseModel):
+    is_active: bool
+
+
+class AdminAccountStatusOut(BaseModel):
+    id: UUID
+    is_active: bool

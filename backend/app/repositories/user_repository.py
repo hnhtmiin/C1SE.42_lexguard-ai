@@ -120,6 +120,18 @@ class UserRepository:
         user.password_hash = password_hash
         self.db.flush()
 
+    def update_account_status(
+        self,
+        user: User,
+        is_active: bool,
+    ) -> User:
+        user.is_active = is_active
+
+        if not is_active:
+            self.revoke_all_refresh_tokens(user.id)
+
+        self.db.flush()
+        return user
 
     def update_profile(
         self,

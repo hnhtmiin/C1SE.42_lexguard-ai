@@ -22,7 +22,11 @@ from app.core.security import get_current_admin
 from app.models.analysis import ContractType, SessionStatus
 from app.models.legal import LawType
 from app.models.user import User, UserRole
-from app.schemas.admin import AdminAccountListOut
+from app.schemas.admin import (
+    AdminAccountListOut,
+    AdminAccountStatusUpdateIn,
+    AdminAccountStatusOut,
+)
 from app.schemas.analysis import AdminAnalysisListOut
 from app.schemas.legal import (
     AdminLegalSummaryOut,
@@ -163,6 +167,25 @@ def get_admin_accounts(
         search=search,
         role=role,
         is_active=is_active,
+    )
+
+@router.patch(
+    "/accounts/{account_id}/status",
+    response_model=AdminAccountStatusOut,
+)
+def update_admin_account_status(
+    account_id: UUID,
+    payload: AdminAccountStatusUpdateIn,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Activate or deactivate a user account."""
+
+    return admin_account_service.update_account_status(
+        db,
+        account_id=account_id,
+        is_active=payload.is_active,
+        current_admin_id=admin.id,
     )
 
 # ---------- ADMIN SETTINGS ----------

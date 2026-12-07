@@ -34,6 +34,9 @@ export default function AccountsPage() {
   const [data, setData] = useState<AccountResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [updatingAccountId, setUpdatingAccountId] = useState<string | null>(
+    null
+  );
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -87,6 +90,7 @@ export default function AccountsPage() {
 
         throw new Error(
           result?.error?.message ||
+            result?.detail?.message ||
             result?.detail ||
             "Failed to load accounts."
         );
@@ -106,6 +110,66 @@ export default function AccountsPage() {
   useEffect(() => {
     fetchAccounts();
   }, [fetchAccounts]);
+
+  async function handleAccountStatusToggle(account: Account) {
+    const nextStatus = !account.is_active;
+
+    if (
+      account.is_active &&
+      !window.confirm(
+        `Are you sure you want to deactivate ${account.email}?`
+      )
+    ) {
+      return;
+    }
+
+    const token = sessionStorage.getItem("lexguard_admin_access_token");
+
+    if (!token) {
+      setError("Authentication required. Please log in again.");
+      return;
+    }
+
+    setUpdatingAccountId(account.id);
+    setError("");
+
+    try {
+      const response = await fetch(
+        `${API_URL}/admin/accounts/${account.id}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            is_active: nextStatus,
+          }),
+        }
+      );
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        const detail = result?.detail;
+
+        throw new Error(
+          result?.error?.message ||
+            (typeof detail === "string" ? detail : detail?.message) ||
+            "Failed to update account status."
+        );
+      }
+
+      await fetchAccounts();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "An unexpected error occurred."
+      );
+    } finally {
+      setUpdatingAccountId(null);
+    }
+  }
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -162,20 +226,25 @@ export default function AccountsPage() {
             <div>
               <h3>Registered Accounts</h3>
               <p style={{ color: "#6B6B6B", marginTop: "6px" }}>
-                {data ? `${data.total} accounts found` : "Manage platform accounts"}
+                {data
+                  ? `${data.total} accounts found`
+                  : "Manage platform accounts"}
               </p>
             </div>
 
             <button
               type="button"
               onClick={fetchAccounts}
-              disabled={loading}
+              disabled={loading || updatingAccountId !== null}
               style={{
                 padding: "10px 18px",
                 border: "1px solid #D8D8D8",
                 borderRadius: "8px",
                 background: "#FFFFFF",
-                cursor: loading ? "not-allowed" : "pointer",
+                cursor:
+                  loading || updatingAccountId !== null
+                    ? "not-allowed"
+                    : "pointer",
               }}
             >
               {loading ? "Refreshing..." : "Refresh"}
@@ -337,62 +406,125 @@ export default function AccountsPage() {
                     </td>
                   </tr>
                 ) : data?.items.length ? (
-                  data.items.map((account) => (
-                    <tr
-                      key={account.id}
-                      style={{ borderBottom: "1px solid #EEEEEE" }}
-                    >
-                      <td
-                        title={account.id}
-                        style={{
-                          padding: "14px 12px",
-                          fontSize: "12px",
-                          maxWidth: "150px",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
+                  data.items.map((account) => {
+                    const updating = updatingAccountId === account.id;
+
+                    return (
+                      <tr
+                        key={account.id}
+                        style={{ borderBottom: "1px solid #EEEEEE" }}
                       >
-                        {account.id}
-                      </td>
-
-                      <td style={{ padding: "14px 12px" }}>
-                        {account.email}
-                      </td>
-
-                      <td style={{ padding: "14px 12px" }}>
-                        <span className={getRoleClass(account.role)}>
-                          {account.role.toUpperCase()}
-                        </span>
-                      </td>
-
-                      <td style={{ padding: "14px 12px" }}>
-                        {account.auth_provider === "google"
-                          ? "Google"
-                          : "Local"}
-                      </td>
-
-                      <td style={{ padding: "14px 12px" }}>
-                        <span
-                          className={
-                            account.is_active
-                              ? "account-status-active"
-                              : "account-status-inactive"
-                          }
+                        <td
+                          title={account.id}
+                          style={{
+                            padding: "14px 12px",
+                            fontSize: "12px",
+                            maxWidth: "150px",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
                         >
-                          {account.is_active ? "Active" : "Inactive"}
-                        </span>
-                      </td>
+                          {account.id}
+                        </td>
 
-                      <td
-                        style={{
-                          padding: "14px 12px",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {formatDate(account.created_at)}
-                      </td>
-                    </tr>
-                  ))
+                        <td style={{ padding: "14px 12px" }}>
+                          {account.email}
+                        </td>
+
+                        <td style={{ padding: "14px 12px" }}>
+                          <span className={getRoleClass(account.role)}>
+                            {account.role.toUpperCase()}
+                          </span>
+                        </td>
+
+                        <td style={{ padding: "14px 12px" }}>
+                          {account.auth_provider === "google"
+                            ? "Google"
+                            : "Local"}
+                        </td>
+
+                        <td style={{ padding: "14px 12px" }}>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={account.is_active}
+                            aria-label={
+                              account.is_active
+                                ? `Deactivate ${account.email}`
+                                : `Activate ${account.email}`
+                            }
+                            title={
+                              account.is_active
+                                ? "Deactivate this account"
+                                : "Activate this account"
+                            }
+                            onClick={() =>
+                              handleAccountStatusToggle(account)
+                            }
+                            disabled={
+                              updatingAccountId !== null || loading
+                            }
+                            style={{
+                              width: "44px",
+                              height: "24px",
+                              padding: "3px",
+                              border: "none",
+                              borderRadius: "999px",
+                              background: account.is_active
+                                ? "#4F956F"
+                                : "#D8D2C0",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: account.is_active
+                                ? "flex-end"
+                                : "flex-start",
+                              cursor:
+                                updatingAccountId !== null || loading
+                                  ? "not-allowed"
+                                  : "pointer",
+                              opacity:
+                                updatingAccountId !== null || loading
+                                  ? 0.6
+                                  : 1,
+                              transition: "background 0.2s ease",
+                            }}
+                          >
+                            <span
+                              style={{
+                                display: "block",
+                                width: "18px",
+                                height: "18px",
+                                borderRadius: "50%",
+                                background: "#FFFFFF",
+                                boxShadow: "0 1px 3px rgba(0, 0, 0, 0.2)",
+                                transition: "all 0.2s ease",
+                              }}
+                            />
+                          </button>
+
+                          {updating && (
+                            <span
+                              style={{
+                                marginLeft: "8px",
+                                fontSize: "12px",
+                              }}
+                            >
+                              Updating...
+                            </span>
+                          )}
+                        </td>
+
+                        <td
+                          style={{
+                            padding: "14px 12px",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {formatDate(account.created_at)}
+                        </td>
+                      </tr>
+                    );
+                  })
                 ) : (
                   <tr>
                     <td
