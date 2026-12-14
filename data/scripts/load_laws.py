@@ -69,21 +69,21 @@ def load_laws(json_path: Path) -> dict[str, int]:
                 f"co ID ngau nhien (version='{version}')."
             )
 
-            # Use deterministic document ID to choose Add or Replace.
-            existing_document = (
-                db.query(LegalDocument)
-                .filter(LegalDocument.id == document_id)
-                .one_or_none()
-            )
+        # Use deterministic document ID to choose Add or Replace.
+        existing_document = (
+            db.query(LegalDocument)
+            .filter(LegalDocument.id == document_id)
+            .one_or_none()
+        )
 
-            mode = "replace" if existing_document is not None else "add"
+        mode = "replace" if existing_document is not None else "add"
 
-            # Replace removes chunks absent from JSON, preserving CLI behavior.
-            result = persist_legal_corpus(
-                db,
-                data,
-                mode=mode,
-            )
+        # Replace removes chunks absent from JSON, preserving CLI behavior.
+        result = persist_legal_corpus(
+            db,
+            data,
+            mode=mode,
+        )
         db.commit()
 
         total_articles = len(data["articles"])
