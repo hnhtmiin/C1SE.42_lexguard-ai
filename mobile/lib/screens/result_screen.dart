@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/analysis.dart';
 import '../widgets/citation_card.dart';
 import '../widgets/risk_badge.dart';
+import '../widgets/export_pdf_button.dart';
 import 'chat_screen.dart';
 import 'legal_article_screen.dart';
 
@@ -19,6 +20,7 @@ class ResultScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final summary = result.summary;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF4F2EE),
       appBar: AppBar(
@@ -34,15 +36,29 @@ class ResultScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Row(
                 children: [
-                  _summaryCard('High', summary.high, const Color(0xFFD8684E)),
+                  _summaryCard(
+                    'High',
+                    summary.high,
+                    const Color(0xFFD8684E),
+                  ),
                   const SizedBox(width: 8),
                   _summaryCard(
-                      'Medium', summary.medium, const Color(0xFFE8B552)),
+                    'Medium',
+                    summary.medium,
+                    const Color(0xFFE8B552),
+                  ),
                   const SizedBox(width: 8),
-                  _summaryCard('Low', summary.low, const Color(0xFF7FBC8C)),
+                  _summaryCard(
+                    'Low',
+                    summary.low,
+                    const Color(0xFF7FBC8C),
+                  ),
                   const SizedBox(width: 8),
-                  _summaryCard('No evidence', summary.insufficient,
-                      const Color(0xFFB7B7B7)),
+                  _summaryCard(
+                    'No evidence',
+                    summary.insufficient,
+                    const Color(0xFFB7B7B7),
+                  ),
                 ],
               ),
             ),
@@ -54,112 +70,136 @@ class ResultScreen extends StatelessWidget {
                       child: Text(
                         'Không có điều khoản nào để hiển thị.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFF6B6B6B)),
+                        style: TextStyle(
+                          color: Color(0xFF6B6B6B),
+                        ),
                       ),
                     ),
                   )
                 : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              itemCount: result.clauses.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final clause = result.clauses[index];
-                return Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE5E0D2)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            'Article ${clause.clauseNo}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1B2D4E),
-                            ),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    itemCount: result.clauses.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final clause = result.clauses[index];
+
+                      return Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: const Color(0xFFE5E0D2),
                           ),
-                          const Spacer(),
-                          RiskBadge(level: clause.riskLevel),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        clause.content,
-                        style: const TextStyle(
-                            color: Color(0xFF3A3A3A), height: 1.4),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        clause.reason,
-                        style: const TextStyle(
-                          color: Color(0xFF6B6B6B),
-                          fontSize: 13,
-                          height: 1.4,
                         ),
-                      ),
-                      if (clause.citations.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: clause.citations
-                              .map(
-                                (citation) => CitationCard(
-                                  citation: citation,
-                                  onTap: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) => LegalArticleScreen(
-                                          chunkId: citation.legalChunkId,
-                                          accessToken: accessToken,
-                                        ),
-                                      ),
-                                    );
-                                  },
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  'Article ${clause.clauseNo}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1B2D4E),
+                                  ),
                                 ),
-                              )
-                              .toList(),
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => ChatScreen(
-                                  accessToken: accessToken,
-                                  sessionId: result.sessionId,
-                                  clauseId: clause.clauseId,
-                                  clauseNo: clause.clauseNo,
-                                  clauseRiskLevel: clause.riskLevel ??
-                                      'INSUFFICIENT_EVIDENCE',
-                                  clauseLabel: clause.content,
+                                const Spacer(),
+                                RiskBadge(level: clause.riskLevel),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              clause.content,
+                              style: const TextStyle(
+                                color: Color(0xFF3A3A3A),
+                                height: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              clause.reason,
+                              style: const TextStyle(
+                                color: Color(0xFF6B6B6B),
+                                fontSize: 13,
+                                height: 1.4,
+                              ),
+                            ),
+                            if (clause.citations.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: clause.citations
+                                    .map(
+                                      (citation) => CitationCard(
+                                        citation: citation,
+                                        onTap: () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  LegalArticleScreen(
+                                                chunkId: citation.legalChunkId,
+                                                accessToken: accessToken,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                            ],
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton(
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => ChatScreen(
+                                        accessToken: accessToken,
+                                        sessionId: result.sessionId,
+                                        clauseId: clause.clauseId,
+                                        clauseNo: clause.clauseNo,
+                                        clauseRiskLevel: clause.riskLevel ??
+                                            'INSUFFICIENT_EVIDENCE',
+                                        clauseLabel: clause.content,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF1B2D4E),
+                                  side: const BorderSide(
+                                    color: Color(0xFFCFD3DE),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Ask about this clause',
                                 ),
                               ),
-                            );
-                          },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF1B2D4E),
-                            side: const BorderSide(color: Color(0xFFCFD3DE)),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                          ),
-                          child: const Text('Ask about this clause'),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
+
+          // Chỉ hiển thị xuất PDF khi phân tích hoàn tất.
+          if (result.isCompleted)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: ExportPdfButton(
+                accessToken: accessToken,
+                sessionId: result.sessionId,
+              ),
+            ),
+
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: SizedBox(
@@ -171,7 +211,8 @@ class ResultScreen extends StatelessWidget {
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text('Return to home page'),
               ),
@@ -184,11 +225,14 @@ class ResultScreen extends StatelessWidget {
 
   void _goHome(BuildContext context) {
     final navigator = Navigator.of(context);
+
     if (navigator.canPop()) {
-      // Về thẳng trang chủ, bỏ các màn trung gian của phiên phân tích.
       navigator.popUntil((route) => route.isFirst);
     } else {
-      navigator.pushNamedAndRemoveUntil('/home', (route) => false);
+      navigator.pushNamedAndRemoveUntil(
+        '/home',
+        (route) => false,
+      );
     }
   }
 
@@ -199,7 +243,9 @@ class ResultScreen extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFE5E0D2)),
+          border: Border.all(
+            color: const Color(0xFFE5E0D2),
+          ),
         ),
         child: Column(
           children: [

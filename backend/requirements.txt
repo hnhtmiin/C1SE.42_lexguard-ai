@@ -1,3 +1,4 @@
+
 # Thư viện backend — cài bằng: pip install -r requirements.txt
 # PyMuPDF cung cấp Tesseract tích hợp cho OCR vie/eng.
 # TODO (Sprint 0): ghim phiên bản cụ thể sau khi chạy thử thành công.
@@ -30,6 +31,9 @@ Pillow                    # đọc và chuẩn hóa ảnh OCR
 pillow-heif               # đọc HEIC/HEIF
 rawpy                     # đọc DNG
 opencv-python             # tiền xử lý ảnh trước khi OCR
+
+# --- Xuất báo cáo PDF ---
+reportlab>=4.0            # tạo PDF, hỗ trợ font Unicode tiếng Việt
 
 # --- Bảo mật ---
 python-jose[cryptography] # tạo/kiểm tra JWT

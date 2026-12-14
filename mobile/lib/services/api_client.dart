@@ -1,14 +1,7 @@
-// Lớp gọi HTTP dùng chung: gắn token, xử lý khuôn lỗi thống nhất.
-//
-// Hai nhóm hàm:
-// - get/post/put/patch/delete (dart:io, đường dẫn tương đối): dùng cho Auth,
-//   tự gắn Bearer token đã lưu bằng setAccessToken.
-// - getJson/postJson/putJson/postMultipart (package:http, URL đầy đủ trong
-//   ApiConfig): dùng cho Analysis, Contract và Chat, truyền accessToken từng
-//   lần gọi.
-
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -33,8 +26,7 @@ class ApiException implements Exception {
 
 class ApiClient {
   const ApiClient();
-  // URL gốc đọc từ `.env` qua ApiConfig, không hardcode IP.
-  // Dùng static để mọi ApiClient trong app dùng chung access token.
+
   static String get baseUrl => ApiConfig.baseUrl;
 
   static String? _accessToken;
@@ -48,7 +40,6 @@ class ApiClient {
     _refreshToken = token;
   }
 
-  // Logout / xóa tài khoản xóa luôn refresh token.
   static void clearAccessToken() {
     _accessToken = null;
     _refreshToken = null;
@@ -56,8 +47,7 @@ class ApiClient {
 
   static String? get accessToken => _accessToken;
 
-  /// Đổi refresh token lấy access token mới (API Contract 2.4).
-  /// Ném 401 nếu refresh token cũng hết hạn — app nên đưa về màn đăng nhập.
+  /// Đổi refresh token lấy access token mới.
   static Future<void> refreshSession() async {
     if (_refreshToken == null || _refreshToken!.isEmpty) {
       throw const ApiException(
@@ -85,8 +75,6 @@ class ApiClient {
     _accessToken = data['access_token'] as String;
   }
 
-  /// Gọi tự làm mới một lần khi nhận 401 (access token hết hạn sau 30 phút)
-  /// rồi thử lại bằng token chung vừa refresh.
   Future<Map<String, dynamic>> _retryOn401(
     Future<Map<String, dynamic>> Function(String? token) call,
     String? accessToken,
@@ -94,29 +82,91 @@ class ApiClient {
     try {
       return await call(accessToken);
     } on ApiException catch (error) {
-      // 401 của login / quên mật khẩu khi chưa đăng nhập: giữ lỗi gốc.
       if (error.statusCode != 401 || _refreshToken == null) {
         rethrow;
       }
+
       await ApiClient.refreshSession();
       return call(ApiClient.accessToken);
     }
   }
 
-  // Token chung (đặt lúc đăng nhập, cập nhật sau refresh) luôn mới hơn bản sao
-  // mà các màn hình giữ lại, nên được ưu tiên; token truyền vào chỉ dùng khi
-  // chưa đăng nhập.
   static String? _resolveToken(String? accessToken) {
     if (_accessToken != null && _accessToken!.isNotEmpty) {
       return _accessToken;
     }
+
     if (accessToken != null && accessToken.isNotEmpty) {
       return accessToken;
     }
+
     return null;
   }
 
-  // ---------------- Nhóm dùng package:http (Analysis / Chat) ----------------
+  // ---------------- Nhóm dùng package:http ----------------
+
+  /// Tải dữ liệu dạng bytes, dùng cho file PDF và các file nhị phân.
+  /// Tự refresh access token một lần nếu server trả về HTTP 401.
+  Future<Uint8List> getBytes(
+    String url, {
+    String? accessToken,
+  }) async {
+    Future<http.Response> send(String? token) {
+      final headers = <String, String>{
+        'Accept': 'application/pdf',
+      };
+
+      final resolvedToken = _resolveToken(token);
+
+      if (resolvedToken != null && resolvedToken.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $resolvedToken';
+      }
+
+      return http
+          .get(
+            Uri.parse(url),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 60));
+    }
+
+    http.Response response;
+
+    try {
+      response = await send(_resolveToken(accessToken));
+
+      if (response.statusCode == 401 && _refreshToken != null) {
+        await ApiClient.refreshSession();
+        response = await send(ApiClient.accessToken);
+      }
+    } on SocketException {
+      throw const ApiException(
+        statusCode: 0,
+        message:
+            'Không thể kết nối đến server. Hãy kiểm tra Backend và kết nối mạng.',
+      );
+    } on http.ClientException {
+      throw const ApiException(
+        statusCode: 0,
+        message:
+            'Không thể kết nối đến server. Hãy kiểm tra Backend và kết nối mạng.',
+      );
+    } on TimeoutException {
+      throw const ApiException(
+        statusCode: 0,
+        message: 'Yêu cầu tải file quá thời gian chờ. Vui lòng thử lại.',
+      );
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw parseApiError(
+        response.statusCode,
+        utf8.decode(response.bodyBytes, allowMalformed: true),
+      );
+    }
+
+    return Uint8List.fromList(response.bodyBytes);
+  }
 
   Future<Map<String, dynamic>> getJson(
     String url, {
@@ -127,6 +177,7 @@ class ApiClient {
         Uri.parse(url),
         headers: _jsonHeaders(accessToken: token),
       );
+
       return _handle(res.statusCode, res.body);
     }, accessToken);
   }
@@ -142,6 +193,7 @@ class ApiClient {
         headers: _jsonHeaders(accessToken: token),
         body: jsonEncode(body ?? const {}),
       );
+
       return _handle(res.statusCode, res.body);
     }, accessToken);
   }
@@ -157,13 +209,12 @@ class ApiClient {
         headers: _jsonHeaders(accessToken: token),
         body: jsonEncode(body ?? const {}),
       );
+
       return _handle(res.statusCode, res.body);
     }, accessToken);
   }
 
   /// multipart/form-data, dùng cho POST /api/contracts/upload.
-  /// MultipartRequest tự đặt Content-Type kèm boundary nên không được dùng
-  /// _jsonHeaders cho loại request này.
   Future<Map<String, dynamic>> postMultipart(
     String url, {
     required Map<String, String> fields,
@@ -206,8 +257,11 @@ class ApiClient {
     }
 
     final http.StreamedResponse streamed;
+
     try {
-      streamed = await request.send().timeout(const Duration(seconds: 60));
+      streamed = await request.send().timeout(
+            const Duration(seconds: 60),
+          );
     } on SocketException {
       throw const ApiException(
         statusCode: 0,
@@ -216,22 +270,33 @@ class ApiClient {
       );
     }
 
-    return _handle(streamed.statusCode, await streamed.stream.bytesToString());
+    return _handle(
+      streamed.statusCode,
+      await streamed.stream.bytesToString(),
+    );
   }
 
   Map<String, String> _jsonHeaders({String? accessToken}) {
-    final headers = <String, String>{'Content-Type': 'application/json'};
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+    };
+
     final token = _resolveToken(accessToken);
+
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
     }
+
     return headers;
   }
 
   // ---------------- Nhóm dùng dart:io (Auth) ----------------
 
   Future<Map<String, dynamic>> get(String path) {
-    return _retryOn401((token) => _send('GET', path, accessToken: token), null);
+    return _retryOn401(
+      (token) => _send('GET', path, accessToken: token),
+      null,
+    );
   }
 
   Future<Map<String, dynamic>> post(
@@ -244,7 +309,6 @@ class ApiClient {
     );
   }
 
-  // PUT: dùng để cập nhật thông tin cá nhân.
   Future<Map<String, dynamic>> put(
     String path, {
     Map<String, dynamic>? body,
@@ -266,7 +330,6 @@ class ApiClient {
     );
   }
 
-  /// Dùng cho: DELETE /api/auth/me
   Future<Map<String, dynamic>> delete(String path) {
     return _retryOn401(
       (token) => _send('DELETE', path, accessToken: token),
@@ -280,8 +343,6 @@ class ApiClient {
     Map<String, dynamic>? body,
     String? accessToken,
   }) async {
-    // Không đặt timeout thì một địa chỉ IP sai sẽ treo máy khách ~2 phút thay vì
-    // báo lỗi, biểu hiện ra UI là nút bấm "đơ" không nhả.
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10);
 
@@ -289,6 +350,7 @@ class ApiClient {
       final uri = Uri.parse('$baseUrl$path');
 
       final HttpClientRequest request;
+
       switch (method) {
         case 'GET':
           request = await client.getUrl(uri);
@@ -363,15 +425,14 @@ class ApiClient {
   Map<String, dynamic> _handle(int status, String body) {
     Map<String, dynamic> data = {};
 
-    // 204 No Content không có body.
     if (body.trim().isNotEmpty) {
       try {
         final decoded = jsonDecode(body);
+
         if (decoded is Map<String, dynamic>) {
           data = decoded;
         }
       } catch (_) {
-        // Body không phải JSON (lỗi 500 dạng plain text, HTML từ proxy...).
         if (status < 200 || status >= 300) {
           throw ApiException(
             statusCode: status,
@@ -391,11 +452,10 @@ class ApiClient {
 }
 
 /// Chuyển body lỗi thành ApiException.
-/// Chấp nhận khuôn lỗi của dự án {"error": {"code", "message", "details"}}
-/// và khuôn mặc định của FastAPI {"detail": "..."}.
 ApiException parseApiError(int statusCode, String body) {
   try {
     final decoded = jsonDecode(body);
+
     if (decoded is Map<String, dynamic>) {
       return _errorFromMap(statusCode, decoded);
     }
@@ -407,7 +467,10 @@ ApiException parseApiError(int statusCode, String body) {
   );
 }
 
-ApiException _errorFromMap(int statusCode, Map<String, dynamic> data) {
+ApiException _errorFromMap(
+  int statusCode,
+  Map<String, dynamic> data,
+) {
   final error = data['error'];
 
   if (error is Map<String, dynamic>) {
@@ -432,5 +495,8 @@ ApiException _errorFromMap(int statusCode, Map<String, dynamic> data) {
     message = detail.first.toString();
   }
 
-  return ApiException(statusCode: statusCode, message: message);
+  return ApiException(
+    statusCode: statusCode,
+    message: message,
+  );
 }

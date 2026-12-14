@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../config/api_config.dart';
 import '../models/analysis.dart';
 import 'api_client.dart';
@@ -13,14 +15,27 @@ class AnalysisService {
     required String accessToken,
     required String sessionId,
   }) async {
-    final json = await _client.getJson(ApiConfig.analysisBySession(sessionId),
-        accessToken: accessToken);
+    final json = await _client.getJson(
+      ApiConfig.analysisBySession(sessionId),
+      accessToken: accessToken,
+    );
     return AnalysisResult.fromJson(json);
   }
 
+  /// Tải báo cáo phân tích dưới dạng PDF.
+  /// Backend: GET /api/analysis/{session_id}/report.pdf
+  Future<Uint8List> getAnalysisReportPdf({
+    required String accessToken,
+    required String sessionId,
+  }) {
+    return _client.getBytes(
+      ApiConfig.analysisReport(sessionId),
+      accessToken: accessToken,
+    );
+  }
+
   /// Gửi lại văn bản đã sửa trước khi phân tích.
-  /// Backend: PUT /api/contracts/{session_id}/text (chỉ được sửa khi phiên
-  /// còn ở trạng thái "extracted").
+  /// Backend: PUT /api/contracts/{session_id}/text
   Future<void> updateText({
     required String accessToken,
     required String sessionId,
@@ -34,8 +49,7 @@ class AnalysisService {
   }
 
   /// Khởi động phân tích.
-  /// Backend: POST /api/contracts/{session_id}/analyze trả 202, kết quả lấy
-  /// bằng getAnalysis (poll).
+  /// Backend: POST /api/contracts/{session_id}/analyze
   Future<void> startAnalysis({
     required String accessToken,
     required String sessionId,
