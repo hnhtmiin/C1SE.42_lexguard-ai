@@ -47,11 +47,20 @@ def _normalize_articles(
                 f"Noi dung cua {article_number} khong duoc de trong."
             )
 
+        article_no = article.get("article_no")
+        if article_no is not None:
+            article_no = int(article_no)
+        is_substantive = bool(article.get("is_substantive", True))
+        parent_article = str(article.get("parent_article") or "").strip() or None
+
         incoming[article_number] = (
             chapter,
             article_number,
             article_title,
             content,
+            article_no,
+            is_substantive,
+            parent_article,
         )
 
     return incoming
@@ -239,7 +248,15 @@ def _create_revision_chunk(
     article_data: tuple[Any, ...],
 ) -> LegalChunk:
     """Create a new chunk ID without changing the legacy deterministic ID."""
-    chapter, article_number, article_title, content = article_data
+    (
+        chapter,
+        article_number,
+        article_title,
+        content,
+        article_no,
+        is_substantive,
+        parent_article,
+    ) = article_data
 
     candidate_id = ma_dieu_revision(
         version,
@@ -260,6 +277,9 @@ def _create_revision_chunk(
         article_number=article_number,
         title=article_title,
         content=content,
+        article_no=article_no,
+        is_substantive=is_substantive,
+        parent_article=parent_article,
         is_active=True,
         law_title_snapshot=None,
     )
@@ -449,6 +469,9 @@ def persist_legal_corpus(
             current_by_number[number].article_number,
             current_by_number[number].title,
             current_by_number[number].content,
+            current_by_number[number].article_no,
+            current_by_number[number].is_substantive,
+            current_by_number[number].parent_article,
         ) != incoming[number]
     }
 
@@ -548,6 +571,9 @@ def persist_legal_corpus(
                 old_chunk.article_number,
                 old_chunk.title,
                 old_chunk.content,
+                old_chunk.article_no,
+                old_chunk.is_substantive,
+                old_chunk.parent_article,
             ) = article_data
 
     for number in sorted(removed_numbers):
@@ -566,7 +592,15 @@ def persist_legal_corpus(
         base_id = ma_dieu(version, article_data[1])
 
         if db.get(LegalChunk, base_id) is None:
-            chapter, article_number, article_title, content = article_data
+            (
+                chapter,
+                article_number,
+                article_title,
+                content,
+                article_no,
+                is_substantive,
+                parent_article,
+            ) = article_data
             new_chunk = LegalChunk(
                 id=base_id,
                 legal_document_id=document_id,
@@ -574,6 +608,9 @@ def persist_legal_corpus(
                 article_number=article_number,
                 title=article_title,
                 content=content,
+                article_no=article_no,
+                is_substantive=is_substantive,
+                parent_article=parent_article,
                 is_active=True,
                 law_title_snapshot=None,
             )
@@ -586,6 +623,23 @@ def persist_legal_corpus(
             )
 
         db.add(new_chunk)
+
+    # Metadata văn bản (Phase 1): khoá optional, không đụng chunk_id.
+    doc_row = repository.get_document_by_version(version)
+    if doc_row is not None:
+        for key in (
+            "document_code",
+            "document_type",
+            "issuing_body",
+            "effective_from",
+            "effective_to",
+            "status",
+            "amended_by",
+            "replaced_by",
+            "source_url",
+        ):
+            if key in document_data:
+                setattr(doc_row, key, document_data[key])
 
     # Persist appendix changes independently from article chunks.
     if incoming_appendices is not None:

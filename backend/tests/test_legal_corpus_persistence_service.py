@@ -52,6 +52,9 @@ def tao_chunk(article_number, content="Noi dung dieu luat", chunk_id=None):
         article_number=article_number,
         title=f"Tieu de {article_number}",
         content=content,
+        article_no=None,
+        is_substantive=True,
+        parent_article=None,
     )
 
 

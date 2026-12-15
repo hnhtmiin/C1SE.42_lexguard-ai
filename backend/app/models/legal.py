@@ -3,7 +3,7 @@
 
 import enum
 
-from sqlalchemy import Boolean, Column, Date, ForeignKey, Index, String, Text
+from sqlalchemy import Boolean, Column, Date, ForeignKey, Index, Integer, String, Text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
@@ -14,6 +14,7 @@ from app.core.database import Base
 class LawType(str, enum.Enum):
     labor = "labor"
     civil = "civil"
+    housing = "housing"
 
 
 LawTypeEnum = SAEnum(LawType, name="law_type")
@@ -30,6 +31,17 @@ class LegalDocument(Base):
     version = Column(String(50), nullable=True)
     effective_date = Column(Date, nullable=True)
     source = Column(String(255), nullable=True)
+
+    # Phase 1 metadata (nullable: old records backfilled by migration 0007).
+    document_code = Column(String(50), nullable=True)
+    document_type = Column(String(20), nullable=True)
+    issuing_body = Column(String(255), nullable=True)
+    effective_from = Column(Date, nullable=True)
+    effective_to = Column(Date, nullable=True)
+    status = Column(String(20), nullable=True)
+    amended_by = Column(String(50), nullable=True)
+    replaced_by = Column(String(50), nullable=True)
+    source_url = Column(String(500), nullable=True)
 
 
 class LegalChunk(Base):
@@ -55,6 +67,10 @@ class LegalChunk(Base):
         server_default="true",
     )
     law_title_snapshot = Column(String(255), nullable=True)
+
+    article_no = Column(Integer, nullable=True)
+    is_substantive = Column(Boolean, nullable=False, default=True, server_default="true")
+    parent_article = Column(String(50), nullable=True)
 
     __table_args__ = (
         Index("idx_chunks_article", "legal_document_id", "article_number"),
