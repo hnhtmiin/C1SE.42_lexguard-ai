@@ -71,7 +71,16 @@ def _build_graph_transaction(
             MERGE (d:LegalDocument {doc_id: $doc_id})
             SET d.title = $title,
                 d.law_type = $law_type,
-                d.version = $version
+                d.version = $version,
+                d.document_code = $document_code,
+                d.document_type = $document_type,
+                d.issuing_body = $issuing_body,
+                d.effective_from = $effective_from,
+                d.effective_to = $effective_to,
+                d.status = $status,
+                d.amended_by = $amended_by,
+                d.replaced_by = $replaced_by,
+                d.source_url = $source_url
             """,
             **doc,
         ).consume()
@@ -84,13 +93,23 @@ def _build_graph_transaction(
             SET a.doc_id = $doc_id,
                 a.article_number = $article_number,
                 a.article_no = $article_no,
-                a.title = $title
+                a.title = $title,
+                a.document_code = $document_code,
+                a.effective_from = $effective_from,
+                a.effective_to = $effective_to,
+                a.status = $status,
+                a.is_substantive = $is_substantive
             """,
             chunk_id=chunk["chunk_id"],
             doc_id=chunk["doc_id"],
             article_number=chunk["article_number"],
             article_no=chunk["article_no"],
             title=chunk["title"],
+            document_code=chunk["document_code"],
+            effective_from=chunk["effective_from"],
+            effective_to=chunk["effective_to"],
+            status=chunk["status"],
+            is_substantive=chunk["is_substantive"],
         ).consume()
 
     # Remove Article nodes that no longer exist in active PostgreSQL data.
@@ -218,9 +237,24 @@ def build_graph() -> dict[str, Any]:
                     else doc.law_type
                 ),
                 "version": doc.version,
+                "document_code": doc.document_code,
+                "document_type": doc.document_type,
+                "issuing_body": doc.issuing_body,
+                "effective_from": (
+                    doc.effective_from.isoformat() if doc.effective_from else None
+                ),
+                "effective_to": (
+                    doc.effective_to.isoformat() if doc.effective_to else None
+                ),
+                "status": doc.status,
+                "amended_by": doc.amended_by,
+                "replaced_by": doc.replaced_by,
+                "source_url": doc.source_url,
             }
             for doc in documents_db
         ]
+
+        doc_meta = {d["doc_id"]: d for d in documents}
 
         chunks = [
             {
@@ -231,6 +265,11 @@ def build_graph() -> dict[str, Any]:
                 "title": chunk.title,
                 "content": chunk.content,
                 "chapter": chunk.chapter,
+                "is_substantive": bool(chunk.is_substantive),
+                "document_code": doc_meta[str(chunk.legal_document_id)]["document_code"],
+                "effective_from": doc_meta[str(chunk.legal_document_id)]["effective_from"],
+                "effective_to": doc_meta[str(chunk.legal_document_id)]["effective_to"],
+                "status": doc_meta[str(chunk.legal_document_id)]["status"],
             }
             for chunk in chunks_db
         ]
