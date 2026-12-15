@@ -57,8 +57,8 @@ def loc_khoang_dieu(chunks: list[dict], tu: int | None = None, den: int | None =
 def tao_json_luat(chunks: list[dict], *, title: str, law_type: str, version: str,
                   effective_date: str | None, source: str | None) -> dict:
     """Đúng định dạng data/laws/*.json mà load_laws.py đọc."""
-    if law_type not in ("labor", "civil"):
-        raise ValueError("law_type phải là 'labor' hoặc 'civil'")
+    if law_type not in ("labor", "civil", "housing"):
+        raise ValueError("law_type phải là 'labor', 'civil' hoặc 'housing'")
     return {
         "title": title, "law_type": law_type, "version": version,
         "effective_date": effective_date, "source": source,

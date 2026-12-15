@@ -24,5 +24,5 @@ RAG_MIN_SCORE = settings.RAG_MIN_SCORE
 # Muốn cho hợp đồng lao động được dẫn thêm Bộ luật Dân sự thì thêm "civil" vào danh sách của "labor".
 CONTRACT_TYPE_TO_LAW_TYPES = {
     "labor": ["labor"],
-    "lease": ["civil"],
+    "lease": ["civil", "housing"],
 }

@@ -34,7 +34,13 @@ _CYPHER_CHUNK_IDS = "MATCH (a:Article) RETURN a.chunk_id AS chunk_id"
 def _chunk_ids_postgres() -> set[str]:
     db = SessionLocal()
     try:
-        return {str(x) for (x,) in db.query(LegalChunk.id).all()}
+        return {
+            str(x)
+            for (x,) in db.query(LegalChunk.id)
+            .filter(LegalChunk.is_active.is_(True))
+            .filter(LegalChunk.is_substantive.is_(True))
+            .all()
+        }
     finally:
         db.close()
 

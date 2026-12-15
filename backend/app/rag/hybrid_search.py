@@ -13,6 +13,7 @@ Chạy thử từ thư mục backend/ (cần Docker):
 """
 import logging
 from collections.abc import Iterable
+from datetime import date
 
 from app.rag import vector_store
 from app.rag.config import RAG_GRAPH_PER_NODE, RAG_MAX_CONTEXT, RAG_VECTOR_TOP_K
@@ -34,12 +35,14 @@ def hybrid_search(
     clause: str,
     law_types: str | Iterable[str] | None = None,
     dung_graph: bool = True,
+    as_of_date: date | None = None,
 ) -> list[LegalContextItem]:
     """Tìm các Điều luật làm căn cứ cho 1 điều khoản hợp đồng.
 
     law_types: loại luật được phép ('labor', 'civil' hoặc danh sách) — thường lấy từ
                CONTRACT_TYPE_TO_LAW_TYPES[contract_type]. None = mọi bộ luật.
     dung_graph: False = chỉ vector (để đo so sánh vector / vector + graph — task V7).
+    as_of_date: ngày xét hiệu lực luật (mặc định hôm nay) — chuyển xuống vector_store.search.
     Trả về tối đa RAG_MAX_CONTEXT Điều, Điều từ graph đứng trước.
     """
     duoc_phep = None if law_types is None else ({law_types} if isinstance(law_types, str) else set(law_types))
@@ -47,7 +50,7 @@ def hybrid_search(
     # ===== Giai đoạn 1: VECTOR =====
     ket_qua: list[dict] = []
     da_thay: set[str] = set()
-    vector_hits = vector_store.search(clause, k=RAG_VECTOR_TOP_K, law_type=law_types)
+    vector_hits = vector_store.search(clause, k=RAG_VECTOR_TOP_K, law_type=law_types, as_of_date=as_of_date)
     for chunk_id, score in vector_hits:
         ket_qua.append({"chunk_id": chunk_id, "retrieval_method": "vector", "score": score, "rank_group": 2})
         da_thay.add(chunk_id)

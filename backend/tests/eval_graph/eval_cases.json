@@ -1,0 +1,262 @@
+{
+  "_CANH_BAO": "NHÃN DO AI SINH — CHƯA ĐƯỢC NGƯỜI KIỂM DUYỆT về mặt pháp lý. Mỗi câu nhóm A kèm 'trich_dan_dan_chieu' (nguyên văn <25 từ của điều chứa dẫn chiếu) để người duyệt tra nhanh. Câu nào người duyệt thấy cặp không thật sự 'cần dẫn chiếu' thì XOÁ khỏi file và chạy lại toàn bộ (ghi lý do vào báo cáo), không sửa nội dung để làm đẹp số liệu.",
+  "_NGUON_CANH": "refs_pairs.json sinh bởi gen_refs_pairs.py — cùng logic regex với production (entity_extractor.extract_entities). Nhóm A chỉ dùng các cạnh CÓ THẬT trong danh sách đó.",
+  "_QUY_TAC": "Câu hỏi không nêu số điều, không chép nguyên văn cụm đặc trưng của điều đích (B), viết ngôn ngữ đời thường. Trường 'lo_ro' tự khai rủi ro rò đáp án để bước kiểm tra hợp lệ lọc.",
+  "cases": [
+    {
+      "id": "A01",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Công ty yêu cầu tôi ký một hợp đồng thử việc riêng trước khi ký hợp đồng chính thức. Trong văn bản thử việc đó bắt buộc phải ghi những thông tin gì?",
+      "gold": [{"luat": "labor", "dieu": 24}, {"luat": "labor", "dieu": 21}],
+      "canh": ["24->21"],
+      "ly_do": "Điều 24.2 chỉ LIỆT KÊ MÃ các điểm a,b,c,đ,g,h khoản 1 Điều 21; muốn biết cụ thể phải ghi gì (tên địa chỉ NSDLĐ, công việc, mức lương...) bắt buộc mở Điều 21.",
+      "trich_dan_dan_chieu": "nội dung quy định tại các điểm a, b, c, đ, g và h khoản 1 Điều 21 của Bộ luật này",
+      "lo_ro": "TRUNG BÌNH: từ 'nội dung...hợp đồng' cũng là từ khóa trong tiêu đề Điều 21 ('Nội dung hợp đồng lao động') — vector có thể tự tìm ra 21, khi đó câu này thành 'quá dễ'."
+    },
+    {
+      "id": "A02",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Công ty chuyển tôi sang làm ở bộ phận khác vì lý do sản xuất, tôi không đồng ý nên phải nghỉ ở nhà chờ. Thời gian chờ đó tiền lương của tôi tính thế nào?",
+      "gold": [{"luat": "labor", "dieu": 29}, {"luat": "labor", "dieu": 99}],
+      "canh": ["29->99"],
+      "ly_do": "Điều 29.4 nói phải 'trả lương ngừng việc theo Điều 99' nhưng không nói mức; mức lương ngừng việc (đủ lương / không thấp hơn tối thiểu...) nằm ở Điều 99.",
+      "trich_dan_dan_chieu": "phải trả lương ngừng việc theo quy định tại Điều 99 của Bộ luật này",
+      "lo_ro": "TRUNG BÌNH: 'tiền lương...tính thế nào' gần với tiêu đề Điều 99 'Tiền lương ngừng việc'."
+    },
+    {
+      "id": "A03",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Một nhân viên nghỉ việc ngang không báo trước; trước đó công ty từng bỏ tiền cho người này đi học nghề ở nước ngoài. Nhân viên đó phải gánh những nghĩa vụ tài chính gì với công ty?",
+      "gold": [{"luat": "labor", "dieu": 40}, {"luat": "labor", "dieu": 62}],
+      "canh": ["40->62"],
+      "ly_do": "Điều 40.3 buộc 'hoàn trả chi phí đào tạo quy định tại Điều 62'; những khoản nào được tính là chi phí đào tạo (có chứng từ, tiền lương trong thời gian học, chi phí đi lại...) chỉ có ở Điều 62.3.",
+      "trich_dan_dan_chieu": "Phải hoàn trả cho người sử dụng lao động chi phí đào tạo quy định tại Điều 62 của Bộ luật này",
+      "lo_ro": "TRUNG BÌNH: 'đi học nghề' gần từ khóa 'đào tạo nghề' trong tiêu đề Điều 62."
+    },
+    {
+      "id": "A04",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Doanh nghiệp thay đổi máy móc, dây chuyền công nghệ khiến nhiều công nhân không còn chỗ làm. Trước khi cho thôi việc hàng loạt, công ty phải lập văn bản gì và trong đó bắt buộc có những mục nào?",
+      "gold": [{"luat": "labor", "dieu": 42}, {"luat": "labor", "dieu": 44}],
+      "canh": ["42->44"],
+      "ly_do": "Điều 42.3-4 buộc 'xây dựng và thực hiện phương án sử dụng lao động theo Điều 44'; nội dung chủ yếu của phương án (danh sách tiếp tục sử dụng, nghỉ hưu, chấm dứt HĐ, nguồn tài chính...) nằm ở Điều 44.1.",
+      "trich_dan_dan_chieu": "phải xây dựng và thực hiện phương án sử dụng lao động theo quy định tại Điều 44",
+      "lo_ro": "THẤP: câu hỏi cố ý dùng 'văn bản gì' thay vì 'phương án sử dụng lao động'."
+    },
+    {
+      "id": "A05",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Công ty thông báo đang khủng hoảng kinh tế nên phải cắt giảm nhân sự. Với người đã gắn bó 6 năm, khi bị cho nghỉ thì công ty phải chi trả khoản hỗ trợ gì và mức tính ra sao?",
+      "gold": [{"luat": "labor", "dieu": 42}, {"luat": "labor", "dieu": 47}],
+      "canh": ["42->47"],
+      "ly_do": "Điều 42.5 dẫn 'trả trợ cấp mất việc làm theo Điều 47'; mức (mỗi năm 1 tháng, ít nhất 2 tháng) và điều kiện (từ đủ 12 tháng) nằm ở Điều 47.1.",
+      "trich_dan_dan_chieu": "phải trả trợ cấp mất việc làm theo quy định tại Điều 47 của Bộ luật này",
+      "lo_ro": "THẤP: tránh được từ 'trợ cấp mất việc làm'. Lưu ý Điều 46 (trợ cấp thôi việc) là mồi nhiễu hợp lệ — chọn sai 46 thay vì 47 là lỗi thật của retrieval."
+    },
+    {
+      "id": "A06",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Nhà máy bị bán cho chủ sở hữu khác, chủ mới không sắp xếp được việc làm nên cho tôi nghỉ. Tôi đã làm ở đó 8 năm. Quyền lợi tiền bạc của tôi gồm những gì?",
+      "gold": [{"luat": "labor", "dieu": 43}, {"luat": "labor", "dieu": 47}],
+      "canh": ["43->47"],
+      "ly_do": "Điều 43.3 dẫn 'được nhận trợ cấp mất việc làm theo Điều 47'; mức cụ thể nằm ở Điều 47.",
+      "trich_dan_dan_chieu": "Người lao động bị thôi việc thì được nhận trợ cấp mất việc làm theo quy định tại Điều 47",
+      "lo_ro": "THẤP: 'quyền lợi tiền bạc' không trùng từ khóa Điều 47."
+    },
+    {
+      "id": "A07",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Hợp đồng của tôi loại xác định thời hạn 3 năm, sắp hết hạn và công ty không ký tiếp. Tôi làm liên tục từ đầu đến giờ. Khi nghỉ tôi có được khoản trợ cấp nào không và điều kiện là gì?",
+      "gold": [{"luat": "labor", "dieu": 46}, {"luat": "labor", "dieu": 34}],
+      "canh": ["46->34"],
+      "ly_do": "Điều 46.1 chỉ trả trợ cấp thôi việc khi chấm dứt 'theo các khoản 1,2,3,4,6,7,9,10 Điều 34'; muốn biết 'hết hạn hợp đồng' (khoản 1 Điều 34) có thuộc danh sách được hưởng hay không phải mở Điều 34.",
+      "trich_dan_dan_chieu": "chấm dứt theo quy định tại các khoản 1, 2, 3, 4, 6, 7, 9 và 10 Điều 34",
+      "lo_ro": "CAO: 'sắp hết hạn' trùng ý khoản 1 Điều 34 ('Hết hạn hợp đồng lao động') — vector nhiều khả năng tự tìm ra 34; nếu vậy câu này bị loại khỏi bằng chứng graph (cờ too_easy)."
+    },
+    {
+      "id": "A08",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Có phải mọi trường hợp hợp đồng lao động chấm dứt thì công ty đều phải gửi thông báo bằng văn bản cho người lao động? Nếu có ngoại lệ thì là những tình huống nào?",
+      "gold": [{"luat": "labor", "dieu": 45}, {"luat": "labor", "dieu": 34}],
+      "canh": ["45->34"],
+      "ly_do": "Điều 45.1 miễn thông báo 'trừ các khoản 4,5,6,7,8 Điều 34'; nội dung các khoản đó (bị kết án tù, chết, mất năng lực hành vi...) chỉ có ở Điều 34.",
+      "trich_dan_dan_chieu": "trừ trường hợp quy định tại các khoản 4, 5, 6, 7 và 8 Điều 34 của Bộ luật này",
+      "lo_ro": "CAO: 'những tình huống nào' + 'chấm dứt' rất gần tiêu đề Điều 34 ('Các trường hợp chấm dứt hợp đồng lao động')."
+    },
+    {
+      "id": "A09",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Công ty lấy lý do tôi nhiều lần không đạt chỉ tiêu công việc để cho nghỉ, chỉ báo trước 3 ngày dù tôi thuộc diện không xác định thời hạn. Cách công ty làm như vậy có đúng luật không?",
+      "gold": [{"luat": "labor", "dieu": 36}, {"luat": "labor", "dieu": 39}],
+      "canh": ["39->36"],
+      "ly_do": "Để kết luận đúng/sai phải xét Điều 36 (lý do + thời hạn báo trước 45 ngày với HĐ không xác định thời hạn) VÀ Điều 39 (định nghĩa chấm dứt trái pháp luật = không đúng Điều 35/36/37). Điều 39 là căn cứ pháp lý để gọi tên vi phạm, vector khó tự nghĩ tới vì câu hỏi không chứa từ 'trái pháp luật'.",
+      "trich_dan_dan_chieu": "chấm dứt hợp đồng lao động không đúng quy định tại các điều 35, 36 và 37",
+      "lo_ro": "THẤP: câu hỏi nói 'có đúng luật không', không chép 'đơn phương chấm dứt trái pháp luật'."
+    },
+    {
+      "id": "A10",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Công ty nợ lương tôi hơn 20 ngày, kế toán giải thích do khó khăn bất khả kháng. Tôi muốn nghỉ ngay không cần báo trước thì có bị coi là nghỉ sai quy định không?",
+      "gold": [{"luat": "labor", "dieu": 35}, {"luat": "labor", "dieu": 97}],
+      "canh": ["35->97"],
+      "ly_do": "Điều 35.2.b cho nghỉ không báo trước khi 'không được trả đủ lương hoặc đúng hạn' NHƯNG 'trừ khoản 4 Điều 97'; khoản 4 Điều 97 quy định bất khả kháng được chậm tối đa 30 ngày (từ 15 ngày phải đền bù lãi) — không đọc 97 thì kết luận sai.",
+      "trich_dan_dan_chieu": "Không được trả đủ lương hoặc trả lương không đúng thời hạn, trừ trường hợp quy định tại khoản 4 Điều 97",
+      "lo_ro": "TRUNG BÌNH: 'nợ lương hơn 20 ngày' gần với các mốc '15 ngày/30 ngày' trong Điều 97.4."
+    },
+    {
+      "id": "A11",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Nhân viên của tôi nghỉ không lương dài hạn theo thỏa thuận, nay đã quá nửa tháng kể từ ngày hết thời hạn nghỉ mà không thấy quay lại chỗ làm. Tôi muốn chấm dứt hợp đồng với người này thì pháp luật cho phép không?",
+      "gold": [{"luat": "labor", "dieu": 36}, {"luat": "labor", "dieu": 31}],
+      "canh": ["36->31"],
+      "ly_do": "Điều 36.1.d cho chấm dứt khi 'không có mặt tại nơi làm việc sau thời hạn quy định tại Điều 31'; thời hạn đó (15 ngày kể từ ngày hết tạm hoãn) nằm ở Điều 31. Cạnh 2 chiều nên dù vector bắt được 31 trước, graph phải kéo được 36.",
+      "trich_dan_dan_chieu": "Người lao động không có mặt tại nơi làm việc sau thời hạn quy định tại Điều 31",
+      "lo_ro": "TRUNG BÌNH: 'quay lại chỗ làm' gần ý Điều 31 ('phải có mặt tại nơi làm việc'). Nếu vector tìm ra 31 mà thiếu 36 thì đây vẫn là đất diễn của graph (cạnh 2 chiều)."
+    },
+    {
+      "id": "A12",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Tôi định thuê một nhóm 4 người thợ thu hoạch lúa làm trong 2 tháng, do một người trong nhóm đứng ra nhận việc. Có cần ký giấy tờ gì không hay chỉ cần thỏa thuận miệng?",
+      "gold": [{"luat": "labor", "dieu": 14}, {"luat": "labor", "dieu": 18}],
+      "canh": ["14->18"],
+      "ly_do": "Điều 14.2 cho phép nói miệng với HĐ dưới 1 tháng NHƯNG 'trừ khoản 2 Điều 18'; Điều 18.2 quy định công việc dưới 12 tháng nhóm có thể ủy quyền 1 người ký nhưng BẮT BUỘC bằng văn bản. Thiếu 18 sẽ tư vấn sai (nghĩ 2 tháng... vẫn phải văn bản theo 14.1, nhưng chi tiết ủy quyền nhóm chỉ có ở 18).",
+      "trich_dan_dan_chieu": "bằng lời nói đối với hợp đồng có thời hạn dưới 01 tháng, trừ trường hợp quy định tại khoản 2 Điều 18",
+      "lo_ro": "TRUNG BÌNH: 'nhóm 4 người... 2 tháng' gần với Điều 18.2 ('nhóm người lao động... dưới 12 tháng')."
+    },
+    {
+      "id": "A13",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Tòa án kết luận công ty sa thải tôi là trái luật và buộc nhận lại làm việc, nhưng tôi không muốn quay lại nữa. Công ty còn phải trả cho tôi những khoản tiền nào?",
+      "gold": [{"luat": "labor", "dieu": 41}, {"luat": "labor", "dieu": 46}],
+      "canh": ["41->46"],
+      "ly_do": "Điều 41.2: NLĐ không muốn tiếp tục làm thì NGOÀI các khoản ở 41.1 còn được 'trợ cấp thôi việc theo Điều 46'; cách tính (nửa tháng/năm, trừ thời gian đã đóng BHTN) nằm ở Điều 46.",
+      "trich_dan_dan_chieu": "phải trả trợ cấp thôi việc theo quy định tại Điều 46 của Bộ luật này",
+      "lo_ro": "THẤP: câu hỏi nói 'những khoản tiền nào', tránh từ 'trợ cấp thôi việc'."
+    },
+    {
+      "id": "A14",
+      "nhom": "A",
+      "contract_type": "labor",
+      "cau_hoi": "Công nhân của tôi bị tai nạn lao động, đã chữa trị 7 tháng liên tục mà sức khỏe chưa hồi phục; hợp đồng của bạn ấy loại 24 tháng. Công ty có được cho bạn ấy nghỉ việc trong lúc này không?",
+      "gold": [{"luat": "labor", "dieu": 36}, {"luat": "labor", "dieu": 37}],
+      "canh": ["37->36"],
+      "ly_do": "Trả lời đầy đủ cần Điều 36.1.b (đã điều trị quá 6 tháng với HĐ 12-36 tháng thì ĐƯỢC chấm dứt + báo trước theo 36.2) VÀ Điều 37.1 (nguyên tắc CẤM chấm dứt khi đang điều trị, trừ chính điểm b khoản 1 Điều 36). Thiếu 37 dễ kết luận vội 'được chấm dứt' mà bỏ qua khung bảo vệ.",
+      "trich_dan_dan_chieu": "ốm đau hoặc bị tai nạn, bệnh nghề nghiệp đang điều trị... trừ trường hợp quy định tại điểm b khoản 1 Điều 36",
+      "lo_ro": "TRUNG BÌNH: 'chữa trị 7 tháng liên tục' gần chữ Điều 36.1.b nhưng đó là điều neo (A) nên chấp nhận được; từ khóa Điều 37 ('không được thực hiện quyền đơn phương chấm dứt') không xuất hiện trong câu hỏi."
+    },
+    {
+      "id": "B01",
+      "nhom": "B",
+      "contract_type": "labor",
+      "cau_hoi": "Trong thời gian thử việc, người lao động được trả lương thấp nhất bằng bao nhiêu phần trăm mức lương của công việc đó?",
+      "gold": [{"luat": "labor", "dieu": 26}],
+      "ly_do": "Một điều là đủ: Điều 26 quy định thẳng 85%."
+    },
+    {
+      "id": "B02",
+      "nhom": "B",
+      "contract_type": "labor",
+      "cau_hoi": "Người lao động đi làm vào ngày nghỉ lễ, tết thì được trả lương ít nhất bao nhiêu phần trăm so với ngày thường?",
+      "gold": [{"luat": "labor", "dieu": 98}],
+      "ly_do": "Một điều là đủ: Điều 98.1.c quy định 300%."
+    },
+    {
+      "id": "B03",
+      "nhom": "B",
+      "contract_type": "labor",
+      "cau_hoi": "Pháp luật giới hạn thời giờ làm việc bình thường tối đa mỗi ngày và mỗi tuần là bao nhiêu?",
+      "gold": [{"luat": "labor", "dieu": 105}],
+      "ly_do": "Một điều là đủ: Điều 105.1 (8 giờ/ngày, 48 giờ/tuần)."
+    },
+    {
+      "id": "B04",
+      "nhom": "B",
+      "contract_type": "labor",
+      "cau_hoi": "Công ty yêu cầu ứng viên phải nộp 10 triệu đồng tiền đặt cọc để bảo đảm thực hiện hợp đồng lao động. Yêu cầu này có được phép không?",
+      "gold": [{"luat": "labor", "dieu": 17}],
+      "ly_do": "Một điều là đủ: Điều 17.2 cấm yêu cầu biện pháp bảo đảm bằng tiền."
+    },
+    {
+      "id": "B05",
+      "nhom": "B",
+      "contract_type": "labor",
+      "cau_hoi": "Pháp luật lao động hiện nay cho phép giao kết những loại hợp đồng lao động nào?",
+      "gold": [{"luat": "labor", "dieu": 20}],
+      "ly_do": "Một điều là đủ: Điều 20.1 (không xác định thời hạn / xác định thời hạn)."
+    },
+    {
+      "id": "B06",
+      "nhom": "B",
+      "contract_type": "lease",
+      "cau_hoi": "Hợp đồng thuê nhà không ghi giá thuê và hai bên cũng không thỏa thuận rõ. Tiền thuê được xác định thế nào?",
+      "gold": [{"luat": "civil", "dieu": 473}],
+      "ly_do": "Một điều là đủ: Điều 473.2 (theo giá thị trường tại địa điểm, thời điểm giao kết)."
+    },
+    {
+      "id": "B07",
+      "nhom": "B",
+      "contract_type": "lease",
+      "cau_hoi": "Người đang thuê tài sản có được tự ý cho người khác thuê lại tài sản đó không?",
+      "gold": [{"luat": "civil", "dieu": 475}],
+      "ly_do": "Một điều là đủ: Điều 475 (được, nếu bên cho thuê đồng ý)."
+    },
+    {
+      "id": "C01",
+      "nhom": "C",
+      "contract_type": "labor",
+      "cau_hoi": "Ký hợp đồng lao động thời hạn 20 ngày thì có được áp dụng thử việc không?",
+      "gold": [{"luat": "labor", "dieu": 24}],
+      "ly_do": "Điều đúng là 24 (khoản 3: không thử việc với HĐ dưới 1 tháng). Điều 24 CÓ cạnh 24->21 nhưng câu hỏi không cần 21 — đo nhiễu graph kéo thêm.",
+      "canh": ["24->21"]
+    },
+    {
+      "id": "C02",
+      "nhom": "C",
+      "contract_type": "labor",
+      "cau_hoi": "Khi chấm dứt hợp đồng lao động, công ty có phải thông báo bằng văn bản cho người lao động biết không?",
+      "gold": [{"luat": "labor", "dieu": 45}],
+      "ly_do": "Điều đúng là 45 (nghĩa vụ thông báo). 45 có cạnh 45->34 nhưng riêng câu hỏi này trả lời được bằng mình 45 — đo nhiễu.",
+      "canh": ["45->34"]
+    },
+    {
+      "id": "C03",
+      "nhom": "C",
+      "contract_type": "labor",
+      "cau_hoi": "Người sử dụng lao động được tạm thời chuyển người lao động sang làm công việc khác tối đa bao nhiêu ngày cộng dồn trong một năm?",
+      "gold": [{"luat": "labor", "dieu": 29}],
+      "ly_do": "Điều đúng là 29 (60 ngày làm việc cộng dồn). 29 có cạnh 29->99 nhưng câu hỏi không hỏi lương ngừng việc — đo nhiễu.",
+      "canh": ["29->99"]
+    },
+    {
+      "id": "C04",
+      "nhom": "C",
+      "contract_type": "labor",
+      "cau_hoi": "Vì lý do bất khả kháng mà đã tìm mọi cách khắc phục, công ty được phép chậm trả lương tối đa bao lâu?",
+      "gold": [{"luat": "labor", "dieu": 97}],
+      "ly_do": "Điều đúng là 97 (khoản 4: không quá 30 ngày). 97 có cạnh vào 35->97 nhưng câu hỏi không cần 35 — đo nhiễu graph kéo 35 vào context.",
+      "canh": ["35->97"]
+    },
+    {
+      "id": "C05",
+      "nhom": "C",
+      "contract_type": "labor",
+      "cau_hoi": "Hết thời hạn tạm hoãn thực hiện hợp đồng lao động, người lao động phải có mặt tại nơi làm việc trong thời hạn bao nhiêu ngày?",
+      "gold": [{"luat": "labor", "dieu": 31}],
+      "ly_do": "Điều đúng là 31 (15 ngày). 31 có cạnh vào 36->31 nhưng câu hỏi không cần 36 — đo nhiễu.",
+      "canh": ["36->31"]
+    }
+  ]
+}

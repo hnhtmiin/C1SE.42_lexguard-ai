@@ -44,9 +44,7 @@ ON CONFLICT DO NOTHING;
 
 INSERT INTO legal_documents (id, title, law_type, version, effective_date, source) VALUES
   ('665558dd-5891-51d7-b274-ab5106495cc9', 'Bộ luật Lao động 2019', 'labor', '45/2019/QH14', '2021-01-01', 'https://vanban.chinhphu.vn/?docid=198540 (Bộ-luật-45-2019-QH14.docx, Công báo 993+994/2019)'),
-  ('dec87c61-5850-5775-aefb-a6ca5bfaeca2', 'Bộ luật Dân sự 2015', 'civil', '91/2015/QH13', '2017-01-01', 'https://thuvienphapluat.vn/van-ban/Quyen-dan-su/Bo-luat-dan-su-2015-296215.aspx'),
-  ('d8ca92ba-2262-53bd-8fa2-82412b6991bd', 'Nghị định 145/2020/NĐ-CP quy định chi tiết và hướng dẫn thi hành một số điều của Bộ luật Lao động về điều kiện lao động và quan hệ lao động', 'labor', '145/2020/NĐ-CP', '2021-02-01', 'testing/Nghị-định-145-2020-NĐ-CP.docx'),
-  ('960ad61e-c84c-5931-81d8-ed5cd02a149c', 'Nghị định 293/2025/NĐ-CP quy định mức lương tối thiểu đối với người lao động làm việc theo hợp đồng lao động', 'labor', '293/2025/NĐ-CP', '2026-01-01', 'testing/nghi_dinh-293-2025-nd-cp_1111074354.docx')
+  ('dec87c61-5850-5775-aefb-a6ca5bfaeca2', 'Bộ luật Dân sự 2015', 'civil', '91/2015/QH13', '2017-01-01', 'https://thuvienphapluat.vn/van-ban/Quyen-dan-su/Bo-luat-dan-su-2015-296215.aspx')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO legal_chunks (id, legal_document_id, chapter, article_number, title, content) VALUES
@@ -71,30 +69,7 @@ INSERT INTO legal_chunks (id, legal_document_id, chapter, article_number, title,
 3. Người sử dụng lao động phải bảo đảm trả lương bình đẳng, không phân biệt giới tính đối với người lao động làm công việc có giá trị như nhau.'),
   ('50ec1c2f-e203-52ea-8b11-6c01b04ec223', 'dec87c61-5850-5775-aefb-a6ca5bfaeca2', 'Chương XVI', 'Điều 472', 'Hợp đồng thuê tài sản', 'Hợp đồng thuê tài sản là sự thỏa thuận giữa các bên, theo đó bên cho thuê giao tài sản cho bên thuê để sử dụng trong một thời hạn, bên thuê phải trả tiền thuê.
 
-Hợp đồng thuê nhà ở, hợp đồng thuê nhà để sử dụng vào mục đích khác được thực hiện theo quy định của Bộ luật này, Luật nhà ở và quy định khác của pháp luật có liên quan.'),
-  ('9438af17-9daf-544c-8123-7b8963bbd3e4', '960ad61e-c84c-5931-81d8-ed5cd02a149c', '', 'Điều 3', 'Mức lương tối thiểu', '1. Quy định mức lương tối thiểu tháng và mức lương tối thiểu giờ đối với người lao động làm việc cho người sử dụng lao động theo vùng như sau:
-
-2. Danh mục địa bàn vùng I, vùng II, vùng III, vùng IV được quy định tại Phụ lục ban hành kèm theo Nghị định này.
-
-3. Việc áp dụng địa bàn vùng được xác định theo nơi hoạt động của người sử dụng lao động như sau:
-a) Người sử dụng lao động hoạt động trên địa bàn thuộc vùng nào thì áp dụng mức lương tối thiểu quy định đối với địa bàn đó.
-b) Người sử dụng lao động có đơn vị, chi nhánh hoạt động trên các địa bàn có mức lương tối thiểu khác nhau thì đơn vị, chi nhánh hoạt động ở địa bàn nào, áp dụng mức lương tối thiểu quy định đối với địa bàn đó.
-c) Người sử dụng lao động hoạt động trong khu công nghiệp, khu chế xuất, khu công nghệ cao, khu công nghệ số tập trung nằm trên các địa bàn có mức lương tối thiểu khác nhau thì áp dụng theo địa bàn có mức lương tối thiểu cao nhất.
-d) Người sử dụng lao động hoạt động trên địa bàn có sự thay đổi tên hoặc chia thì tạm thời áp dụng mức lương tối thiểu quy định đối với địa bàn trước khi thay đổi tên hoặc chia cho đến khi Chính phủ có quy định mới.
-đ) Người sử dụng lao động hoạt động trên địa bàn được thành lập mới từ một địa bàn hoặc nhiều địa bàn có mức lương tối thiểu khác nhau thì áp dụng mức lương tối thiểu theo địa bàn có mức lương tối thiểu cao nhất cho đến khi Chính phủ có quy định mới.'),
-  ('134646c2-bf9d-5f44-88f1-4532332efb39', 'd8ca92ba-2262-53bd-8fa2-82412b6991bd', 'Chương IV', 'Điều 25', 'Trình tự, thủ tục cấp giấy phép', '1. Doanh nghiệp gửi một bộ hồ sơ theo quy định tại Điều 24 Nghị định này đến Sở Lao động - Thương binh và Xã hội nơi doanh nghiệp đặt trụ sở chính để đề nghị cấp giấy phép.
-
-2. Sau khi kiểm tra đủ giấy tờ quy định tại Điều 24 Nghị định này, Sở Lao động - Thương binh và Xã hội cấp giấy biên nhận ghi rõ ngày, tháng, năm nhận hồ sơ đề nghị cấp giấy phép.
-
-3.	Trong thời hạn 20 ngày làm việc kể từ ngày nhận được hồ sơ bảo đảm theo quy định, Sở Lao động - Thương binh và Xã hội thẩm tra, trình Chủ tịch Ủy ban nhân dân cấp tỉnh cấp giấy phép đối với doanh nghiệp. Trường hợp hồ sơ không bảo đảm theo quy định, trong thời hạn 10 ngày làm việc kể từ ngày tiếp nhận hồ sơ, Sở Lao động - Thương binh và Xã hội có văn bản yêu cầu doanh nghiệp hoàn thiện hồ sơ.
-
-4.	Trong thời hạn 07 ngày làm việc kể từ ngày nhận được hồ sơ trình của Sở Lao động - Thương binh và Xã hội, Chủ tịch Ủy ban nhân dân cấp tỉnh xem xét, cấp giấy phép đối với doanh nghiệp; trường hợp không cấp giấy phép thì có văn bản trả lời doanh nghiệp trong đó nêu rõ lý do không cấp giấy phép.
-
-5.	Không cấp giấy phép trong các trường hợp sau đây:
-a)	Không bảo đảm điều kiện theo quy định tại Điều 21 Nghị định này;
-b)	Đã sử dụng giấy phép giả để hoạt động cho thuê lại lao động;
-c)	Có người đại diện theo pháp luật đã từng là người đại diện theo pháp luật của doanh nghiệp bị thu hồi giấy phép vì những lý do tại các điểm d, đ và điểm e khoản 1 Điều 28 Nghị định này trong 05 năm liền kề trước khi đề nghị cấp giấy phép hoạt động cho thuê lại lao động;
-d)	Có người đại diện theo pháp luật đã từng là người đại diện theo pháp luật của doanh nghiệp sử dụng giấy phép giả.')
+Hợp đồng thuê nhà ở, hợp đồng thuê nhà để sử dụng vào mục đích khác được thực hiện theo quy định của Bộ luật này, Luật nhà ở và quy định khác của pháp luật có liên quan.')
 ON CONFLICT DO NOTHING;
 
 -- 4 phiên, phủ 4 trạng thái. 2 phiên còn hạn, 2 phiên hết hạn (test 410 SESSION_EXPIRED).
