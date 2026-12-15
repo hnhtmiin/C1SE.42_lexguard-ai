@@ -33,7 +33,7 @@ def main() -> int:
     p.add_argument("van_ban", type=Path)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--title", required=True)
-    p.add_argument("--law-type", required=True, choices=["labor", "civil"])
+    p.add_argument("--law-type", required=True, choices=["labor", "civil", "housing"])
     p.add_argument("--version", required=True)
     p.add_argument("--effective-date")
     p.add_argument("--source")

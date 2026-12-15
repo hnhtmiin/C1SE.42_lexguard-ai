@@ -205,7 +205,7 @@ def fix_document(path: Path, check: bool) -> None:
     name = path.name
     doc["source_url"] = (
         doc.get("source") if str(doc.get("source", "")).startswith("http")
-        else "https://vanban.chinhphu.vn"
+        else "https://phapluat.gov.vn"
     )
     if name == "nghi_dinh_293_2025.json":
         restore_wage_table(doc)
