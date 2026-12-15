@@ -1,4 +1,3 @@
-// Xem lại và sửa văn bản OCR trước khi phân tích.
 import 'package:flutter/material.dart';
 
 import '../services/analysis_service.dart';
@@ -6,17 +5,20 @@ import '../services/api_client.dart';
 import 'analyzing_screen.dart';
 
 class ReviewEditScreen extends StatefulWidget {
-  /// Phiên phân tích thật do màn Upload trả về (backend đã trích xuất xong văn bản).
-  final String sessionId;
+  /// Null when this is a newly generated draft.
+  /// Non-null for existing Upload/History sessions.
+  final String? sessionId;
+  final String contractType;
   final String text;
   final String accessToken;
 
   const ReviewEditScreen({
-    Key? key,
-    required this.sessionId,
+    super.key,
+    this.sessionId,
+    this.contractType = 'labor',
     required this.text,
     required this.accessToken,
-  }) : super(key: key);
+  });
 
   @override
   State<ReviewEditScreen> createState() => _ReviewEditScreenState();
@@ -24,6 +26,8 @@ class ReviewEditScreen extends StatefulWidget {
 
 class _ReviewEditScreenState extends State<ReviewEditScreen> {
   bool _isSubmitting = false;
+  String? _generatedSessionId;
+  String? _generatedSessionText;
 
   final AnalysisService _analysisService = const AnalysisService();
 
@@ -36,11 +40,12 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
     super.dispose();
   }
 
-  // Khi ấn "Check for risks": sửa văn bản (nếu người dùng đã sửa) -> khởi động
-  // phân tích -> màn Analyzing poll kết quả.
+  /// Update the draft if necessary, start risk analysis,
+  /// and navigate to the analyzing screen.
   Future<void> _handleCheckForRisks() async {
-    final sessionId = widget.sessionId;
     final accessToken = widget.accessToken;
+
+    if (_isSubmitting) return;
 
     setState(() {
       _isSubmitting = true;
@@ -49,12 +54,48 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
     try {
       final text = _contentController.text;
 
-      if (text != widget.text) {
+      if (text.trim().isEmpty) {
+        throw const ApiException(
+          message: 'Please enter the contract content before analysis.',
+        );
+      }
+
+      // Generated drafts do not have a session until the user
+      // explicitly starts risk analysis.
+      final isFirstGeneratedSubmission =
+          widget.sessionId == null && _generatedSessionId == null;
+
+      final sessionId = widget.sessionId ??
+          _generatedSessionId ??
+          await _analysisService.createGeneratedDraft(
+            accessToken: accessToken,
+            contractType: widget.contractType,
+            text: text,
+          );
+
+      if (widget.sessionId == null && isFirstGeneratedSubmission) {
+        _generatedSessionId = sessionId;
+        _generatedSessionText = text;
+      }
+
+      // Existing Upload/History session: update only if edited.
+      if (widget.sessionId != null && text != widget.text) {
         await _analysisService.updateText(
           accessToken: accessToken,
           sessionId: sessionId,
           text: text,
         );
+      } else if (widget.sessionId == null &&
+          !isFirstGeneratedSubmission &&
+          text != _generatedSessionText) {
+        // Retry after a failed analysis start with edited content.
+        await _analysisService.updateText(
+          accessToken: accessToken,
+          sessionId: sessionId,
+          text: text,
+        );
+
+        _generatedSessionText = text;
       }
 
       await _analysisService.startAnalysis(
@@ -62,9 +103,7 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
         sessionId: sessionId,
       );
 
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       Navigator.push(
         context,
@@ -75,13 +114,11 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
           ),
         ),
       );
-    } on ApiException catch (e) {
-      if (!mounted) {
-        return;
-      }
+    } on ApiException catch (error) {
+      if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
+        SnackBar(content: Text(error.message)),
       );
     } finally {
       if (mounted) {
@@ -92,11 +129,130 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
     }
   }
 
-  void _handleExportDraft() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Đã xuất bản thảo thành công!'),
-        backgroundColor: Colors.green,
+  Widget _buildProgressIndicator() {
+    return Padding(
+      padding: const EdgeInsets.only(right: 16),
+      child: Row(
+        children: [
+          _buildProgressDot(active: true),
+          _buildProgressLine(),
+          _buildProgressDot(active: true),
+          const SizedBox(width: 4),
+          _buildProgressDot(active: false),
+          const SizedBox(width: 4),
+          _buildProgressDot(active: false),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProgressDot({required bool active}) {
+    return Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(
+        color: active ? const Color(0xFF1B2A4A) : Colors.grey.shade400,
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+
+  Widget _buildProgressLine() {
+    return Container(
+      width: 16,
+      height: 2,
+      color: const Color(0xFF1B2A4A),
+    );
+  }
+
+  Widget _buildInstructionBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFECE6),
+        border: const Border(
+          left: BorderSide(
+            color: Color(0xFFC5B358),
+            width: 4,
+          ),
+        ),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        'Review and edit your contract before proceeding '
+        'to risk analysis.',
+        style: TextStyle(
+          fontSize: 12.5,
+          color: Colors.grey.shade800,
+          height: 1.4,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContractEditor() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.shade200,
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: _contentController,
+        maxLines: null,
+        style: const TextStyle(
+          fontSize: 14,
+          color: Colors.black87,
+          height: 1.5,
+        ),
+        decoration: const InputDecoration(
+          border: InputBorder.none,
+          hintText: 'Your contract content...',
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCheckForRisksButton() {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF1B2A4A),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          elevation: 0,
+        ),
+        onPressed: _isSubmitting ? null : _handleCheckForRisks,
+        child: _isSubmitting
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    Colors.white,
+                  ),
+                ),
+              )
+            : const Text(
+                'Check for Risks',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
       ),
     );
   }
@@ -109,92 +265,35 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.black, size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios,
+            color: Colors.black,
+            size: 20,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'Review & edit',
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
+          'Review & Edit',
+          style: TextStyle(
+            color: Colors.black,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16.0),
-            child: Row(
-              children: [
-                Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF1B2A4A), shape: BoxShape.circle)),
-                Container(width: 16, height: 2, color: const Color(0xFF1B2A4A)),
-                Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF1B2A4A), shape: BoxShape.circle)),
-                const SizedBox(width: 4),
-                Container(width: 8, height: 8, decoration: BoxDecoration(color: Colors.grey.shade400, shape: BoxShape.circle)),
-                const SizedBox(width: 4),
-                Container(width: 8, height: 8, decoration: BoxDecoration(color: Colors.grey.shade400, shape: BoxShape.circle)),
-              ],
-            ),
-          ),
+          _buildProgressIndicator(),
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEFECE6),
-                border: Border(left: BorderSide(color: const Color(0xFFC5B358), width: 4)),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                'Văn bản dưới đây được trích xuất từ tệp bạn vừa tải lên.\n'
-                'Hãy kiểm tra và sửa lỗi trước khi phân tích.',
-                style: TextStyle(fontSize: 12.5, color: Colors.grey.shade800, height: 1.4),
-              ),
-            ),
+            _buildInstructionBanner(),
             const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [BoxShadow(color: Colors.grey.shade200, blurRadius: 8, offset: const Offset(0, 4))],
-              ),
-              child: TextField(
-                controller: _contentController,
-                maxLines: null,
-                style: const TextStyle(fontSize: 14, color: Colors.black87, height: 1.5),
-                decoration: const InputDecoration(border: InputBorder.none),
-              ),
-            ),
+            _buildContractEditor(),
             const SizedBox(height: 32),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: BorderSide(color: Colors.grey.shade400),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: _handleExportDraft,
-                    child: const Text('Export draft', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 14)),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1B2A4A),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 0,
-                    ),
-                    onPressed: _isSubmitting ? null : _handleCheckForRisks,
-                    child: const Text('Check for risks', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                  ),
-                ),
-              ],
-            ),
+            _buildCheckForRisksButton(),
           ],
         ),
       ),

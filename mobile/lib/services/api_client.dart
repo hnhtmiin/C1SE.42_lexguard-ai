@@ -167,6 +167,69 @@ class ApiClient {
 
     return Uint8List.fromList(response.bodyBytes);
   }
+  Future<Uint8List> postBytes(
+    String url, {
+    required Map<String, dynamic> body,
+    String? accessToken,
+  }) async {
+    Future<http.Response> send(String? token) {
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+        'Accept': 'application/pdf',
+      };
+
+      final resolvedToken = _resolveToken(token);
+
+      if (resolvedToken != null && resolvedToken.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $resolvedToken';
+      }
+
+      return http
+          .post(
+            Uri.parse(url),
+            headers: headers,
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 60));
+    }
+
+    http.Response response;
+
+    try {
+      response = await send(_resolveToken(accessToken));
+
+      if (response.statusCode == 401 && _refreshToken != null) {
+        await ApiClient.refreshSession();
+        response = await send(ApiClient.accessToken);
+      }
+    } on SocketException {
+      throw const ApiException(
+        statusCode: 0,
+        message:
+            'Không thể kết nối đến server. Hãy kiểm tra Backend và kết nối mạng.',
+      );
+    } on http.ClientException {
+      throw const ApiException(
+        statusCode: 0,
+        message:
+            'Không thể kết nối đến server. Hãy kiểm tra Backend và kết nối mạng.',
+      );
+    } on TimeoutException {
+      throw const ApiException(
+        statusCode: 0,
+        message: 'Yêu cầu xuất PDF quá thời gian chờ. Vui lòng thử lại.',
+      );
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw parseApiError(
+        response.statusCode,
+        utf8.decode(response.bodyBytes, allowMalformed: true),
+      );
+    }
+
+    return Uint8List.fromList(response.bodyBytes);
+  }
 
   Future<Map<String, dynamic>> getJson(
     String url, {

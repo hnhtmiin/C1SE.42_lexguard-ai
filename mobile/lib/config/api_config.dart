@@ -41,8 +41,12 @@ class ApiConfig {
   static final String changePassword = '$apiBaseUrl/auth/password';
 
   // --- Contract ---
+  static final String exportContractPdf = '$apiBaseUrl/contracts/export-pdf';
 
   static final String contractsUpload = '$apiBaseUrl/contracts/upload';
+
+  static final String createGeneratedDraft =
+      '$apiBaseUrl/contracts/analyze-draft';
 
   static String contractSession(String sessionId) =>
       '$apiBaseUrl/contracts/$sessionId';

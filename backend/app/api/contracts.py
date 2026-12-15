@@ -10,7 +10,16 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -19,6 +28,7 @@ from app.core.database import get_db
 from app.core.errors import AppError, error_response
 from app.core.security import decode_access_token
 from app.models.user import User
+from app.models.analysis import ContractType, SourceType
 from app.repositories.analysis_repository import AnalysisRepository
 from app.schemas.contract import (
     ContractSessionResponse,
@@ -28,11 +38,14 @@ from app.schemas.contract import (
     ContractUploadResponse,
     GenerateContractRequest,
     GenerateContractResponse,
+    AnalyzeDraftRequest,
+    ExportContractPdfRequest,
 )
 from app.services.analysis_service import AnalysisService
 from app.services.contract_service import ContractService
 from app.services.extraction_service import GIOI_HAN_BYTE
-
+from app.services.contract_pdf_service import generate_contract_pdf
+from app.services.report_service import PDFFontNotFoundError
 
 router = APIRouter()
 
@@ -88,7 +101,6 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Không tìm thấy tài khoản.",
-            headers={"WWW-Authenticate": "Bearer"},
         )
 
     if not user.is_active:
@@ -174,6 +186,49 @@ def generate_contract(
         )
 
 
+@router.post(
+    "/contracts/analyze-draft",
+    response_model=ContractSessionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_generated_draft_session(
+    request: AnalyzeDraftRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Chỉ tạo phiên khi người dùng xác nhận Check for risks."""
+
+    if not request.text.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Nội dung hợp đồng không được để trống.",
+        )
+
+    try:
+        contract_type = ContractType(request.contract_type)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Loại hợp đồng không hợp lệ.",
+        )
+
+    session = AnalysisRepository(db).create_session(
+        user_id=user.id,
+        contract_type=contract_type,
+        source_type=SourceType.generated,
+        working_text=request.text,
+    )
+
+    return ContractSessionResponse(
+        session_id=session.id,
+        contract_type=session.contract_type.value,
+        status=session.status.value,
+        text=session.working_text or "",
+        created_at=session.created_at,
+        expires_at=session.expires_at,
+    )
+
+
 # =========================================================
 # UPLOAD (API Contract nhóm 3)
 # =========================================================
@@ -257,3 +312,48 @@ def delete_contract_session(
         service.delete_contract_session(session_id=session_id, user_id=user.id)
     except AppError as err:
         return error_response(err)
+
+
+# =========================================================
+# EXPORT GENERATED CONTRACT PDF
+# =========================================================
+
+
+@router.post("/contracts/export-pdf")
+def export_contract_pdf(
+    request: ExportContractPdfRequest,
+    user: User = Depends(get_current_user),
+):
+    """Export the current generated or edited contract as PDF."""
+
+    try:
+        pdf_bytes = generate_contract_pdf(
+            contract_type=request.contract_type,
+            text=request.text,
+        )
+    except PDFFontNotFoundError as err:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="PDF font configuration is unavailable.",
+        ) from err
+    except ValueError as err:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(err),
+        ) from err
+
+    filename = (
+        "lexguard-labor-contract.pdf"
+        if request.contract_type == "labor"
+        else "lexguard-lease-contract.pdf"
+    )
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

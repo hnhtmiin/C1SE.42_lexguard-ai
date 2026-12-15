@@ -384,47 +384,148 @@ def test_06_re_analyze_updates_history_without_duplicates(client, clean_test_use
     db_session.commit()
 
 
-def test_generated_contracts_appear_in_history(client, clean_test_user, db_session):
+def test_generated_contracts_follow_option_a(
+    client,
+    clean_test_user,
+    db_session,
+):
     user, _ = clean_test_user
-    headers = {"Authorization": f"Bearer {create_access_token(subject=str(user.id))}"}
+
+    headers = {
+        "Authorization": f"Bearer {create_access_token(subject=str(user.id))}"
+    }
+
+    # Dữ liệu hợp lệ theo Data Dictionary V1.0.
     payload = {
         "template_id": "tpl_labor_basic",
         "contract_type": "labor",
-        "data": {"employer_name": "Example Company", "employee_name": "Example", "salary": 10000000},
+        "data": {
+            # A. Employer
+            "employer_name": "Example Company",
+            "employer_address": "123 Nguyen Van Linh, Da Nang",
+            "employer_representative": "Nguyen Van A",
+            "employer_representative_title": "Director",
+
+            # B. Employee
+            "employee_name": "Tran Van B",
+            "employee_dob": "1995-05-15",
+            "employee_gender": "male",
+            "employee_address": "456 Le Duan, Da Nang",
+            "employee_id_number": "012345678901",
+
+            # C. Work
+            "job_title": "Software Developer",
+            "job_description": "Develop and maintain software applications.",
+            "work_location": "Da Nang",
+
+            # D. Contract term / Probation
+            "contract_term": "fixed",
+            "start_date": "2026-01-01",
+            "end_date": "2027-01-01",
+
+            # E. Salary
+            "salary": 10000000,
+            "salary_payment_method": "bank_transfer",
+            "salary_payment_period": "month",
+            "salary_allowances": "Phụ cấp ăn trưa theo quy định công ty.",
+            "salary_review_policy": "Lương được xem xét định kỳ hằng năm.",
+
+            # F. Working conditions
+            "working_hours": "08 giờ/ngày, từ thứ Hai đến thứ Sáu.",
+            "rest_period": "Nghỉ hằng tuần theo quy định.",
+            "protective_equipment": "Trang bị theo yêu cầu công việc.",
+        },
     }
 
-    first = client.post("/api/contracts/generate", json=payload, headers=headers)
-    second = client.post("/api/contracts/generate", json=payload, headers=headers)
-    assert first.status_code == second.status_code == 201
-    first_id = first.json()["session_id"]
-    second_id = second.json()["session_id"]
+    # Ghi nhận số AnalysisSession trước khi Generate.
+    sessions_before = (
+        db_session.query(AnalysisSession)
+        .filter(AnalysisSession.user_id == user.id)
+        .count()
+    )
 
-    page = client.get("/api/history?page_size=1&contract_type=labor", headers=headers).json()
-    assert (page["page"], page["page_size"], page["total"]) == (1, 1, 2)
-    rows = client.get("/api/history", headers=headers).json()["items"]
-    assert {row["id"] for row in rows} == {first_id, second_id}
-    assert all("text" not in row and row["risk_high_count"] == 0 for row in rows)
-    assert client.get("/api/history?contract_type=lease", headers=headers).json()["items"] == []
+    # 1. Generate lần thứ nhất.
+    first = client.post(
+        "/api/contracts/generate",
+        json=payload,
+        headers=headers,
+    )
 
-    entry_path = f"/api/history/{first_id}"
-    renamed = client.patch(entry_path, json={"label": "Hợp đồng thứ nhất"}, headers=headers)
-    assert renamed.status_code == 200
-    assert renamed.json()["label"] == "Hợp đồng thứ nhất"
+    assert first.status_code == 201
 
-    db_session.add(AnalysisClause(session_id=uuid.UUID(first_id), risk_level="HIGH"))
-    db_session.commit()
-    assert client.post(f"/api/analysis/{first_id}/re-analyze", headers=headers).status_code == 202
-    rows = {row["id"]: row for row in client.get("/api/history", headers=headers).json()["items"]}
-    assert rows[first_id]["risk_high_count"] == 1
-    assert rows[first_id]["label"] == "Hợp đồng thứ nhất"
-    assert rows[second_id]["risk_high_count"] == 0
-    summary = client.get("/api/history/summary", headers=headers).json()
-    assert summary["total_analyses"] == 2 and summary["total_high"] == 1
+    first_body = first.json()
 
-    assert client.delete(entry_path, headers=headers).status_code == 204
-    assert client.post(f"/api/analysis/{first_id}/re-analyze", headers=headers).status_code == 202
-    rows = client.get("/api/history", headers=headers).json()["items"]
-    assert [row["id"] for row in rows] == [second_id]
+    assert first_body["contract_type"] == "labor"
+    assert isinstance(first_body["text"], str)
+    assert first_body["text"].strip() != ""
+    assert "session_id" not in first_body
+
+    # 2. Generate lần thứ hai.
+    second = client.post(
+        "/api/contracts/generate",
+        json=payload,
+        headers=headers,
+    )
+
+    assert second.status_code == 201
+
+    second_body = second.json()
+
+    assert second_body["contract_type"] == "labor"
+    assert isinstance(second_body["text"], str)
+    assert second_body["text"].strip() != ""
+    assert "session_id" not in second_body
+
+    # 3. Hai lần Generate không được tạo AnalysisSession.
+    sessions_after_generate = (
+        db_session.query(AnalysisSession)
+        .filter(AnalysisSession.user_id == user.id)
+        .count()
+    )
+
+    assert sessions_after_generate == sessions_before
+
+    # 4. Chỉ khi người dùng chọn Check for risks,
+    # Flutter mới gọi analyze-draft.
+    analyze_response = client.post(
+        "/api/contracts/analyze-draft",
+        json={
+            "contract_type": "labor",
+            "text": first_body["text"],
+        },
+        headers=headers,
+    )
+
+    assert analyze_response.status_code == 201
+
+    analyze_body = analyze_response.json()
+
+    assert "session_id" in analyze_body
+    assert analyze_body["session_id"] is not None
+    assert analyze_body["contract_type"] == "labor"
+    assert analyze_body["text"] == first_body["text"]
+
+    # 5. Xác nhận lúc này mới có thêm một AnalysisSession.
+    sessions_after_analyze = (
+        db_session.query(AnalysisSession)
+        .filter(AnalysisSession.user_id == user.id)
+        .count()
+    )
+
+    assert sessions_after_analyze == sessions_before + 1
+
+    # 6. Xác nhận session thực sự tồn tại trong database.
+    created_session = (
+        db_session.query(AnalysisSession)
+        .filter(
+            AnalysisSession.id == uuid.UUID(analyze_body["session_id"]),
+            AnalysisSession.user_id == user.id,
+        )
+        .one_or_none()
+    )
+
+    assert created_session is not None
+    assert created_session.working_text == first_body["text"]
 
 
 def test_uploaded_drafts_appear_in_history_and_open_for_review(client, clean_test_user, monkeypatch):

@@ -3,32 +3,159 @@ import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import '../services/contract_service.dart';
 import '../theme/app_theme.dart';
+import 'create_contract_result_screen.dart';
 
 class CreateContractScreen extends StatefulWidget {
-  const CreateContractScreen({
-    super.key,
-  });
+  const CreateContractScreen({super.key});
 
   @override
-  State<CreateContractScreen> createState() =>
-      _CreateContractScreenState();
+  State<CreateContractScreen> createState() => _CreateContractScreenState();
 }
 
-class _CreateContractScreenState
-    extends State<CreateContractScreen> {
-  final ContractService _contractService =
-      ContractService();
+class _CreateContractScreenState extends State<CreateContractScreen> {
+  final ContractService _contractService = ContractService();
+
+  final Map<String, TextEditingController> _controllers = {};
+  final Map<String, String?> _selectedValues = {};
 
   ContractTemplate? _template;
 
-  final Map<String, TextEditingController> _controllers = {};
-
-  String? _selectedContractTerm;
+  String _contractType = 'labor';
 
   bool _isLoadingTemplate = true;
   bool _isGenerating = false;
+  bool _useProbation = false;
 
   String? _errorText;
+
+  static const Map<String, String> _fieldLabels = {
+    // Labor - Employer
+    'employer_name': 'Employer Name',
+    'employer_address': 'Employer Address',
+    'employer_phone': 'Employer Phone Number',
+    'employer_representative': 'Employer Representative',
+    'employer_representative_title': 'Representative Position',
+
+    // Labor - Employee
+    'employee_name': 'Employee Full Name',
+    'employee_dob': 'Date of Birth',
+    'employee_gender': 'Gender',
+    'employee_address': 'Employee Address',
+    'employee_phone': 'Employee Phone Number',
+    'employee_id_number': 'Personal ID Number',
+
+    // Labor - Job
+    'job_title': 'Job Title',
+    'job_description': 'Job Description',
+    'work_location': 'Work Location',
+
+    // Labor - Contract terms
+    'contract_term': 'Contract Term',
+    'start_date': 'Start Date',
+    'end_date': 'End Date',
+    'probation_days': 'Probation Period (Days)',
+
+    // Labor - Salary
+    'salary': 'Monthly Salary (VND)',
+    'salary_payment_method': 'Salary Payment Method',
+    'salary_payment_period': 'Salary Payment Schedule',
+    'salary_allowances': 'Salary Allowances',
+    'salary_review_policy': 'Salary Review Policy',
+
+    // Labor - Working conditions
+    'working_hours': 'Working Hours',
+    'rest_period': 'Rest Period',
+    'protective_equipment': 'Work Equipment and Safety',
+
+    // Lease - Lessor
+    'lessor_name': 'Landlord Name',
+    'lessor_address': 'Landlord Address',
+    'lessor_phone': 'Landlord Phone Number',
+    'lessor_id_number': 'Landlord ID Number',
+    'lessor_representative': 'Landlord Representative',
+
+    // Lease - Lessee
+    'lessee_name': 'Tenant Name',
+    'lessee_address': 'Tenant Address',
+    'lessee_phone': 'Tenant Phone Number',
+    'lessee_id_number': 'Tenant ID Number',
+    'lessee_representative': 'Tenant Representative',
+
+    // Lease - Property
+    'property_address': 'Rental Property Address',
+    'property_description': 'Property Description',
+
+    // Lease - Term and handover
+    'lease_term_type': 'Lease Term',
+    'lease_start_date': 'Lease Start Date',
+    'lease_end_date': 'Lease End Date',
+    'handover_date': 'Handover Date',
+
+    // Lease - Payment
+    'rent_amount': 'Rent Amount (VND)',
+    'rent_payment_cycle': 'Payment Cycle',
+    'rent_payment_due': 'Payment Due Date / Schedule',
+    'rent_payment_method': 'Rent Payment Method',
+
+    // Lease - Deposit
+    'deposit_amount': 'Security Deposit (VND)',
+    'deposit_refund_terms': 'Deposit Refund Terms',
+
+    // Lease - Other terms
+    'utilities_and_service_fees': 'Utilities and Service Fees',
+    'handover_condition': 'Property Handover Condition',
+    'special_agreements': 'Special Agreements',
+    'signing_date': 'Signing Date',
+    'effective_date': 'Effective Date',
+  };
+
+  static const Map<String, String> _optionLabels = {
+    'male': 'Male',
+    'female': 'Female',
+    'other': 'Other',
+
+    'fixed': 'Fixed Term',
+    'indefinite': 'Indefinite Term',
+    'infinite': 'Indefinite Term',
+
+    'cash': 'Cash',
+    'bank_transfer': 'Bank Transfer',
+
+    // Labor payment periods
+    'month': 'Monthly',
+    'week': 'Weekly',
+    'day': 'Daily',
+    'hour': 'Hourly',
+
+    // Lease payment cycles
+    'monthly': 'Monthly',
+    'quarterly': 'Quarterly',
+    'six_months': 'Every Six Months',
+    'yearly': 'Yearly',
+
+    'custom': 'Other Agreement',
+
+    // Other payment methods
+    'nam': 'Male',
+    'nữ': 'Female',
+    'khác': 'Other',
+
+    'có thời hạn': 'Fixed Term',
+    'không xác định thời hạn': 'Indefinite Term',
+
+    'tiền mặt': 'Cash',
+    'chuyển khoản': 'Bank Transfer',
+
+    'hằng tháng': 'Monthly',
+    'hàng tháng': 'Monthly',
+    'hằng quý': 'Quarterly',
+    'hàng quý': 'Quarterly',
+    '06 tháng': 'Every Six Months',
+    '6 tháng': 'Every Six Months',
+    'hằng năm': 'Yearly',
+    'hàng năm': 'Yearly',
+    'tùy chỉnh': 'Other Agreement',
+  };
 
   @override
   void initState() {
@@ -38,11 +165,47 @@ class _CreateContractScreenState
 
   @override
   void dispose() {
+    _disposeControllers();
+    super.dispose();
+  }
+
+  void _disposeControllers() {
     for (final controller in _controllers.values) {
       controller.dispose();
     }
+    _controllers.clear();
+  }
 
-    super.dispose();
+  String _fieldLabel(ContractField field) {
+    return _fieldLabels[field.key] ?? field.label;
+  }
+
+  String _optionLabel(ContractFieldOption option) {
+    final value = option.value.trim().toLowerCase();
+    final label = option.label.trim().toLowerCase();
+
+    return _optionLabels[value] ?? _optionLabels[label] ?? option.label;
+  }
+
+  Future<void> _changeContractType(String? value) async {
+    if (value == null ||
+        value == _contractType ||
+        _isLoadingTemplate ||
+        _isGenerating) {
+      return;
+    }
+
+    _disposeControllers();
+
+    setState(() {
+      _contractType = value;
+      _template = null;
+      _selectedValues.clear();
+      _useProbation = false;
+      _errorText = null;
+    });
+
+    await _loadTemplate();
   }
 
   Future<void> _loadTemplate() async {
@@ -52,19 +215,17 @@ class _CreateContractScreenState
     });
 
     try {
-      final templates =
-          await _contractService.getTemplates(
-        contractType: 'labor',
+      final templates = await _contractService.getTemplates(
+        contractType: _contractType,
       );
 
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       if (templates.isEmpty) {
         setState(() {
-          _errorText =
-              'Không tìm thấy mẫu hợp đồng lao động.';
+          _errorText = _contractType == 'labor'
+              ? 'No employment contract template was found.'
+              : 'No residential lease template was found.';
           _isLoadingTemplate = false;
         });
         return;
@@ -72,10 +233,21 @@ class _CreateContractScreenState
 
       final template = templates.first;
 
+      if (template.contractType != _contractType) {
+        setState(() {
+          _errorText =
+              'The template contract type does not match your selection.';
+          _isLoadingTemplate = false;
+        });
+        return;
+      }
+
       for (final field in template.fields) {
         if (field.type != 'select') {
-          _controllers[field.key] =
-              TextEditingController();
+          _controllers.putIfAbsent(
+            field.key,
+            () => TextEditingController(),
+          );
         }
       }
 
@@ -84,63 +256,104 @@ class _CreateContractScreenState
         _isLoadingTemplate = false;
       });
     } on ApiException catch (error) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       setState(() {
         _errorText = error.message;
         _isLoadingTemplate = false;
       });
     } catch (_) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       setState(() {
-        _errorText =
-            'Không thể tải mẫu hợp đồng.';
+        _errorText = 'Unable to load the contract template.';
         _isLoadingTemplate = false;
       });
     }
   }
 
-  Future<void> _pickDate(
-    ContractField field,
-  ) async {
-    final controller = _controllers[field.key];
+  bool _hasPositiveDeposit() {
+    final value = _controllers['deposit_amount']?.text.trim() ?? '';
+    final amount = num.tryParse(value);
+    return amount != null && amount > 0;
+  }
 
-    if (controller == null) {
-      return;
+  bool _isFieldVisible(ContractField field) {
+    if (field.key == 'end_date') {
+      return _selectedValues['contract_term'] == 'fixed';
     }
 
-    final initialDate = DateTime.now();
+    if (field.key == 'probation_days') {
+      return _useProbation;
+    }
+
+    if (field.key == 'lease_end_date') {
+      return _selectedValues['lease_term_type'] == 'fixed';
+    }
+
+    if (field.key == 'deposit_refund_terms') {
+      return _hasPositiveDeposit();
+    }
+
+    return true;
+  }
+
+  Future<void> _pickDate(ContractField field) async {
+    final controller = _controllers[field.key];
+
+    if (controller == null) return;
+
+    final existing = DateTime.tryParse(controller.text);
+    final now = DateTime.now();
+
+    final initialDate = existing ??
+        DateTime(
+          now.year - 20,
+          now.month,
+          now.day,
+        );
 
     final picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
-      firstDate: DateTime(2000),
+      firstDate: DateTime(1900),
       lastDate: DateTime(2100),
     );
 
-    if (picked == null) {
-      return;
-    }
+    if (picked == null) return;
 
-    controller.text =
-        '${picked.year.toString().padLeft(4, '0')}-'
+    controller.text = '${picked.year.toString().padLeft(4, '0')}-'
         '${picked.month.toString().padLeft(2, '0')}-'
         '${picked.day.toString().padLeft(2, '0')}';
+
+    if (mounted) setState(() {});
   }
 
-  String? _validateField(
-    ContractField field,
-  ) {
+  String? _validateField(ContractField field) {
+    if (!_isFieldVisible(field)) return null;
+
+    final label = _fieldLabel(field);
+
     if (field.type == 'select') {
-      if (field.required &&
-          (_selectedContractTerm == null ||
-              _selectedContractTerm!.isEmpty)) {
-        return 'Vui lòng chọn ${field.label}.';
+      final value = _selectedValues[field.key];
+
+      if (field.required && (value == null || value.isEmpty)) {
+        return 'Please select $label.';
+      }
+
+      return null;
+    }
+
+    if (field.type == 'select_or_text') {
+      final selected = _selectedValues[field.key];
+
+      if (selected == null || selected.isEmpty) {
+        return 'Please select $label.';
+      }
+
+      if (selected == 'custom' &&
+          (_controllers[field.key]?.text.trim().isEmpty ?? true)) {
+        return 'Please enter ${label.toLowerCase()}.';
       }
 
       return null;
@@ -148,39 +361,126 @@ class _CreateContractScreenState
 
     final controller = _controllers[field.key];
 
-    if (controller == null) {
-      return null;
-    }
+    if (controller == null) return null;
 
     final value = controller.text.trim();
 
-    if (field.required && value.isEmpty) {
-      return 'Vui lòng nhập ${field.label}.';
+    final isConditionallyRequired = (field.key == 'end_date' &&
+            _selectedValues['contract_term'] == 'fixed') ||
+        (field.key == 'probation_days' && _useProbation) ||
+        (field.key == 'lease_end_date' &&
+            _selectedValues['lease_term_type'] == 'fixed') ||
+        (field.key == 'deposit_refund_terms' && _hasPositiveDeposit());
+
+    final isRequired = field.key == 'deposit_refund_terms'
+        ? isConditionallyRequired
+        : field.required || isConditionallyRequired;
+
+    if (isRequired && value.isEmpty) {
+      return 'Please enter $label.';
     }
 
-    if (value.isEmpty) {
-      return null;
-    }
+    if (value.isEmpty) return null;
 
     if (field.type == 'number') {
-      final number = double.tryParse(value);
+      final number = num.tryParse(value);
 
       if (number == null) {
-        return '${field.label} phải là số.';
+        return '$label must be a valid number.';
+      }
+
+      if (field.key == 'probation_days' && number % 1 != 0) {
+        return '$label must be a whole number.';
       }
 
       if (field.min != null && number < field.min!) {
-        return '${field.label} phải lớn hơn hoặc bằng ${field.min}.';
+        return '$label must be greater than or equal to ${field.min}.';
       }
 
       if (field.max != null && number > field.max!) {
-        return '${field.label} phải nhỏ hơn hoặc bằng ${field.max}.';
+        return '$label must be less than or equal to ${field.max}.';
       }
     }
 
-    if (field.maxLength != null &&
-        value.length > field.maxLength!) {
-      return '${field.label} tối đa ${field.maxLength} ký tự.';
+    if (field.maxLength != null && value.length > field.maxLength!) {
+      return '$label must not exceed ${field.maxLength} characters.';
+    }
+
+    if (field.type == 'date' && DateTime.tryParse(value) == null) {
+      return 'Please enter a valid $label.';
+    }
+
+    return null;
+  }
+
+  DateTime _addMonths(DateTime date, int months) {
+    final monthIndex = date.month - 1 + months;
+    final year = date.year + monthIndex ~/ 12;
+    final month = monthIndex % 12 + 1;
+
+    final lastDay = DateTime(
+      year,
+      month + 1,
+      0,
+    ).day;
+
+    return DateTime(
+      year,
+      month,
+      date.day > lastDay ? lastDay : date.day,
+    );
+  }
+
+  String? _validateDateRelationship() {
+    if (_contractType == 'labor') {
+      final term = _selectedValues['contract_term'];
+
+      final startText = _controllers['start_date']?.text.trim() ?? '';
+
+      final startDate = DateTime.tryParse(startText);
+
+      if (startDate == null) return null;
+
+      if (term == 'fixed') {
+        final endText = _controllers['end_date']?.text.trim() ?? '';
+
+        final endDate = DateTime.tryParse(endText);
+
+        if (endDate == null) return null;
+
+        if (!endDate.isAfter(startDate)) {
+          return 'The contract end date must be after the start date.';
+        }
+
+        if (endDate.isAfter(_addMonths(startDate, 36))) {
+          return 'The default contract term must not exceed 36 months. '
+              'Exceptions require separate legal review.';
+        }
+      }
+
+      return null;
+    }
+
+    if (_contractType == 'lease') {
+      final term = _selectedValues['lease_term_type'];
+
+      final startText = _controllers['lease_start_date']?.text.trim() ?? '';
+
+      final startDate = DateTime.tryParse(startText);
+
+      if (startDate == null || term != 'fixed') {
+        return null;
+      }
+
+      final endText = _controllers['lease_end_date']?.text.trim() ?? '';
+
+      final endDate = DateTime.tryParse(endText);
+
+      if (endDate == null) return null;
+
+      if (!endDate.isAfter(startDate)) {
+        return 'The lease end date must be after the lease start date.';
+      }
     }
 
     return null;
@@ -189,9 +489,7 @@ class _CreateContractScreenState
   Future<void> _generateContract() async {
     final template = _template;
 
-    if (template == null || _isGenerating) {
-      return;
-    }
+    if (template == null || _isGenerating) return;
 
     for (final field in template.fields) {
       final error = _validateField(field);
@@ -204,6 +502,15 @@ class _CreateContractScreenState
       }
     }
 
+    final dateError = _validateDateRelationship();
+
+    if (dateError != null) {
+      setState(() {
+        _errorText = dateError;
+      });
+      return;
+    }
+
     setState(() {
       _errorText = null;
       _isGenerating = true;
@@ -213,64 +520,101 @@ class _CreateContractScreenState
       final data = <String, dynamic>{};
 
       for (final field in template.fields) {
+        if (!_isFieldVisible(field)) continue;
+
         if (field.type == 'select') {
-          if (_selectedContractTerm != null) {
-            data[field.key] = _selectedContractTerm;
+          final selected = _selectedValues[field.key];
+
+          if (selected != null && selected.isNotEmpty) {
+            data[field.key] = selected;
           }
 
           continue;
         }
 
-        final controller = _controllers[field.key];
+        if (field.type == 'select_or_text') {
+          final selected = _selectedValues[field.key];
 
-        if (controller == null) {
+          if (selected == 'custom') {
+            final customValue = _controllers[field.key]?.text.trim() ?? '';
+
+            if (customValue.isNotEmpty) {
+              data[field.key] = customValue;
+            }
+          } else if (selected != null) {
+            data[field.key] = selected;
+          }
+
           continue;
         }
 
-        final value = controller.text.trim();
+        final value = _controllers[field.key]?.text.trim() ?? '';
 
-        if (value.isEmpty) {
-          continue;
-        }
+        if (value.isEmpty) continue;
 
         if (field.type == 'number') {
-          final number = num.tryParse(value);
-
-          if (number != null) {
-            data[field.key] = number;
-          }
+          data[field.key] = num.parse(value);
         } else {
           data[field.key] = value;
         }
       }
 
-      await _contractService.generateContract(
+      if (_contractType == 'labor' &&
+          _selectedValues['contract_term'] == 'indefinite') {
+        data.remove('end_date');
+      }
+
+      if (_contractType == 'labor' && !_useProbation) {
+        data.remove('probation_days');
+      }
+
+      if (_contractType == 'lease' &&
+          _selectedValues['lease_term_type'] == 'indefinite') {
+        data.remove('lease_end_date');
+      }
+
+      if (_contractType == 'lease' && !_hasPositiveDeposit()) {
+        data.remove('deposit_refund_terms');
+      }
+
+      final result = await _contractService.generateContract(
         templateId: template.id,
         contractType: template.contractType,
         data: data,
       );
 
-      if (!mounted) {
-        return;
+      if (!mounted) return;
+
+      final accessToken = ApiClient.accessToken;
+
+      if (accessToken == null || accessToken.isEmpty) {
+        throw const ApiException(
+          statusCode: 401,
+          message: 'Your session has expired. Please sign in again.',
+        );
       }
 
-      Navigator.of(context).pop(true);
+      // Generate chỉ tạo nội dung hợp đồng.
+      // Chuyển thẳng sang màn kết quả, chưa tạo AnalysisSession.
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => CreateContractResultScreen(
+            result: result,
+            accessToken: accessToken,
+          ),
+        ),
+      );
     } on ApiException catch (error) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       setState(() {
         _errorText = error.message;
       });
     } catch (_) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       setState(() {
-        _errorText =
-            'Không thể tạo hợp đồng. Vui lòng thử lại.';
+        _errorText = 'Unable to generate the contract. Please try again.';
       });
     } finally {
       if (mounted) {
@@ -281,11 +625,13 @@ class _CreateContractScreenState
     }
   }
 
-  Widget _buildField(
-    ContractField field,
-  ) {
+  Widget _buildField(ContractField field) {
     if (field.type == 'select') {
       return _buildSelectField(field);
+    }
+
+    if (field.type == 'select_or_text') {
+      return _buildSelectOrTextField(field);
     }
 
     final controller = _controllers[field.key];
@@ -300,7 +646,7 @@ class _CreateContractScreenState
         readOnly: true,
         onTap: () => _pickDate(field),
         decoration: InputDecoration(
-          labelText: field.label,
+          labelText: _fieldLabel(field),
           hintText: 'YYYY-MM-DD',
           suffixIcon: const Icon(
             Icons.calendar_today_outlined,
@@ -309,40 +655,192 @@ class _CreateContractScreenState
       );
     }
 
+    final isMultiline = field.type == 'textarea';
+
     return TextFormField(
       controller: controller,
+      maxLength: field.maxLength,
+      minLines: isMultiline ? 3 : 1,
+      maxLines: isMultiline ? 6 : 1,
       keyboardType: field.type == 'number'
           ? const TextInputType.numberWithOptions(
               decimal: true,
             )
-          : TextInputType.text,
+          : isMultiline
+              ? TextInputType.multiline
+              : TextInputType.text,
+      onChanged: field.key == 'deposit_amount'
+          ? (_) {
+              if (mounted) setState(() {});
+            }
+          : null,
       decoration: InputDecoration(
-        labelText: field.label,
+        labelText: _fieldLabel(field),
       ),
     );
   }
 
-  Widget _buildSelectField(
-    ContractField field,
-  ) {
+  Widget _buildSelectField(ContractField field) {
     return DropdownButtonFormField<String>(
-      initialValue: _selectedContractTerm,
+      key: ValueKey('${_contractType}_${field.key}'),
+      initialValue: _selectedValues[field.key],
       decoration: InputDecoration(
-        labelText: field.label,
+        labelText: _fieldLabel(field),
       ),
       items: field.options
           .map(
             (option) => DropdownMenuItem<String>(
               value: option.value,
-              child: Text(option.label),
+              child: Text(_optionLabel(option)),
             ),
           )
           .toList(),
       onChanged: (value) {
         setState(() {
-          _selectedContractTerm = value;
+          _selectedValues[field.key] = value;
+
+          if (field.key == 'contract_term' && value != 'fixed') {
+            _controllers['end_date']?.clear();
+          }
+
+          if (field.key == 'lease_term_type' && value != 'fixed') {
+            _controllers['lease_end_date']?.clear();
+          }
         });
       },
+    );
+  }
+
+  Widget _buildSelectOrTextField(ContractField field) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownButtonFormField<String>(
+          key: ValueKey('${_contractType}_${field.key}'),
+          initialValue: _selectedValues[field.key],
+          decoration: InputDecoration(
+            labelText: _fieldLabel(field),
+          ),
+          items: field.options
+              .map(
+                (option) => DropdownMenuItem<String>(
+                  value: option.value,
+                  child: Text(_optionLabel(option)),
+                ),
+              )
+              .toList(),
+          onChanged: (value) {
+            setState(() {
+              _selectedValues[field.key] = value;
+
+              if (value != 'custom') {
+                _controllers[field.key]?.clear();
+              }
+            });
+          },
+        ),
+        if (_selectedValues[field.key] == 'custom') ...[
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _controllers[field.key],
+            maxLength: field.maxLength,
+            decoration: const InputDecoration(
+              labelText: 'Enter a custom value',
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  String? _sectionTitle(String key) {
+    if (_contractType == 'labor') {
+      if (key == 'employer_name') {
+        return 'A. Employer Information';
+      }
+
+      if (key == 'employee_name') {
+        return 'B. Employee Information';
+      }
+
+      if (key == 'job_title') {
+        return 'C. Job Information';
+      }
+
+      if (key == 'contract_term') {
+        return 'D. Contract Term and Probation';
+      }
+
+      if (key == 'salary') {
+        return 'E. Salary and Benefits';
+      }
+
+      if (key == 'working_hours') {
+        return 'F. Working Conditions';
+      }
+
+      return null;
+    }
+
+    if (_contractType == 'lease') {
+      if (key == 'lessor_name') {
+        return 'A. Landlord Information';
+      }
+
+      if (key == 'lessee_name') {
+        return 'B. Tenant Information';
+      }
+
+      if (key == 'property_address') {
+        return 'C. Rental Property Information';
+      }
+
+      if (key == 'lease_term_type') {
+        return 'D. Lease Term and Handover';
+      }
+
+      if (key == 'rent_amount') {
+        return 'E. Rent and Payment';
+      }
+
+      if (key == 'deposit_amount') {
+        return 'F. Security Deposit';
+      }
+
+      if (key == 'utilities_and_service_fees') {
+        return 'G. Utilities and Handover Condition';
+      }
+
+      if (key == 'signing_date') {
+        return 'H. Signing and Effective Dates';
+      }
+    }
+
+    return null;
+  }
+
+  Widget _buildContractTypeSelector() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+      child: DropdownButtonFormField<String>(
+        initialValue: _contractType,
+        decoration: const InputDecoration(
+          labelText: 'Contract Type',
+          border: OutlineInputBorder(),
+        ),
+        items: const [
+          DropdownMenuItem(
+            value: 'labor',
+            child: Text('Employment Contract'),
+          ),
+          DropdownMenuItem(
+            value: 'lease',
+            child: Text('Residential Lease Agreement'),
+          ),
+        ],
+        onChanged:
+            _isLoadingTemplate || _isGenerating ? null : _changeContractType,
+      ),
     );
   }
 
@@ -355,7 +853,14 @@ class _CreateContractScreenState
         foregroundColor: AppColors.ink,
         elevation: 0,
       ),
-      body: _buildBody(),
+      body: Column(
+        children: [
+          _buildContractTypeSelector(),
+          Expanded(
+            child: _buildBody(),
+          ),
+        ],
+      ),
     );
   }
 
@@ -382,14 +887,13 @@ class _CreateContractScreenState
               ),
               const SizedBox(height: 16),
               Text(
-                _errorText ??
-                    'Không thể tải mẫu hợp đồng.',
+                _errorText ?? 'Unable to load the contract template.',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
               OutlinedButton(
                 onPressed: _loadTemplate,
-                child: const Text('Try again'),
+                child: const Text('Try Again'),
               ),
             ],
           ),
@@ -401,11 +905,12 @@ class _CreateContractScreenState
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
-          crossAxisAlignment:
-              CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              template.name,
+              _contractType == 'labor'
+                  ? 'Employment Contract'
+                  : 'Residential Lease Agreement',
               style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
@@ -421,44 +926,87 @@ class _CreateContractScreenState
               ),
             ),
             const SizedBox(height: 24),
-
             if (_errorText != null) ...[
               _buildErrorBanner(_errorText!),
               const SizedBox(height: 16),
             ],
+            ...template.fields.expand((field) {
+              final widgets = <Widget>[];
 
-            ...template.fields.map(
-              (field) => Padding(
-                padding:
-                    const EdgeInsets.only(bottom: 16),
-                child: _buildField(field),
-              ),
-            ),
+              final section = _sectionTitle(field.key);
 
+              if (section != null) {
+                widgets.add(
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      top: 12,
+                      bottom: 12,
+                    ),
+                    child: Text(
+                      section,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                );
+              }
+
+              if (field.key == 'probation_days') {
+                widgets.add(
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Include a probation period',
+                    ),
+                    value: _useProbation,
+                    onChanged: (value) {
+                      setState(() {
+                        _useProbation = value;
+
+                        if (!value) {
+                          _controllers['probation_days']?.clear();
+                        }
+                      });
+                    },
+                  ),
+                );
+              }
+
+              if (_isFieldVisible(field)) {
+                widgets.add(
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: 16,
+                    ),
+                    child: _buildField(field),
+                  ),
+                );
+              }
+
+              return widgets;
+            }),
             const SizedBox(height: 8),
-
             ElevatedButton(
-              onPressed:
-                  _isGenerating ? null : _generateContract,
+              onPressed: _isGenerating ? null : _generateContract,
               child: _isGenerating
                   ? const SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(
+                        valueColor: AlwaysStoppedAnimation<Color>(
                           Colors.white,
                         ),
                       ),
                     )
                   : const Text('Generate Contract'),
             ),
-
             const SizedBox(height: 16),
-
             const Text(
-              'Bản nháp được tạo để người dùng rà soát trước khi sử dụng.',
+              'This draft can be reviewed and edited before use.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11,

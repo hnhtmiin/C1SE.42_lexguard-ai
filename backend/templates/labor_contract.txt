@@ -1,34 +1,132 @@
 HỢP ĐỒNG LAO ĐỘNG
 
-Căn cứ nhu cầu sử dụng lao động và thỏa thuận giữa các bên, hai bên thống nhất lập bản dự thảo hợp đồng lao động với các thông tin sau:
+Số: ........../HĐLĐ
 
-Điều 1. Các bên trong hợp đồng
+Căn cứ Bộ luật Lao động và các văn bản pháp luật có liên quan;
+Căn cứ nhu cầu sử dụng lao động và sự tự nguyện thỏa thuận của các bên;
 
-Người sử dụng lao động: {{employer_name}}
+Hôm nay, các bên gồm:
 
-Người lao động: {{employee_name}}
+ĐIỀU 1. THÔNG TIN CÁC BÊN
 
-Điều 2. Thời hạn hợp đồng
+1. Người sử dụng lao động
 
-Ngày bắt đầu: {{start_date}}
+Tên đơn vị/người sử dụng lao động: {{employer_name}}
 
-Loại thời hạn: {{contract_term}}
+Địa chỉ: {{employer_address}}
 
-Điều 3. Công việc và tiền lương
+{{employer_phone_line}}
 
-Mức lương: {{salary}} VNĐ/tháng.
+Người đại diện: {{employer_representative}}
 
-Điều 4. Thời gian thử việc
+Chức vụ: {{employer_representative_title}}
 
-Số ngày thử việc: {{probation_days}} ngày.
+2. Người lao động
 
-Điều 5. Quyền và nghĩa vụ của các bên
+Họ và tên: {{employee_name}}
 
-Các bên thực hiện quyền và nghĩa vụ theo nội dung đã thỏa thuận trong hợp đồng và quy định pháp luật có liên quan.
+Ngày sinh: {{employee_dob}}
 
-Điều 6. Điều khoản chung
+Giới tính: {{employee_gender}}
 
-Các bên đọc, hiểu và thống nhất các nội dung của bản dự thảo này trước khi ký kết.
+Địa chỉ cư trú: {{employee_address}}
 
-BẢN NHÁP — CHƯA PHẢI HỢP ĐỒNG ĐÃ KÝ.
-Nội dung cần được người dùng rà soát trước khi sử dụng.
+{{employee_phone_line}}
+
+Số CCCD/CMND/Hộ chiếu: {{employee_id_number}}
+
+
+ĐIỀU 2. CÔNG VIỆC VÀ ĐỊA ĐIỂM LÀM VIỆC
+
+Chức danh/công việc: {{job_title}}
+
+Mô tả công việc: {{job_description}}
+
+Địa điểm làm việc: {{work_location}}
+
+Người lao động thực hiện công việc theo sự phân công, điều hành hợp pháp của người sử dụng lao động và phù hợp với thỏa thuận tại hợp đồng này.
+
+
+ĐIỀU 3. THỜI HẠN HỢP ĐỒNG
+
+Loại hợp đồng: {{contract_term}}
+
+Ngày bắt đầu làm việc: {{start_date}}
+
+Ngày kết thúc: {{end_date}}
+
+Đối với hợp đồng xác định thời hạn, thời hạn cụ thể được xác định theo ngày bắt đầu và ngày kết thúc nêu trên. Đối với hợp đồng không xác định thời hạn, hợp đồng không ấn định ngày kết thúc.
+
+
+ĐIỀU 4. THỬ VIỆC
+
+Thời gian thử việc: {{probation_days}}
+
+Nếu áp dụng thử việc, công việc thử, thời gian thử việc, tiền lương thử việc và các nội dung liên quan phải được rà soát, thỏa thuận phù hợp với tính chất công việc và quy định pháp luật hiện hành. Nếu không áp dụng thử việc, nội dung này không phát sinh.
+
+
+ĐIỀU 5. TIỀN LƯƠNG VÀ CÁC KHOẢN BỔ SUNG
+
+1. Mức lương: {{salary}} VND.
+
+2. Hình thức trả lương: {{salary_payment_method}}.
+
+3. Kỳ hạn trả lương: {{salary_payment_period}}.
+
+4. Phụ cấp và khoản bổ sung khác: {{salary_allowances}}
+
+5. Chính sách xem xét/điều chỉnh lương: {{salary_review_policy}}
+
+Việc trả lương, khấu trừ (nếu có), kỳ hạn trả lương và các khoản bổ sung được thực hiện theo thỏa thuận hợp pháp của các bên và quy định pháp luật hiện hành.
+
+
+ĐIỀU 6. THỜI GIỜ LÀM VIỆC VÀ NGHỈ NGƠI
+
+1. Thời giờ làm việc: {{working_hours}}
+
+2. Thời giờ nghỉ ngơi: {{rest_period}}
+
+Việc bố trí thời giờ làm việc, làm thêm giờ, nghỉ giữa giờ, nghỉ hằng tuần, nghỉ lễ, Tết và nghỉ phép phải tuân thủ quy định pháp luật áp dụng.
+
+
+ĐIỀU 7. TRANG BỊ BẢO HỘ LAO ĐỘNG
+
+Người sử dụng lao động trang bị phương tiện bảo vệ cá nhân và điều kiện an toàn, vệ sinh lao động theo tính chất công việc và quy định pháp luật.
+
+Nội dung trang bị/thỏa thuận cụ thể: {{protective_equipment}}
+
+
+ĐIỀU 8. BẢO HIỂM
+
+Các bên thực hiện việc tham gia và đóng bảo hiểm xã hội, bảo hiểm y tế và bảo hiểm thất nghiệp bắt buộc (nếu thuộc đối tượng tham gia) theo đúng đối tượng, mức đóng, phương thức và thời hạn do pháp luật hiện hành quy định.
+
+Các nội dung cụ thể cần được rà soát theo tình trạng pháp lý và quan hệ lao động thực tế của các bên trước khi ký.
+
+
+ĐIỀU 9. ĐÀO TẠO, BỒI DƯỠNG VÀ PHÁT TRIỂN KỸ NĂNG NGHỀ
+
+Người sử dụng lao động và người lao động phối hợp thực hiện việc đào tạo, bồi dưỡng, nâng cao trình độ, kỹ năng nghề theo nhu cầu công việc và thỏa thuận của các bên.
+
+Trường hợp có thỏa thuận về kinh phí đào tạo, thời gian cam kết làm việc hoặc hoàn trả chi phí đào tạo, các bên cần lập thỏa thuận phù hợp và tuân thủ quy định pháp luật hiện hành.
+
+
+ĐIỀU 10. QUYỀN VÀ NGHĨA VỤ CỦA CÁC BÊN
+
+Quyền và nghĩa vụ của người sử dụng lao động và người lao động được thực hiện theo hợp đồng này, nội quy/quy chế hợp pháp của đơn vị (nếu có) và quy định pháp luật có liên quan.
+
+
+ĐIỀU 11. ĐIỀU KHOẢN THI HÀNH
+
+Các bên xác nhận đã đọc, hiểu và tự nguyện thỏa thuận các nội dung của hợp đồng.
+
+Những nội dung chưa được quy định tại hợp đồng này được thực hiện theo quy định pháp luật hiện hành và các thỏa thuận hợp pháp khác của các bên.
+
+Hợp đồng được lập thành ........ bản có giá trị như nhau; mỗi bên giữ ........ bản.
+
+
+ĐẠI DIỆN NGƯỜI SỬ DỤNG LAO ĐỘNG                 NGƯỜI LAO ĐỘNG
+
+(Ký, ghi rõ họ tên, đóng dấu nếu có)              (Ký, ghi rõ họ tên)
+
+
+........................................          ........................................

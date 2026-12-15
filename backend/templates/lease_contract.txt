@@ -1,0 +1,118 @@
+HỢP ĐỒNG THUÊ NHÀ Ở
+
+Số: ........../HĐTN
+
+Căn cứ Bộ luật Dân sự và Luật Nhà ở hiện hành;
+Căn cứ nhu cầu thuê nhà và sự tự nguyện thỏa thuận của các bên;
+
+Hôm nay, ngày {{signing_date}}, các bên gồm:
+
+ĐIỀU 1. THÔNG TIN CÁC BÊN
+
+1. BÊN CHO THUÊ (BÊN A)
+
+Họ tên/Tên tổ chức: {{lessor_name}}
+Địa chỉ: {{lessor_address}}
+{{lessor_id_line}}
+{{lessor_representative_line}}
+{{lessor_phone_line}}
+
+2. BÊN THUÊ (BÊN B)
+
+Họ tên/Tên tổ chức: {{lessee_name}}
+Địa chỉ: {{lessee_address}}
+{{lessee_id_line}}
+{{lessee_representative_line}}
+{{lessee_phone_line}}
+
+ĐIỀU 2. THÔNG TIN NHÀ Ở CHO THUÊ
+
+Địa chỉ nhà ở: {{property_address}}
+
+Đặc điểm nhà ở và tài sản: {{property_description}}
+
+Bên A cam kết có quyền cho thuê hợp pháp và việc cho thuê không vi phạm quyền, lợi ích hợp pháp của bên thứ ba.
+
+ĐIỀU 3. GIÁ THUÊ VÀ THANH TOÁN
+
+1. Giá thuê: {{rent_amount}} VNĐ.
+
+2. Chu kỳ thanh toán: {{rent_payment_cycle}}.
+
+3. Lịch/thời hạn thanh toán: {{rent_payment_due}}.
+
+4. Phương thức thanh toán: {{rent_payment_method}}.
+
+Việc điều chỉnh giá thuê chỉ được thực hiện theo thỏa thuận hợp pháp của các bên và quy định pháp luật áp dụng.
+
+ĐIỀU 4. THỜI HẠN THUÊ VÀ BÀN GIAO
+
+1. Loại thời hạn thuê: {{lease_term_type}}.
+
+2. Ngày bắt đầu thuê: {{lease_start_date}}.
+
+3. Ngày kết thúc thuê: {{lease_end_date}}.
+
+4. Ngày bàn giao nhà: {{handover_date}}.
+
+Bên A có trách nhiệm bàn giao nhà ở theo đúng thỏa thuận. Bên B có trách nhiệm tiếp nhận và sử dụng nhà đúng mục đích thuê.
+
+ĐIỀU 5. TIỀN ĐẶT CỌC
+
+{{deposit_clause}}
+
+Việc xử lý tiền đặt cọc khi chấm dứt hợp đồng phải căn cứ thỏa thuận hợp pháp của các bên và nghĩa vụ thực tế phát sinh.
+
+ĐIỀU 6. ĐIỆN, NƯỚC VÀ CHI PHÍ DỊCH VỤ
+
+{{utilities_and_service_fees}}
+
+Các bên thực hiện thanh toán các khoản chi phí theo đúng thỏa thuận tại điều này và quy định pháp luật có liên quan.
+
+ĐIỀU 7. TÌNH TRẠNG NHÀ VÀ TÀI SẢN BÀN GIAO
+
+{{handover_condition}}
+
+Các bên có thể lập biên bản bàn giao riêng để ghi nhận tình trạng nhà ở, thiết bị, tài sản và chỉ số công tơ tại thời điểm bàn giao.
+
+ĐIỀU 8. QUYỀN VÀ NGHĨA VỤ CỦA CÁC BÊN
+
+1. Bên A có trách nhiệm:
+- Bàn giao nhà đúng thời hạn và tình trạng đã thỏa thuận.
+- Bảo đảm quyền sử dụng ổn định của Bên B trong thời hạn thuê, trừ trường hợp pháp luật hoặc hợp đồng có quy định khác.
+- Thực hiện trách nhiệm sửa chữa, bảo trì thuộc nghĩa vụ của bên cho thuê theo quy định pháp luật và thỏa thuận.
+
+2. Bên B có trách nhiệm:
+- Thanh toán tiền thuê và chi phí theo đúng thỏa thuận.
+- Sử dụng nhà đúng mục đích, bảo quản nhà và tài sản.
+- Không tự ý cải tạo, phá dỡ hoặc cho thuê lại trái với thỏa thuận và quy định pháp luật.
+- Bàn giao lại nhà khi hợp đồng chấm dứt.
+
+3. Các quyền và nghĩa vụ khác được thực hiện theo Luật Nhà ở, Bộ luật Dân sự và thỏa thuận hợp pháp của các bên.
+
+ĐIỀU 9. CHẤM DỨT HỢP ĐỒNG
+
+Hợp đồng chấm dứt theo thời hạn, thỏa thuận của các bên hoặc các trường hợp chấm dứt được pháp luật quy định.
+
+Việc đơn phương chấm dứt, thông báo chấm dứt, xử lý tiền đặt cọc và bồi thường thiệt hại (nếu có) phải tuân thủ quy định pháp luật và thỏa thuận hợp pháp của các bên.
+
+ĐIỀU 10. THỎA THUẬN BỔ SUNG
+
+{{special_agreements}}
+
+ĐIỀU 11. HIỆU LỰC VÀ CAM KẾT
+
+1. Hợp đồng có hiệu lực từ ngày: {{effective_date}}.
+
+2. Các bên xác nhận đã đọc, hiểu quyền và nghĩa vụ của mình, đồng ý với nội dung hợp đồng và cam kết thực hiện đúng các thỏa thuận.
+
+3. Việc công chứng hoặc chứng thực hợp đồng thuê nhà ở được thực hiện theo nhu cầu của các bên và quy định pháp luật hiện hành.
+
+4. Hợp đồng được lập thành ........ bản có giá trị như nhau; mỗi bên giữ ........ bản.
+
+ĐẠI DIỆN BÊN CHO THUÊ                 BÊN THUÊ
+
+(Ký, ghi rõ họ tên)                   (Ký, ghi rõ họ tên)
+
+
+{{lessor_signature_name}}             {{lessee_signature_name}}

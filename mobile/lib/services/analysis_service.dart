@@ -48,6 +48,31 @@ class AnalysisService {
     );
   }
 
+  /// Tạo AnalysisSession từ bản nháp đã được người dùng rà soát.
+  /// Chỉ gọi khi người dùng nhấn "Check for risks".
+  Future<String> createGeneratedDraft({
+    required String accessToken,
+    required String contractType,
+    required String text,
+  }) async {
+    final json = await _client.postJson(
+      ApiConfig.createGeneratedDraft,
+      accessToken: accessToken,
+      body: {
+        'contract_type': contractType,
+        'text': text,
+      },
+    );
+
+    final sessionId = json['session_id']?.toString();
+    if (sessionId == null || sessionId.isEmpty) {
+      throw const ApiException(
+        message: 'Backend không trả về session_id cho bản nháp.',
+      );
+    }
+    return sessionId;
+  }
+
   /// Khởi động phân tích.
   /// Backend: POST /api/contracts/{session_id}/analyze
   Future<void> startAnalysis({

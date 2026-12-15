@@ -108,34 +108,36 @@ class ContractTemplate {
 }
 
 class GenerateContractResult {
-  final String sessionId;
+  // Các trường session là nullable để tương thích response cũ.
+  // API hiện tại chỉ trả contractType và text khi render bản nháp.
+  final String? sessionId;
   final String contractType;
-  final String sourceType;
-  final String status;
+  final String? sourceType;
+  final String? status;
   final String text;
-  final DateTime expiresAt;
+  final DateTime? expiresAt;
 
   const GenerateContractResult({
-    required this.sessionId,
+    this.sessionId,
     required this.contractType,
-    required this.sourceType,
-    required this.status,
+    this.sourceType,
+    this.status,
     required this.text,
-    required this.expiresAt,
+    this.expiresAt,
   });
 
   factory GenerateContractResult.fromJson(
     Map<String, dynamic> json,
   ) {
     return GenerateContractResult(
-      sessionId: json['session_id'] as String,
+      sessionId: json['session_id'] as String?,
       contractType: json['contract_type'] as String,
-      sourceType: json['source_type'] as String,
-      status: json['status'] as String,
+      sourceType: json['source_type'] as String?,
+      status: json['status'] as String?,
       text: json['text'] as String,
-      expiresAt: DateTime.parse(
-        json['expires_at'] as String,
-      ),
+      expiresAt: json['expires_at'] == null
+          ? null
+          : DateTime.parse(json['expires_at'] as String),
     );
   }
 }
