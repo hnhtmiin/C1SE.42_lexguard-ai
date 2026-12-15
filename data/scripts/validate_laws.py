@@ -13,7 +13,7 @@ from pathlib import Path
 LAWS_DIR = Path(__file__).resolve().parents[1] / "laws"
 HEADERS = ("title", "law_type", "version", "effective_date", "source")
 LAW_TYPES = {"labor", "civil", "housing"}
-ART_RE = re.compile(r"^Điều\s+(\d+)$")
+ART_RE = re.compile(r"^Điều\s+(\d+)(?:\.\d+)?$")
 
 
 def validate(path: Path, expect_count=None):

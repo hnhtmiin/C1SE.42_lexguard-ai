@@ -187,6 +187,7 @@ def build_index(force: bool = False) -> str:
             db.query(LegalChunk.id, LegalDocument.law_type, LegalChunk.content)
             .join(LegalDocument, LegalChunk.legal_document_id == LegalDocument.id)
             .filter(LegalChunk.is_active.is_(True))
+            .filter(LegalChunk.is_substantive.is_(True))
             .all()
         )
     finally:

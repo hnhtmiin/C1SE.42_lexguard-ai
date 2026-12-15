@@ -203,6 +203,7 @@ def build_graph() -> dict[str, Any]:
         chunks_db = (
             db.query(LegalChunk)
             .filter(LegalChunk.is_active.is_(True))
+            .filter(LegalChunk.is_substantive.is_(True))
             .all()
         )
 
