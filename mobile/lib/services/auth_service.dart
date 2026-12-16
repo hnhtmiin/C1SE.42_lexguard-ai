@@ -106,8 +106,7 @@ class AuthService {
 
   // Đăng nhập Google.
   Future<LoginResult?> loginWithGoogle() async {
-    final GoogleSignInAccount? googleUser =
-        await _googleSignIn.signIn();
+    final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
 
     if (googleUser == null) {
       return null;
@@ -192,15 +191,24 @@ class AuthService {
   /// Backend:
   /// POST /api/auth/logout
   ///
-  /// Token local luôn được xóa sau khi logout,
-  /// kể cả khi request tới backend gặp lỗi.
+  /// Luôn xóa token local và đăng xuất Google,
+  /// kể cả khi request logout tới backend gặp lỗi.
   Future<void> logout() async {
     try {
       await _apiClient.post(
         '/api/auth/logout',
       );
     } finally {
+      // Xóa session LexGuard.
       ApiClient.clearAccessToken();
+
+      // Xóa phiên Google để lần đăng nhập sau
+      // có thể chọn tài khoản Google khác.
+      try {
+        await _googleSignIn.signOut();
+      } catch (_) {
+        // Không để lỗi Google Sign-Out cản trở Logout.
+      }
     }
   }
 
@@ -213,7 +221,6 @@ class AuthService {
       '/api/auth/me',
     );
 
-    // Backend trả 204 nếu xóa thành công.
     ApiClient.clearAccessToken();
   }
 

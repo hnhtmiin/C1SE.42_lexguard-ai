@@ -1,3 +1,4 @@
+
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -9,8 +10,58 @@ plugins {
 
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
+
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
+val keyAlias = keystoreProperties.getProperty("keyAlias")
+val keyPassword = keystoreProperties.getProperty("keyPassword")
+val storeFilePath = keystoreProperties.getProperty("storeFile")
+val storePassword = keystoreProperties.getProperty("storePassword")
+
+val releaseKeystoreFile = storeFilePath?.let { file(it) }
+
+val releaseSigningConfigured =
+    !keyAlias.isNullOrBlank() &&
+    !keyPassword.isNullOrBlank() &&
+    !storePassword.isNullOrBlank() &&
+    releaseKeystoreFile != null &&
+    releaseKeystoreFile.exists()
+
+// Chỉ kiểm tra keystore khi thực sự build Release.
+val validateReleaseSigning by tasks.registering {
+    doLast {
+        if (!keystorePropertiesFile.exists()) {
+            throw GradleException(
+                "Không tìm thấy android/key.properties. Không thể build Release."
+            )
+        }
+
+        val requiredProperties = listOf(
+            "keyAlias",
+            "keyPassword",
+            "storeFile",
+            "storePassword"
+        )
+
+        val missingProperties = requiredProperties.filter {
+            keystoreProperties.getProperty(it).isNullOrBlank()
+        }
+
+        if (missingProperties.isNotEmpty()) {
+            throw GradleException(
+                "Thiếu thông tin trong android/key.properties: " +
+                    missingProperties.joinToString(", ")
+            )
+        }
+
+        if (releaseKeystoreFile == null || !releaseKeystoreFile.exists()) {
+            throw GradleException(
+                "Không tìm thấy file keystore được khai báo trong key.properties."
+            )
+        }
+    }
 }
 
 android {
@@ -29,10 +80,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.lexguard_mobile"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -40,23 +88,39 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            keyAlias = keystoreProperties.getProperty("keyAlias")
-                ?: error("Thiếu keyAlias trong android/key.properties — không ký release bằng khóa debug.")
-            keyPassword = keystoreProperties.getProperty("keyPassword")
-                ?: error("Thiếu keyPassword trong android/key.properties.")
-            storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
-                ?: error("Thiếu storeFile trong android/key.properties.")
-            storePassword = keystoreProperties.getProperty("storePassword")
-                ?: error("Thiếu storePassword trong android/key.properties.")
+        if (releaseSigningConfigured) {
+            create("release") {
+                this.keyAlias = keyAlias
+                this.keyPassword = keyPassword
+                storeFile = releaseKeystoreFile
+                this.storePassword = storePassword
+            }
         }
     }
 
     buildTypes {
-        release {
-            // Ký bằng keystore release riêng (android/key.properties) — KHÔNG dùng khóa debug.
-            signingConfig = signingConfigs.getByName("release")
+        getByName("release") {
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
+    }
+}
+
+// Bắt buộc kiểm tra keystore khi chạy các tác vụ đóng gói Release.
+tasks.configureEach {
+    val taskName = name.lowercase()
+
+    val isReleasePackagingTask =
+        taskName.contains("release") &&
+        (
+            taskName.startsWith("assemble") ||
+            taskName.startsWith("bundle") ||
+            taskName.startsWith("package")
+        )
+
+    if (isReleasePackagingTask) {
+        dependsOn(validateReleaseSigning)
     }
 }
 
