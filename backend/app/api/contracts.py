@@ -8,6 +8,7 @@
 - DELETE /api/contracts/{session_id}  (3.4)
 """
 
+from typing import Literal
 from uuid import UUID
 
 from fastapi import (
@@ -242,6 +243,7 @@ def create_generated_draft_session(
 async def upload_contract(
     file: UploadFile = File(...),
     contract_type: str = Form(...),
+    upload_source: Literal["file", "photo_scan"] = Form("file"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -255,7 +257,8 @@ async def upload_contract(
             user_id=user.id,
             contract_type=contract_type,
             filename=file.filename or "",
-            data=await file.read(GIOI_HAN_BYTE + 1),
+            data=await file.read(-1 if upload_source == "photo_scan" else GIOI_HAN_BYTE + 1),
+            photo_scan=upload_source == "photo_scan",
         )
     except AppError as err:
         return error_response(err)

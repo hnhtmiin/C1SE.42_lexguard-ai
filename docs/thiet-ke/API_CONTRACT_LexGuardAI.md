@@ -115,7 +115,7 @@ Khoá trong `fields` **phải trùng tên trường** trong request (hoặc `fie
 | 503 | `LLM_SERVICE_UNAVAILABLE` | LLM/OCR bên ngoài không phản hồi |
 
 ### 1.6 Giới hạn đầu vào
-- Dung lượng file: **tối đa 10MB** (NFR01 — để xử lý trong <60s).
+- Dung lượng tệp chọn để tải lên: **tối đa 10 MB**. Luồng quét ảnh ở mục 3.1 có thể gửi ảnh chụp hoặc PDF ghép từ các ảnh lớn hơn 10 MB.
 - Định dạng: `application/pdf`, `.docx`, `image/png`, `image/jpeg`.
 - Phân trang: `?page=1&page_size=20` (mặc định 20, tối đa 100).
 
@@ -292,6 +292,7 @@ Request:
 ```
 file: <contract.pdf | contract.docx | photo.jpg>
 contract_type: "labor" | "lease"        (BẮT BUỘC)
+upload_source: "file" | "photo_scan"   (tùy chọn, mặc định "file")
 ```
 Response `201`:
 ```json
@@ -307,6 +308,8 @@ Response `201`:
 }
 ```
 **Lỗi:** `413 FILE_TOO_LARGE`, `415 UNSUPPORTED_FILE_TYPE`, `422 EXTRACTION_FAILED`, `400 VALIDATION_ERROR`.
+
+Flutter gửi `photo_scan` khi tải một ảnh chụp hoặc PDF do app ghép từ ảnh. Backend nhận PDF quét có từ 1 đến 12 trang ảnh. Giới hạn 10 MB áp dụng cho `file`. Flutter cũng kiểm tra từng tệp nguồn được chọn qua Choose file trước khi ghép ảnh.
 
 **Ghi chú thiết kế — vì sao gộp upload và extract:**
 - Nếu tách hai request, backend phải **giữ file gốc** ở đâu đó giữa hai lời gọi (thư mục tạm / object storage) và phải quản lý vòng đời file đó. Gộp lại thì file chỉ tồn tại trong bộ nhớ đúng một request rồi biến mất — **đơn giản hơn và sạch hơn về quyền riêng tư (NFR03)**.

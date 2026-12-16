@@ -67,6 +67,13 @@ class ExportContractPdfRequest(BaseModel):
     text: str = Field(min_length=1)
 
 # Existing Upload / History session response models are kept unchanged.
+class OCRReviewOut(BaseModel):
+    needs_review: bool
+    retake_suggested: bool
+    quality: list[str]
+    fields: list[str]
+
+
 class ContractUploadResponse(BaseModel):
     session_id: UUID
     filename: str
@@ -74,6 +81,7 @@ class ContractUploadResponse(BaseModel):
     contract_type: str
     text: str
     ocr_confidence: float | None = None
+    ocr_review: OCRReviewOut | None = None
     status: str
     expires_at: datetime
 

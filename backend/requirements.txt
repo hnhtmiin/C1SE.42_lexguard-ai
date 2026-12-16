@@ -30,7 +30,9 @@ pymupdf>=1.26.0           # đọc PDF và OCR qua Tesseract tích hợp
 Pillow                    # đọc và chuẩn hóa ảnh OCR
 pillow-heif               # đọc HEIC/HEIF
 rawpy                     # đọc DNG
-opencv-python             # tiền xử lý ảnh trước khi OCR
+opencv-python             # tiền xử lý OCR theo cờ
+numpy
+pytesseract>=0.3.13      # OCR thử nghiệm với TSV và vùng cắt
 
 # --- Xuất báo cáo PDF ---
 reportlab>=4.0            # tạo PDF, hỗ trợ font Unicode tiếng Việt

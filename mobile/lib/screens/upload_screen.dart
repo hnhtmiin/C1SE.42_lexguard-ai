@@ -1,8 +1,8 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../config/api_config.dart';
 import '../services/api_client.dart';
@@ -15,12 +15,14 @@ class UploadItem {
   final Uint8List bytes;
   final String name;
   final bool isImage;
+  final bool fromCamera;
   final String? fileSize;
 
   UploadItem({
     required this.bytes,
     required this.name,
     required this.isImage,
+    this.fromCamera = false,
     this.fileSize,
   });
 }
@@ -38,6 +40,8 @@ class _UploadScreenState extends State<UploadScreen> {
   static const _imageExtensions = {'jpg', 'jpeg', 'png', 'heic', 'heif', 'dng'};
   static const _documentExtensions = {'pdf', 'docx'};
   static const _maxUploadBytes = 10 * 1024 * 1024;
+  static const _maxPhotos = 12;
+  static const _photoPdf = MethodChannel('lexguard/scan_pdf');
 
   String _contractType = 'labor';
 
@@ -138,13 +142,6 @@ class _UploadScreenState extends State<UploadScreen> {
     if (!mounted) {
       return;
     }
-    if (bytes.length > _maxUploadBytes) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ảnh vượt quá giới hạn 10 MB.')),
-      );
-      return;
-    }
-
     final int pageNumber =
         _selectedItems.where((item) => item.isImage).length + 1;
 
@@ -157,13 +154,15 @@ class _UploadScreenState extends State<UploadScreen> {
           bytes: bytes,
           name: 'Page $pageNumber.$suffix',
           isImage: true,
+          fromCamera: true,
         ),
       );
     });
   }
 
   Future<void> _uploadAndContinue() async {
-    if (_selectedItems.isEmpty) {
+    final items = List<UploadItem>.of(_selectedItems);
+    if (items.isEmpty) {
       return;
     }
 
@@ -181,16 +180,46 @@ class _UploadScreenState extends State<UploadScreen> {
         );
       }
 
-      // Mỗi phiên nhận một tệp theo API Contract 3.1.
-      final item = _selectedItems.first;
+      final item = items.first;
+      final isPhotoScan = item.fromCamera || items.length > 1;
+      var filename = item.name;
+      var bytes = item.bytes;
+      if (items.length > 1) {
+        if (items.any((file) => !file.isImage)) {
+          throw const ApiException(
+            message: 'Chọn một tệp PDF/DOCX hoặc một nhóm ảnh cho mỗi hồ sơ.',
+          );
+        }
+        if (items.length > _maxPhotos) {
+          throw const ApiException(
+            message: 'Mỗi hồ sơ có thể quét tối đa 12 ảnh.',
+          );
+        }
+        final pdf = await _photoPdf.invokeMethod<Uint8List>(
+          'create',
+          items.map((photo) => photo.bytes).toList(),
+        );
+        if (pdf == null || pdf.isEmpty) {
+          throw const ApiException(
+            message: 'Không tạo được tệp quét từ các ảnh đã chọn.',
+          );
+        }
+        if (!mounted) return;
+        bytes = pdf;
+        filename = 'contract-scan.pdf';
+      }
 
       final data = await _apiClient.postMultipart(
         ApiConfig.contractsUpload,
-        fields: {'contract_type': _contractType},
+        fields: {
+          'contract_type': _contractType,
+          if (isPhotoScan) 'upload_source': 'photo_scan',
+        },
         fileField: 'file',
-        filename: item.name,
-        bytes: item.bytes,
+        filename: filename,
+        bytes: bytes,
         accessToken: token,
+        timeout: Duration(seconds: 60 * items.length),
       );
 
       if (!mounted) {
@@ -205,6 +234,13 @@ class _UploadScreenState extends State<UploadScreen> {
         );
       }
 
+      final review = data['ocr_review'];
+      final quality = review is Map && review['quality'] is List
+          ? (review['quality'] as List).whereType<String>().toList()
+          : const <String>[];
+      final fields = review is Map && review['fields'] is List
+          ? (review['fields'] as List).whereType<String>().toList()
+          : const <String>[];
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -212,8 +248,15 @@ class _UploadScreenState extends State<UploadScreen> {
             sessionId: sessionId,
             text: data['text']?.toString() ?? '',
             accessToken: token,
+            ocrQuality: quality,
+            ocrFields: fields,
           ),
         ),
+      );
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Không thể ghép ảnh để quét.')),
       );
     } on ApiException catch (e) {
       if (!mounted) {
@@ -675,7 +718,8 @@ class _UploadScreenState extends State<UploadScreen> {
                 ),
               ),
               child: const Text(
-                'Max file size 10MB. Supported: '
+                'Choose file: up to 10 MB per file. Camera: up to 12 photos. '
+                'Supported: '
                 'PDF, DOCX, JPG, PNG, HEIC, HEIF, DNG.',
                 style: TextStyle(
                   fontSize: 12,

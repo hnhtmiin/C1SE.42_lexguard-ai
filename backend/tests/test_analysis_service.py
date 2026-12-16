@@ -1,4 +1,5 @@
 """Test máy trạng thái của phiên phân tích (API Contract 4.1) — repo giả, không cần DB."""
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -6,6 +7,7 @@ import pytest
 
 from app.core.errors import AppError
 from app.services.analysis_service import AnalysisService
+from app.services.extraction_service import GIOI_HAN_BYTE, Extraction
 
 
 class RepoGia:
@@ -89,3 +91,62 @@ def test_phien_het_han_tra_410():
         AnalysisService(repo).start_analysis(session_id=phien.id, user_id=phien.user_id)
 
     assert loi.value.status_code == 410
+
+
+def test_upload_returns_review_flags_alongside_usable_text(monkeypatch):
+    session = _phien("extracted")
+    session.expires_at = datetime.now(timezone.utc) + timedelta(hours=24)
+    repo = SimpleNamespace(create_session=lambda **_: session)
+    monkeypatch.setattr(
+        "app.services.analysis_service.extract_contract",
+        lambda *_, **__: Extraction("Văn bản", "ocr", ["Ảnh có vùng nghi lóa."], ["Dòng 1 · CCCD"]),
+    )
+
+    result = AnalysisService(repo).upload_contract(
+        user_id=session.user_id, contract_type="labor", filename="photo.jpg", data=b"photo",
+    )
+
+    assert result.ocr_review.needs_review and result.ocr_review.retake_suggested
+    assert result.ocr_confidence is None and result.text == "Văn bản"
+
+
+def test_upload_empty_image_suggests_retaking_without_creating_session(monkeypatch):
+    def unexpected(**_):
+        pytest.fail("An unreadable image must not create a session.")
+
+    monkeypatch.setattr(
+        "app.services.analysis_service.extract_contract",
+        lambda *_, **__: Extraction("", "ocr", ["Ảnh quá tối."]),
+    )
+    with pytest.raises(AppError) as error:
+        AnalysisService(SimpleNamespace(create_session=unexpected)).upload_contract(
+            user_id=uuid4(), contract_type="labor", filename="photo.jpg", data=b"photo",
+        )
+
+    assert error.value.status_code == 422
+    assert error.value.details["ocr_review"]["retake_suggested"] is True
+
+
+@pytest.mark.parametrize("filename", ["camera.jpg", "contract-scan.pdf"])
+def test_only_file_upload_has_ten_megabyte_limit(monkeypatch, filename):
+    session = _phien("extracted")
+    session.expires_at = datetime.now(timezone.utc) + timedelta(hours=24)
+    service = AnalysisService(SimpleNamespace(create_session=lambda **_: session))
+    data = b"x" * (GIOI_HAN_BYTE + 4096)
+
+    def extract(received, name, *, photo_scan):
+        assert received == data and name == filename and photo_scan
+        return Extraction("Nội dung OCR", "ocr")
+
+    monkeypatch.setattr("app.services.analysis_service.extract_contract", extract)
+    with pytest.raises(AppError) as error:
+        service.upload_contract(
+            user_id=session.user_id, contract_type="labor", filename=filename, data=data,
+        )
+    assert error.value.status_code == 413
+
+    result = service.upload_contract(
+        user_id=session.user_id, contract_type="labor", filename=filename, data=data,
+        photo_scan=True,
+    )
+    assert result.extraction_method == "ocr"

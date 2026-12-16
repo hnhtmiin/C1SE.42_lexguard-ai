@@ -45,11 +45,14 @@ class Settings(BaseSettings):
     RAG_MIN_SCORE: float = 0.0
 
     # ---------- 8. OCR ----------
-    OCR_PROVIDER: str = "vietocr"
-    OCR_API_KEY: str = ""
     TESSERACT_CMD: str = "tesseract"
     TESSDATA_PREFIX: str | None = None
     OCR_LANGUAGE: str = "vie+eng"
+    OCR_FEATURES: str = ""
+    OCR_PSM: int = 3
+    OCR_TESSDATA_BEST: str | None = None
+    OCR_USER_WORDS: str | None = None
+    OCR_USER_PATTERNS: str | None = None
 
     # ---------- 9. Đăng nhập Google ----------
     GOOGLE_CLIENT_ID: str = ""

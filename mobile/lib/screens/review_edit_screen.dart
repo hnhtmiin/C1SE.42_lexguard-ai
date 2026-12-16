@@ -11,6 +11,8 @@ class ReviewEditScreen extends StatefulWidget {
   final String contractType;
   final String text;
   final String accessToken;
+  final List<String> ocrQuality;
+  final List<String> ocrFields;
 
   const ReviewEditScreen({
     super.key,
@@ -18,6 +20,8 @@ class ReviewEditScreen extends StatefulWidget {
     this.contractType = 'labor',
     required this.text,
     required this.accessToken,
+    this.ocrQuality = const [],
+    this.ocrFields = const [],
   });
 
   @override
@@ -28,6 +32,10 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
   bool _isSubmitting = false;
   String? _generatedSessionId;
   String? _generatedSessionText;
+  bool _ocrConfirmed = false;
+
+  bool get _canSubmit =>
+      !_isSubmitting && (widget.ocrFields.isEmpty || _ocrConfirmed);
 
   final AnalysisService _analysisService = const AnalysisService();
 
@@ -45,7 +53,7 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
   Future<void> _handleCheckForRisks() async {
     final accessToken = widget.accessToken;
 
-    if (_isSubmitting) return;
+    if (!_canSubmit) return;
 
     setState(() {
       _isSubmitting = true;
@@ -207,6 +215,11 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
       ),
       child: TextField(
         controller: _contentController,
+        onChanged: (_) {
+          if (_ocrConfirmed) {
+            setState(() => _ocrConfirmed = false);
+          }
+        },
         maxLines: null,
         style: const TextStyle(
           fontSize: 14,
@@ -233,7 +246,7 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
           ),
           elevation: 0,
         ),
-        onPressed: _isSubmitting ? null : _handleCheckForRisks,
+        onPressed: _canSubmit ? _handleCheckForRisks : null,
         child: _isSubmitting
             ? const SizedBox(
                 width: 20,
@@ -290,8 +303,31 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildInstructionBanner(),
+            if (widget.ocrQuality.isNotEmpty || widget.ocrFields.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  [
+                    if (widget.ocrQuality.isNotEmpty)
+                      'Nên chụp lại nếu có thể. ${widget.ocrQuality.join(' ')}',
+                    ...widget.ocrFields,
+                  ].join('\n'),
+                  style: const TextStyle(color: Color(0xFF814913)),
+                ),
+              ),
             const SizedBox(height: 16),
             _buildContractEditor(),
+            if (widget.ocrFields.isNotEmpty)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Tôi đã đối chiếu các trường được đánh dấu với bản gốc.',
+                ),
+                value: _ocrConfirmed,
+                onChanged: _isSubmitting
+                    ? null
+                    : (value) => setState(() => _ocrConfirmed = value ?? false),
+              ),
             const SizedBox(height: 32),
             _buildCheckForRisksButton(),
           ],

@@ -22,8 +22,9 @@ from app.schemas.contract import (
     ContractSessionResponse,
     ContractTextUpdateResponse,
     ContractUploadResponse,
+    OCRReviewOut,
 )
-from app.services.extraction_service import GIOI_HAN_BYTE, UnsupportedFileType, trich_xuat
+from app.services.extraction_service import GIOI_HAN_BYTE, OCRPageLimit, UnsupportedFileType, extract_contract
 from app.services.ocr_service import OCRUnavailable
 
 logger = logging.getLogger(__name__)
@@ -117,6 +118,7 @@ class AnalysisService:
         contract_type: str,
         filename: str,
         data: bytes,
+        photo_scan: bool = False,
     ) -> ContractUploadResponse:
         if contract_type not in {k.value for k in ContractType}:
             raise AppError(
@@ -124,7 +126,7 @@ class AnalysisService:
                 code="VALIDATION_ERROR",
                 message="contract_type phải là 'labor' hoặc 'lease'.",
             )
-        if len(data) > GIOI_HAN_BYTE:
+        if not photo_scan and len(data) > GIOI_HAN_BYTE:
             raise AppError(
                 status_code=413,
                 code="FILE_TOO_LARGE",
@@ -132,9 +134,11 @@ class AnalysisService:
             )
 
         try:
-            text, extraction_method, ocr_confidence = trich_xuat(data, filename)
+            extracted = extract_contract(data, filename, photo_scan=photo_scan)
         except UnsupportedFileType as exc:
             raise AppError(status_code=415, code="UNSUPPORTED_FILE_TYPE", message=str(exc))
+        except OCRPageLimit as exc:
+            raise AppError(status_code=422, code="EXTRACTION_FAILED", message=str(exc)) from exc
         except OCRUnavailable as exc:
             logger.warning("Không chạy được OCR trên backend: %s", exc)
             raise AppError(
@@ -150,25 +154,35 @@ class AnalysisService:
                 message="Không đọc được nội dung tệp. Vui lòng thử tệp khác.",
             )
 
-        if not text.strip():
+        review = None
+        if extracted.quality or extracted.issues:
+            review = OCRReviewOut(
+                needs_review=bool(extracted.issues),
+                retake_suggested=bool(extracted.quality),
+                quality=extracted.quality,
+                fields=extracted.issues,
+            )
+        if not extracted.text.strip():
             raise AppError(
                 status_code=422,
                 code="EXTRACTION_FAILED",
-                message="Tệp không có nội dung văn bản để phân tích.",
+                message=("Không đọc được chữ. Hãy chụp lại ảnh rõ, đủ sáng và đủ mép trang."
+                         if extracted.quality else "Tệp không có nội dung văn bản để phân tích."),
+                details={"ocr_review": review.model_dump()} if review else None,
             )
 
         session = self.repo.create_session(
             user_id=user_id,
             contract_type=ContractType(contract_type),
-            working_text=text,
+            working_text=extracted.text,
         )
         return ContractUploadResponse(
             session_id=session.id,
             filename=filename,
-            extraction_method=extraction_method,
+            extraction_method=extracted.method,
             contract_type=contract_type,
-            text=text,
-            ocr_confidence=ocr_confidence,
+            text=extracted.text,
+            ocr_review=review,
             status=_gia_tri(session.status),
             expires_at=session.expires_at,
         )

@@ -285,6 +285,7 @@ class ApiClient {
     required String filename,
     required List<int> bytes,
     String? accessToken,
+    Duration timeout = const Duration(seconds: 60),
   }) {
     return _retryOn401(
       (token) => _postMultipart(
@@ -294,6 +295,7 @@ class ApiClient {
         filename: filename,
         bytes: bytes,
         accessToken: token,
+        timeout: timeout,
       ),
       accessToken,
     );
@@ -306,6 +308,7 @@ class ApiClient {
     required String filename,
     required List<int> bytes,
     String? accessToken,
+    required Duration timeout,
   }) async {
     final request = http.MultipartRequest('POST', Uri.parse(url))
       ..fields.addAll(fields)
@@ -322,9 +325,7 @@ class ApiClient {
     final http.StreamedResponse streamed;
 
     try {
-      streamed = await request.send().timeout(
-            const Duration(seconds: 60),
-          );
+      streamed = await request.send().timeout(timeout);
     } on SocketException {
       throw const ApiException(
         statusCode: 0,

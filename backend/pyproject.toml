@@ -39,6 +39,8 @@ dependencies = [
     "pillow-heif",
     "rawpy",
     "opencv-python",
+    "numpy",
+    "pytesseract>=0.3.13",
 
     # --- Security ---
     "python-jose[cryptography]",

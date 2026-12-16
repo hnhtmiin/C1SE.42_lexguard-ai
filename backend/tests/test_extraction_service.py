@@ -83,13 +83,15 @@ def test_corrupt_camera_image_is_a_decode_error():
 
 
 def test_ocr_uses_bundled_models_without_a_system_executable(monkeypatch, tmp_path):
+    from app.core.config import settings
     from app.services import ocr_service
 
     def system_ocr_not_available(*args, **kwargs):
         pytest.fail("Bundled OCR must not call the system Tesseract executable")
 
-    monkeypatch.setattr(ocr_service.settings, "TESSDATA_PREFIX", str(tmp_path))
-    monkeypatch.setattr(ocr_service.settings, "OCR_LANGUAGE", "vie+eng")
+    monkeypatch.setattr(settings, "TESSDATA_PREFIX", str(tmp_path))
+    monkeypatch.setattr(settings, "OCR_LANGUAGE", "vie+eng")
+    monkeypatch.setattr(settings, "OCR_FEATURES", "")
     monkeypatch.setattr(ocr_service, "tesseract_command", system_ocr_not_available)
     image = Image.new("RGB", (1300, 400), "white")
     canvas = ImageDraw.Draw(image)
