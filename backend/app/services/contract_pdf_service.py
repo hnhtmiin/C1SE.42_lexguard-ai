@@ -1,3 +1,4 @@
+
 """PDF export service for generated labor and residential lease contracts."""
 
 import re
@@ -19,6 +20,7 @@ from reportlab.platypus import (
 
 from app.services.report_service import (
     FONT_BOLD,
+    FONT_ITALIC,
     FONT_REGULAR,
     _register_fonts,
 )
@@ -89,7 +91,7 @@ def _extract_organization_name(
 
 
 def _make_styles():
-    """Create typography for the contract document."""
+    """Create typography using the bundled Times New Roman font family."""
 
     sample_styles = getSampleStyleSheet()
 
@@ -141,12 +143,11 @@ def _make_styles():
         "legal_basis": ParagraphStyle(
             "ContractLegalBasis",
             parent=sample_styles["Normal"],
-            fontName=FONT_REGULAR,
+            fontName=FONT_ITALIC,
             fontSize=13,
             leading=18,
             textColor=BLACK,
             alignment=TA_JUSTIFY,
-            italic=True,
             spaceAfter=4,
         ),
         "contract_number": ParagraphStyle(
@@ -534,6 +535,7 @@ def generate_contract_pdf(contract_type: str, text: str) -> bytes:
     if not text or not text.strip():
         raise ValueError("Contract content cannot be empty.")
 
+    # Register the shared Times New Roman font family.
     _register_fonts()
 
     normalized_text = _normalize_contract_text(
@@ -624,4 +626,7 @@ def generate_contract_pdf(contract_type: str, text: str) -> bytes:
         onLaterPages=add_page_number,
     )
 
-    return buffer.getvalue()
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+
+    return pdf_bytes

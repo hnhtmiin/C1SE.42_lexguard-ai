@@ -8,7 +8,6 @@ Only citations already verified and returned by the backend are included.
 from __future__ import annotations
 
 import logging
-import os
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
@@ -55,6 +54,8 @@ PAGE_WIDTH, PAGE_HEIGHT = A4
 
 FONT_REGULAR = "LexGuardFont"
 FONT_BOLD = "LexGuardFontBold"
+FONT_ITALIC = "LexGuardFontItalic"
+FONT_BOLD_ITALIC = "LexGuardFontBoldItalic"
 
 DISCLAIMER = (
     "DISCLAIMER: LexGuard AI is a reference tool only "
@@ -70,7 +71,7 @@ RISK_COLORS = {
 
 
 class PDFFontNotFoundError(RuntimeError):
-    """Raised when no Vietnamese-compatible TrueType font is available."""
+    """Raised when bundled Times New Roman font files are missing."""
 
 
 # ---------------------------------------------------------------------
@@ -78,73 +79,58 @@ class PDFFontNotFoundError(RuntimeError):
 # ---------------------------------------------------------------------
 
 def _register_fonts() -> None:
-    """Register a Unicode font with Vietnamese character support.
+    """Register bundled Times New Roman fonts for PDF generation.
 
-    Font paths can be configured through:
-        LEXGUARD_PDF_FONT
-        LEXGUARD_PDF_FONT_BOLD
-
-    Windows Times New Roman/Arial and common Linux DejaVu/Noto
-    installations are supported.
+    All four font variants are loaded from backend/assets/fonts.
+    This avoids depending on fonts installed on the host operating system.
     """
 
-    configured_regular = os.getenv("LEXGUARD_PDF_FONT")
-    configured_bold = os.getenv("LEXGUARD_PDF_FONT_BOLD")
-
     base_dir = Path(__file__).resolve().parents[2]
+    font_dir = base_dir / "assets" / "fonts"
 
-    regular_candidates = [
-        Path(configured_regular) if configured_regular else None,
-        Path("C:/Windows/Fonts/times.ttf"),
-        base_dir / "assets" / "fonts" / "DejaVuSans.ttf",
-        Path("C:/Windows/Fonts/arial.ttf"),
-        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
-        Path("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"),
+    font_files = {
+        FONT_REGULAR: font_dir / "TimesNewRoman.ttf",
+        FONT_BOLD: font_dir / "TimesNewRoman-Bold.ttf",
+        FONT_ITALIC: font_dir / "TimesNewRoman-Italic.ttf",
+        FONT_BOLD_ITALIC: font_dir / "TimesNewRoman-BoldItalic.ttf",
+    }
+
+    missing_fonts = [
+        str(font_path)
+        for font_path in font_files.values()
+        if not font_path.is_file()
     ]
 
-    bold_candidates = [
-        Path(configured_bold) if configured_bold else None,
-        Path("C:/Windows/Fonts/timesbd.ttf"),
-        base_dir / "assets" / "fonts" / "DejaVuSans-Bold.ttf",
-        Path("C:/Windows/Fonts/arialbd.ttf"),
-        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
-        Path("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"),
-    ]
-
-    regular_path = next(
-        (path for path in regular_candidates if path and path.is_file()),
-        None,
-    )
-
-    if regular_path is None:
+    if missing_fonts:
         raise PDFFontNotFoundError(
-            "Không tìm thấy font Unicode hỗ trợ tiếng Việt. "
-            "Hãy cài Times New Roman, DejaVu Sans hoặc "
-            "cấu hình LEXGUARD_PDF_FONT."
+            "Missing bundled Times New Roman font files: "
+            + ", ".join(missing_fonts)
         )
 
-    bold_path = next(
-        (path for path in bold_candidates if path and path.is_file()),
-        regular_path,
-    )
-
-    # Avoid duplicate registration when multiple reports are generated.
     registered = set(pdfmetrics.getRegisteredFontNames())
 
-    if FONT_REGULAR not in registered:
-        pdfmetrics.registerFont(
-            TTFont(FONT_REGULAR, str(regular_path))
-        )
+    for font_name, font_path in font_files.items():
+        if font_name not in registered:
+            pdfmetrics.registerFont(
+                TTFont(font_name, str(font_path))
+            )
 
-    if FONT_BOLD not in registered:
-        pdfmetrics.registerFont(
-            TTFont(FONT_BOLD, str(bold_path))
-        )
+    # Allow ReportLab Paragraph markup to resolve font variants.
+    pdfmetrics.registerFontFamily(
+        FONT_REGULAR,
+        normal=FONT_REGULAR,
+        bold=FONT_BOLD,
+        italic=FONT_ITALIC,
+        boldItalic=FONT_BOLD_ITALIC,
+    )
 
     logger.debug(
-        "PDF fonts registered: regular=%s, bold=%s",
-        regular_path,
-        bold_path,
+        "Times New Roman fonts registered: regular=%s, bold=%s, "
+        "italic=%s, bold_italic=%s",
+        font_files[FONT_REGULAR],
+        font_files[FONT_BOLD],
+        font_files[FONT_ITALIC],
+        font_files[FONT_BOLD_ITALIC],
     )
 
 
@@ -594,7 +580,7 @@ def generate_analysis_report_pdf(
 
     Raises:
         ValueError: If the analysis has not completed.
-        PDFFontNotFoundError: If a Vietnamese-compatible font is missing.
+        PDFFontNotFoundError: If bundled Times New Roman fonts are missing.
     """
 
     if _value(result.status) != "completed":

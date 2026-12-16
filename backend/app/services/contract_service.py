@@ -1,3 +1,4 @@
+
 """Service tạo hợp đồng từ template tĩnh; không dùng LLM và không lưu DB."""
 
 import calendar
@@ -850,11 +851,17 @@ class ContractService:
             "bank_transfer": "Chuyển khoản",
         }
 
+        # Hỗ trợ cả enum cũ và enum đang được JSON sử dụng.
         period_labels = {
-            "month": "tháng",
-            "week": "tuần",
-            "day": "ngày",
-            "hour": "giờ",
+            "month": "hàng tháng",
+            "monthly": "hàng tháng",
+            "week": "hàng tuần",
+            "weekly": "hàng tuần",
+            "day": "hằng ngày",
+            "daily": "hằng ngày",
+            "hour": "theo giờ",
+            "hourly": "theo giờ",
+            "custom": "theo thỏa thuận",
         }
 
         probation = data.get("probation_days")
@@ -869,7 +876,10 @@ class ContractService:
             or "Không có khoản phụ cấp bổ sung theo thỏa thuận."
         ).strip()
 
-        period = str(data.get("salary_payment_period", ""))
+        period = str(
+            data.get("salary_payment_period", "")
+        ).strip().lower()
+
         period_text = period_labels.get(period, period)
 
         if data.get("contract_term") == "fixed":
