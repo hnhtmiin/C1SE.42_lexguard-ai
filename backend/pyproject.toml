@@ -50,6 +50,9 @@ dependencies = [
     # --- Background tasks ---
     "celery",
     "redis",
+
+    # --- Report export ---
+    "reportlab>=4.0",       # tạo PDF, hỗ trợ font Unicode tiếng Việt
 ]
 
 [project.optional-dependencies]
