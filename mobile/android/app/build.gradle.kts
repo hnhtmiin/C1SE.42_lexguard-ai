@@ -15,17 +15,19 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
-val keyAlias = keystoreProperties.getProperty("keyAlias")
-val keyPassword = keystoreProperties.getProperty("keyPassword")
-val storeFilePath = keystoreProperties.getProperty("storeFile")
-val storePassword = keystoreProperties.getProperty("storePassword")
+// Tên biến phải KHÁC tên thuộc tính của SigningConfig: trong khối create("release")
+// mà trùng tên thì `keyAlias = keyAlias` tự gán chính nó (null), keystore bị coi là thiếu.
+val releaseKeyAlias = keystoreProperties.getProperty("keyAlias")
+val releaseKeyPassword = keystoreProperties.getProperty("keyPassword")
+val releaseStorePassword = keystoreProperties.getProperty("storePassword")
+val releaseStoreFilePath = keystoreProperties.getProperty("storeFile")
 
-val releaseKeystoreFile = storeFilePath?.let { file(it) }
+val releaseKeystoreFile = releaseStoreFilePath?.let { file(it) }
 
 val releaseSigningConfigured =
-    !keyAlias.isNullOrBlank() &&
-    !keyPassword.isNullOrBlank() &&
-    !storePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank() &&
+    !releaseStorePassword.isNullOrBlank() &&
     releaseKeystoreFile != null &&
     releaseKeystoreFile.exists()
 
@@ -90,10 +92,10 @@ android {
     signingConfigs {
         if (releaseSigningConfigured) {
             create("release") {
-                this.keyAlias = keyAlias
-                this.keyPassword = keyPassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
                 storeFile = releaseKeystoreFile
-                this.storePassword = storePassword
+                storePassword = releaseStorePassword
             }
         }
     }
