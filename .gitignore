@@ -66,3 +66,4 @@ backend/data/*.pickle
 /img/
 mobile/google_signin_log.txt
 *.tsbuildinfo 
+.~lock.*#
