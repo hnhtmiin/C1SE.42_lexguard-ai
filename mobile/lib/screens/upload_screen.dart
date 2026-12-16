@@ -234,13 +234,6 @@ class _UploadScreenState extends State<UploadScreen> {
         );
       }
 
-      final review = data['ocr_review'];
-      final quality = review is Map && review['quality'] is List
-          ? (review['quality'] as List).whereType<String>().toList()
-          : const <String>[];
-      final fields = review is Map && review['fields'] is List
-          ? (review['fields'] as List).whereType<String>().toList()
-          : const <String>[];
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -248,8 +241,6 @@ class _UploadScreenState extends State<UploadScreen> {
             sessionId: sessionId,
             text: data['text']?.toString() ?? '',
             accessToken: token,
-            ocrQuality: quality,
-            ocrFields: fields,
           ),
         ),
       );

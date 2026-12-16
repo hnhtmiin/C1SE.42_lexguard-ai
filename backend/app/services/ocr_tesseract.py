@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 from collections import defaultdict
 from dataclasses import dataclass
@@ -54,8 +55,28 @@ def _confidence(words):
     return sum(w.confidence * len(w.text) for w in words) / max(1, sum(len(w.text) for w in words))
 
 
+def _protected(text):
+    return re.findall(r"\d+(?:[.,/:-]\d+)*|\b(?:không|chưa|cấm|phải|được)\b", text.casefold())
+
+
+def _choose_page(lines, alternative, warnings):
+    if not alternative:
+        return lines
+    if not lines:
+        return alternative
+    old, new = ([word for line in page for word in line] for page in (lines, alternative))
+    before, after = (" ".join(w.text for w in page) for page in (old, new))
+    if _protected(before) != _protected(after) or extract_values(before) != extract_values(after):
+        warnings.append("Hai lượt OCR khác nhau về số liệu hoặc từ ngữ quan trọng. Hãy đối chiếu bản gốc.")
+        return lines
+    if len(after) >= .95 * len(before) and _confidence(new) >= _confidence(old) + 3:
+        return alternative
+    return lines
+
+
 def _crop(image, words, first_fraction=0.0, last_fraction=1.0):
-    first, last = words[0], words[-1]
+    first = min(words, key=lambda word: word.left)
+    last = max(words, key=lambda word: word.left + word.width)
     left = first.left + round(first.width * first_fraction)
     right = last.left + round(last.width * last_fraction)
     top = min(w.top for w in words)
@@ -123,12 +144,17 @@ def recognize(image: Image.Image, options: dict) -> dict:
                 return _lines(raw)
 
             lines = run(image, options["psm"])
+            warnings = []
+            if "page-retry" in flags and (not lines or any(_confidence(row) < 75 for row in lines)):
+                mode = 4 if options["psm"] == 3 else 3
+                lines = _choose_page(lines, run(image, mode, retry=True), warnings)
             output = []
             reread = set()
             low_count = digit_count = 0
             for index, words in enumerate(lines, 1):
                 original = _transcribe(words, preserve)
                 text = original
+                confidence = _confidence(words)
                 if "line-retry" in flags and low_count < 12 and _confidence(words) < 75:
                     low_count += 1
                     retry = run(_crop(image, words), 7, retry=True)
@@ -136,8 +162,13 @@ def recognize(image: Image.Image, options: dict) -> dict:
                         candidate = _transcribe(retry[0], preserve)
                         # A more confident line may still have wrong identifiers.
                         # Keep originals for field-specific review.
-                        if len(candidate) >= len(text) * .65 and extract_values(candidate) == extract_values(text):
+                        if _protected(candidate) != _protected(text) or extract_values(candidate) != extract_values(text):
+                            warnings.append(f"Dòng {index}: Hai lượt OCR khác nhau, hãy kiểm tra bản gốc.")
+                        elif len(candidate) >= len(text) * .95:
                             text = candidate
+                            confidence = _confidence(retry[0])
+                if "validate" in flags and confidence < 75:
+                    warnings.append(f"Dòng {index}: Độ tin cậy thấp, hãy đối chiếu bản gốc.")
                 if "digit-retry" in flags and text == original:
                     for kind, match in reversed(list(numeric_matches(text))):
                         if digit_count >= 10:
@@ -155,10 +186,13 @@ def recognize(image: Image.Image, options: dict) -> dict:
                         original_id = canonical_id(match["value"])
                         if valid_id(kind, candidate) and candidate != original_id:
                             reread.add(index)
-                            if not valid_id(kind, original_id) and _confidence(retry[0]) >= 60:
+                            if "numeric-cleanup" in flags and not valid_id(kind, original_id) and _confidence(retry[0]) >= 60:
                                 text = text[:start] + candidate + text[end:]
                 output.append(text)
-            return {"text": "\n".join(output), "reread": sorted(reread)}
+            result = {"text": "\n".join(output), "reread": sorted(reread)}
+            if warnings:
+                result["warnings"] = warnings
+            return result
         finally:
             os.chdir(original_cwd)
 

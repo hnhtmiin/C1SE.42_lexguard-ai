@@ -1,4 +1,5 @@
 """Đọc biến từ file .env vào chương trình. Nơi duy nhất được đọc .env."""
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -47,9 +48,11 @@ class Settings(BaseSettings):
     # ---------- 8. OCR ----------
     TESSERACT_CMD: str = "tesseract"
     TESSDATA_PREFIX: str | None = None
-    OCR_LANGUAGE: str = "vie+eng"
-    OCR_FEATURES: str = ""
+    OCR_LANGUAGE: str = "vie"
+    OCR_FEATURES: str = "auto"
     OCR_PSM: int = 3
+    OCR_GPU_BATCH_SIZE: int = Field(default=8, ge=1, le=64)
+    OCR_GPU_CANVAS_SIZE: int = Field(default=2560, ge=1024, le=4096)
     OCR_TESSDATA_BEST: str | None = None
     OCR_USER_WORDS: str | None = None
     OCR_USER_PATTERNS: str | None = None

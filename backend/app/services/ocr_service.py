@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import unicodedata
@@ -20,8 +21,8 @@ from app.services.ocr_preprocessing import PREPROCESS_FLAGS, DebugImage, orienta
 BUNDLED_TESSDATA = Path(__file__).with_name("tessdata")
 EMBEDDED_OCR = Path(__file__).with_name("embedded_ocr.py")
 WORKER_ROOT = Path(__file__).resolve().parents[2]
-ENGINE_FLAGS = {"tsv", "best", "line-retry", "digit-retry", "preserve-spaces", "user-words", "user-patterns"}
-OCR_FLAGS = PREPROCESS_FLAGS | ENGINE_FLAGS | {"nfc", "spacing", "numeric-cleanup", "validate", "headers", "pdf-raster"}
+ENGINE_FLAGS = {"tsv", "best", "line-retry", "digit-retry", "page-retry", "preserve-spaces", "user-words", "user-patterns"}
+OCR_FLAGS = PREPROCESS_FLAGS | ENGINE_FLAGS | {"cuda", "nfc", "spacing", "numeric-cleanup", "validate", "headers", "pdf-raster"}
 
 
 class OCRUnavailable(Exception):
@@ -38,6 +39,8 @@ class OCRConfig:
     best_data: str | None = None
     words: str | None = None
     patterns: str | None = None
+    gpu_batch_size: int = 8
+    gpu_canvas_size: int = 2560
 
     def __post_init__(self):
         if unknown := self.flags - OCR_FLAGS:
@@ -61,11 +64,23 @@ def configured_ocr() -> OCRConfig:
     flags = {flag for flag in map(str.strip, settings.OCR_FEATURES.split(",")) if flag}
     # New scan sends a single image-only PDF when the user selects multiple photos.
     flags.add("pdf-raster")
+    best_data = settings.OCR_TESSDATA_BEST
+    if "auto" in flags:
+        flags.remove("auto")
+        flags.update({"paper-focus", "deskew", "quality", "nfc", "validate"})
+        if shutil.which(tesseract_command(settings.TESSERACT_CMD)):
+            flags.update({"tsv", "page-retry", "line-retry", "digit-retry"})
+            best_data = best_data or str(WORKER_ROOT / ".ocr" / "tessdata_best")
+            if _models(best_data, settings.OCR_LANGUAGE):
+                flags.add("best")
+            else:
+                flags.add("scale")
     try:
         return OCRConfig(
             flags=frozenset(flags),
+            gpu_batch_size=settings.OCR_GPU_BATCH_SIZE, gpu_canvas_size=settings.OCR_GPU_CANVAS_SIZE,
             psm=settings.OCR_PSM, language=settings.OCR_LANGUAGE, command=settings.TESSERACT_CMD,
-            tessdata=tessdata_dir(settings.TESSDATA_PREFIX), best_data=settings.OCR_TESSDATA_BEST,
+            tessdata=tessdata_dir(settings.TESSDATA_PREFIX), best_data=best_data,
             words=settings.OCR_USER_WORDS, patterns=settings.OCR_USER_PATTERNS,
         )
     except ValueError as exc:
@@ -138,7 +153,7 @@ def _checked_file(path: str | None, flag: str, setting: str) -> str:
     return str(Path(path).resolve())
 
 
-def _advanced(prepared, config: OCRConfig) -> tuple[str, set[int]]:
+def _advanced(prepared, config: OCRConfig) -> tuple[str, set[int], list[str]]:
     flags = config.flags
     executable = tesseract_command(config.command)
     if Path(executable).is_file():
@@ -160,7 +175,7 @@ def _advanced(prepared, config: OCRConfig) -> tuple[str, set[int]]:
         stdout = _run([sys.executable, "-B", "-m", "app.services.ocr_tesseract", json.dumps(options)],
                       prepared, 90, scratch=scratch)
     result = json.loads(stdout)
-    return result["text"], set(result["reread"])
+    return result["text"], set(result["reread"]), result.get("warnings", [])
 
 
 _VIETNAMESE_WORDS = set(
@@ -183,16 +198,25 @@ def _read_prepared(image: Image.Image, config: OCRConfig, debug: DebugImage | No
         raise OCRUnavailable("Thiếu OpenCV để chạy cờ tiền xử lý OCR.") from exc
     if quality and any(s.startswith("Ảnh quá nhỏ") for s in quality):
         return OCRResult("", quality)
+    if "cuda" in flags and config.language in {"vie", "vie+eng"}:
+        from app.services.ocr_gpu import recognize_gpu
+
+        gpu = recognize_gpu(prepared, batch_size=config.gpu_batch_size, canvas_size=config.gpu_canvas_size)
+        if gpu is not None:
+            raw, warnings = gpu
+            text, issues = finalize(raw, flags)
+            return OCRResult(text, quality, issues + warnings)
     with BytesIO() as png:
         prepared.save(png, format="PNG")
         data = png.getvalue()
     reread = set()
+    warnings = []
     if flags & ENGINE_FLAGS or config.psm != 3:
-        text, reread = _advanced(data, config)
+        text, reread, warnings = _advanced(data, config)
     else:
         text = _legacy(data, config)
     text, issues = finalize(text, flags, reread)
-    return OCRResult(text, quality, issues)
+    return OCRResult(text, quality, issues + warnings)
 
 
 def read_page(image: Image.Image, config: OCRConfig, debug: DebugImage | None = None) -> OCRResult:

@@ -11,6 +11,13 @@ from app.services.extraction_service import UnsupportedFileType, duoi_tep, trich
 from app.services.ocr_service import EMBEDDED_OCR, OCRUnavailable
 
 
+@pytest.fixture
+def legacy_ocr(monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "OCR_FEATURES", "")
+    monkeypatch.setattr(settings, "OCR_PSM", 3)
+
+
 def _docx_bytes(*doan: str) -> bytes:
     tai_lieu = Document()
     for d in doan:
@@ -60,7 +67,7 @@ def test_duoi_khong_hop_le_thi_bao_loi(ten):
 
 
 @pytest.mark.parametrize("extension, image_format", [("jpg", "JPEG"), ("png", "PNG")])
-def test_ocr_camera_image(monkeypatch, extension, image_format):
+def test_ocr_camera_image(monkeypatch, extension, image_format, legacy_ocr):
     def run(command, *, input, **kwargs):
         assert str(EMBEDDED_OCR) in command
         with Image.open(BytesIO(input)) as prepared:
@@ -114,7 +121,7 @@ def test_ocr_uses_bundled_models_without_a_system_executable(monkeypatch, tmp_pa
         (CalledProcessError(1, "tesseract", stderr=b"Error opening data file"), "TESSDATA_PREFIX"),
     ],
 )
-def test_ocr_explains_missing_executable_or_language(monkeypatch, tmp_path, failure, message):
+def test_ocr_explains_missing_executable_or_language(monkeypatch, tmp_path, failure, message, legacy_ocr):
     def run(*args, **kwargs):
         raise failure
 
@@ -128,7 +135,7 @@ def test_ocr_explains_missing_executable_or_language(monkeypatch, tmp_path, fail
 
 
 @pytest.mark.parametrize("extension", ["heic", "heif"])
-def test_ocr_heif_image(monkeypatch, extension):
+def test_ocr_heif_image(monkeypatch, extension, legacy_ocr):
     heif = pytest.importorskip("pillow_heif")
     image = BytesIO()
     heif.from_pillow(Image.new("RGB", (64, 64), "white")).save(image)

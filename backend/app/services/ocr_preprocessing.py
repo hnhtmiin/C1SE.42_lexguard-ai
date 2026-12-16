@@ -9,7 +9,7 @@ DebugImage = Callable[[str, Image.Image], None]
 
 PREPROCESS_FLAGS = {
     "no-exif", "no-auto-orient", "perspective", "deskew", "quality", "glare", "background",
-    "clahe", "unsharp", "scale", "adaptive",
+    "clahe", "unsharp", "scale", "adaptive", "paper-focus",
 }
 
 
@@ -26,6 +26,8 @@ def _gray(image: Image.Image, orient: bool) -> Image.Image:
 def orientation_candidates(image: Image.Image, flags: set[str]) -> tuple[Image.Image, ...]:
     """Identify sideways text by its line structure, independently of EXIF."""
     gray = _gray(image, "no-exif" not in flags)
+    if "paper-focus" in flags and min(gray.size) >= 160:
+        gray = Image.fromarray(_focus_sheet(np.asarray(gray)))
     if "no-auto-orient" in flags or min(gray.size) < 100:
         return (gray,)
 
@@ -40,7 +42,7 @@ def orientation_candidates(image: Image.Image, flags: set[str]) -> tuple[Image.I
         joined = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((1, 17), np.uint8))
         _, _, stats, _ = cv2.connectedComponentsWithStats(joined)
         _, _, w, h, area = stats[1:].T
-        likely = ((w >= max(35, mask.shape[1] * .10)) & (h >= 4) & (h < mask.shape[0] * .05)
+        likely = ((w >= max(35, mask.shape[1] * .10)) & (h >= 4) & (h < mask.shape[0] * .08)
                   & (w > h * 5) & (area > 2.6 * w))
         return int(likely.sum()), int(w[likely].sum())
 
@@ -54,6 +56,78 @@ def orientation_candidates(image: Image.Image, flags: set[str]) -> tuple[Image.I
     paper = Image.fromarray(_trim_paper_band(np.asarray(gray)))
     return (paper.transpose(Image.Transpose.ROTATE_90),
             paper.transpose(Image.Transpose.ROTATE_270))
+
+
+def _focus_sheet(gray):
+    """Isolate one bright sheet before background labels can affect orientation."""
+    import cv2
+
+    height, width = gray.shape
+    ratio = min(1., 1100 / max(height, width))
+    sample = cv2.resize(gray, None, fx=ratio, fy=ratio, interpolation=cv2.INTER_AREA)
+    h, w = sample.shape
+    smooth = cv2.medianBlur(sample, 5)
+    center = smooth[h // 4:3 * h // 4, w // 4:3 * w // 4]
+    paper = float(np.percentile(center, 75))
+    if paper < 125:
+        return gray
+    bright = (smooth >= paper - 48).astype(np.uint8)
+    size = max(5, (min(h, w) // 55) | 1)
+    joined = cv2.morphologyEx(bright, cv2.MORPH_CLOSE, np.ones((size, size), np.uint8))
+    contours, _ = cv2.findContours(joined, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return gray
+    main = max(contours, key=cv2.contourArea)
+    hull = cv2.convexHull(main)
+    area = cv2.contourArea(hull)
+    if not .32 * sample.size < area < .97 * sample.size or cv2.contourArea(main) < .91 * area:
+        return gray
+    polygon = cv2.approxPolyDP(hull, .009 * cv2.arcLength(hull, True), True)
+    if not 4 <= len(polygon) <= 8 or cv2.pointPolygonTest(polygon, (w / 2, h / 2), False) < 0:
+        return gray
+    mask = np.zeros_like(bright)
+    cv2.fillConvexPoly(mask, polygon, 1)
+    # Reject internal panels and multiple sheets, including dark frames around tables.
+    outside = smooth[mask == 0]
+    if bright[mask == 1].mean() < .72 or np.percentile(outside, 80) > paper - 55:
+        return gray
+    points = polygon.reshape(-1, 2)
+    x, y, cw, ch = cv2.boundingRect(hull)
+    if area >= .99 * (cw - 1) * (ch - 1):
+        # Preserve original pixels for an axis-aligned page, even if two sides are clipped.
+        return gray[int(y / ratio):round((y + ch) / ratio), int(x / ratio):round((x + cw) / ratio)]
+    clipped = np.any((points <= 2) | (points >= [w - 3, h - 3]))
+    coords = points.astype(np.float32) * np.float32([width / w, height / h])
+    if not clipped and len(coords) == 4:
+        result = _rectify(gray, coords)
+        if result is not None:
+            return cv2.copyMakeBorder(result, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
+
+    # Clipped corners are not real page corners. Retain edge text without stretching it.
+    region = np.zeros_like(gray)
+    cv2.fillConvexPoly(region, np.rint(coords).astype(np.int32), 255)
+    pad = max(2, round(3 / ratio))
+    region = cv2.dilate(region, np.ones((2 * pad + 1,) * 2, np.uint8))
+    x, y, cw, ch = cv2.boundingRect(region)
+    return np.where(region[y:y+ch, x:x+cw], gray[y:y+ch, x:x+cw], 255)
+
+
+def _rectify(gray, points):
+    import cv2
+
+    height, width = gray.shape
+    top, bottom = np.argsort(points[:, 1]).reshape(2, 2)
+    tl, tr = points[top[np.argsort(points[top, 0])]]
+    bl, br = points[bottom[np.argsort(points[bottom, 0])]]
+    corners = np.float32([tl, tr, br, bl])
+    w = int(max(np.linalg.norm(tr - tl), np.linalg.norm(br - bl)))
+    h = int(max(np.linalg.norm(bl - tl), np.linalg.norm(br - tr)))
+    if not cv2.isContourConvex(corners) or min(w, h) < min(width, height) * .45 or not .4 < w / h < 2.5:
+        return None
+    matrix = cv2.getPerspectiveTransform(
+        corners, np.float32([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]])
+    )
+    return cv2.warpPerspective(gray, matrix, (w, h), borderMode=cv2.BORDER_REPLICATE)
 
 
 def _paper(gray):
@@ -76,17 +150,9 @@ def _paper(gray):
             continue
         if points[:, 0].max() > width - 3 or points[:, 1].max() > height - 3:
             continue
-        top, bottom = np.argsort(points[:, 1]).reshape(2, 2)
-        tl, tr = points[top[np.argsort(points[top, 0])]]
-        bl, br = points[bottom[np.argsort(points[bottom, 0])]]
-        w = int(max(np.linalg.norm(tr - tl), np.linalg.norm(br - bl)))
-        h = int(max(np.linalg.norm(bl - tl), np.linalg.norm(br - tr)))
-        if min(w, h) < min(width, height) * .45 or not .4 < w / h < 2.5:
-            continue
-        matrix = cv2.getPerspectiveTransform(
-            np.float32([tl, tr, br, bl]), np.float32([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]])
-        )
-        return cv2.warpPerspective(gray, matrix, (w, h), borderMode=cv2.BORDER_REPLICATE)
+        result = _rectify(gray, points)
+        if result is not None:
+            return result
 
     return _trim_paper_band(gray, small=small, ratio=ratio)
 
@@ -178,7 +244,8 @@ def _quality(gray):
         messages.append("Ảnh bị cháy sáng hoặc thiếu chi tiết chữ.")
     if max(sample.shape) < 500 or (cv2.Laplacian(sample, cv2.CV_64F).var() < 18 and high - low < 100):
         messages.append("Ảnh có thể bị mờ hoặc độ phân giải thấp.")
-    if (_glare_mask(sample, small_only=False) > 0).mean() > .003:
+    # Dark glyphs on uniformly white scans also depress the local mean.
+    if median < 250 and (_glare_mask(sample, small_only=False) > 0).mean() > .003:
         messages.append("Ảnh có vùng nghi lóa.")
     return messages
 

@@ -10,7 +10,7 @@ from time import perf_counter
 
 from app.services.extraction_service import extract_contract
 from app.services.ocr_fields import FIELD_NAMES, extract_values
-from app.services.ocr_service import OCRConfig, OCRUnavailable, read_image_result
+from app.services.ocr_service import OCRConfig, OCRUnavailable, configured_ocr, read_image_result
 
 IMAGES = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".dng"}
 DEFAULT_CONFIGS = (
@@ -95,6 +95,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Ảnh và .txt cùng tên")
     parser.add_argument("--refs", type=Path, help="Thư mục .txt riêng, UTF-8")
+    parser.add_argument("--live", action="store_true", help="So sánh với cấu hình backend đang dùng")
+    parser.add_argument("--compare-cuda", action="store_true", help="So sánh Tesseract và EasyOCR CUDA")
     parser.add_argument("--config", action="append", help="Tên=cờ1,cờ2,psm:4,lang:vie. Có thể lặp lại.")
     parser.add_argument("--tesseract", default="tesseract", help="Đường dẫn executable đã cài")
     parser.add_argument("--lang", default="vie+eng")
@@ -108,7 +110,15 @@ def main() -> int:
         base = OCRConfig(language=args.lang, command=args.tesseract, tessdata=args.tessdata,
                          best_data=args.best_data, words=args.user_words, patterns=args.user_patterns)
         configs = [("baseline", replace(base, flags=frozenset({"no-auto-orient"})))]
-        configs.extend(config_arg(s, base) for s in args.config or DEFAULT_CONFIGS)
+        if args.live:
+            configs.append(("backend", configured_ocr()))
+        if args.compare_cuda:
+            current = configured_ocr()
+            configs.extend([
+                ("Tesseract", replace(current, flags=current.flags - {"cuda"})),
+                ("CUDA+fallback", replace(current, flags=current.flags | {"cuda"})),
+            ])
+        configs.extend(config_arg(s, base) for s in args.config or (() if args.live or args.compare_cuda else DEFAULT_CONFIGS))
         if len({name for name, _ in configs}) != len(configs):
             raise ValueError("Mỗi cấu hình phải có tên riêng. Tên baseline đã được dành sẵn.")
         pairs = []
@@ -133,6 +143,16 @@ def main() -> int:
     print(f"{'Cấu hình':<20}{'CER':>8}{'WER':>8}{columns}{'Chụp lại':>10}{'Xác nhận':>10}{'Giây':>8}")
     failed = False
     for name, config in configs:
+        if "cuda" in config.flags:
+            from app.services.ocr_gpu import usage
+            previous, attempts = usage()
+            try:
+                import torch
+                gpu_active = torch.cuda.is_available()
+            except ImportError:
+                gpu_active = False
+            if gpu_active:
+                torch.cuda.reset_peak_memory_stats()
         try:
             counts, elapsed = evaluate(pairs, config, args.debug_dir / name if args.debug_dir else None)
         except (OSError, OCRUnavailable, ValueError, ImportError) as exc:
@@ -146,6 +166,13 @@ def main() -> int:
         print(f"{name:<20}{cer:>7.1f}%{wer:>7.1f}%"
               + "".join(f"{value:>14}" for value in metrics)
               + f"{counts['retake']:>10}{counts['review']:>10}{elapsed:>8.1f}")
+        if "cuda" in config.flags:
+            used, calls = usage()
+            print(f"  Lượt dùng kết quả GPU: {used - previous}/{calls - attempts}")
+            if gpu_active:
+                print(f"  {torch.cuda.get_device_name()} | batch={config.gpu_batch_size} | "
+                      f"canvas={config.gpu_canvas_size} | PyTorch peak={torch.cuda.max_memory_allocated()/2**30:.2f} GiB")
+            failed |= used == previous
     return int(failed)
 
 

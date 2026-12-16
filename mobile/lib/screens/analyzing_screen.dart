@@ -248,7 +248,7 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Thường mất dưới 60 giây. Vui lòng không đóng ứng dụng.',
+          'Thường mất dưới 5 phút. Vui lòng không đóng ứng dụng.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: _muted,

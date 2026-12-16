@@ -18,9 +18,18 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 class MainActivity : FlutterActivity() {
+    private var scanner: FrameCamera? = null
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        scanner?.dispose()
+        scanner = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        scanner = FrameCamera(this, messenger)
         MethodChannel(
             messenger, "lexguard/scan_pdf", StandardMethodCodec.INSTANCE,
             messenger.makeBackgroundTaskQueue(),

@@ -3,6 +3,7 @@ API_KEY.txt
 .env
 .env.local
 backend/.ocr/
+backend/.venv-ocr/
 *.env
 !.env.example
 

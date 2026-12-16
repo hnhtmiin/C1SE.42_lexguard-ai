@@ -15,6 +15,90 @@ from app.services.ocr_tesseract import recognize
 from evaluate import distance, normalize
 
 
+@pytest.mark.parametrize("clipped", [False, True])
+def test_focus_removes_background_and_keeps_edge_text(clipped):
+    photo = Image.new("L", (800, 600), 60)
+    draw = ImageDraw.Draw(photo)
+    draw.rectangle((100, 70, 699, 529), fill=245)
+    draw.text((200, 10), "DESK LABEL 987654", fill=255, font=ImageFont.load_default(size=24))
+    draw.rectangle((105, 75, 118, 96), fill=15)
+    draw.rectangle((680, 500, 693, 525), fill=15)
+    expected = photo.crop((100, 70, 700, 530))
+    if clipped:
+        photo = photo.crop((100, 0, 700, 600))
+    page, = orientation_candidates(photo, {"paper-focus", "no-auto-orient"})
+    assert page.size == expected.size
+    assert page.tobytes() == expected.tobytes()
+
+
+def test_focus_rectifies_trapezoid_and_preserves_internal_table():
+    photo = Image.new("L", (800, 600), 40)
+    draw = ImageDraw.Draw(photo)
+    draw.polygon([(120, 60), (680, 85), (740, 540), (80, 510)], fill=235)
+    draw.rectangle((320, 220, 350, 255), fill=0)
+    page, = orientation_candidates(photo, {"paper-focus", "no-auto-orient"})
+    assert 630 < page.width < 720 and 440 < page.height < 510
+    assert page.getextrema()[0] == 0
+    scan = Image.new("L", (800, 600), 245)
+    ImageDraw.Draw(scan).rectangle((90, 65, 710, 540), outline=0, width=12)
+    page, = orientation_candidates(scan, {"paper-focus"})
+    assert page.tobytes() == scan.tobytes()
+
+
+def test_retry_handles_out_of_order_boxes():
+    from app.services.ocr_tesseract import Word, _crop
+
+    words = [Word("B", 45, 160, 10, 20, 52), Word("A", 55, 10, 10, 20, 52)]
+    assert _crop(Image.new("L", (200, 90)), words).width == 198
+
+
+def test_auto_ocr_model_selection(monkeypatch, tmp_path):
+    from app.core.config import settings
+    from app.services import ocr_service
+
+    monkeypatch.setattr(settings, "OCR_FEATURES", "auto")
+    monkeypatch.setattr(settings, "OCR_LANGUAGE", "vie")
+    monkeypatch.setattr(settings, "OCR_TESSDATA_BEST", str(tmp_path))
+    monkeypatch.setattr(ocr_service.shutil, "which", lambda cmd: None)
+    assert not ocr_service.configured_ocr().flags & ocr_service.ENGINE_FLAGS
+    monkeypatch.setattr(ocr_service.shutil, "which", lambda cmd: "tesseract")
+    assert {"scale", "page-retry"} <= ocr_service.configured_ocr().flags
+    (tmp_path / "vie.traineddata").touch()
+    flags = ocr_service.configured_ocr().flags
+    assert {"best", "validate", "line-retry", "digit-retry", "paper-focus"} <= flags
+    assert "numeric-cleanup" not in flags
+
+
+@pytest.mark.parametrize("candidate", ["phải trả 500 đồng", "không phải trả 800 đồng"])
+def test_retry_protects_negation_and_amount(candidate):
+    from app.services.ocr_tesseract import Word, _choose_page
+
+    original = [[Word("không phải trả 500 đồng", 45, 0, 0, 160, 20)]]
+    alternate = [[Word(candidate, 98, 0, 0, 160, 20)]]
+    warnings = []
+    assert _choose_page(original, alternate, warnings) == original
+    assert warnings
+
+
+def test_auto_retry_recovers_empty_page(monkeypatch):
+    modes = []
+
+    def read(image, **kwargs):
+        modes.append(kwargs["config"].split()[-1])
+        if len(modes) == 1:
+            return {"text": []}
+        return dict(text=["Điều"], conf=[65], block_num=[1], par_num=[1], line_num=[1],
+                    left=[1], top=[1], width=[50], height=[30])
+
+    monkeypatch.setattr("pytesseract.image_to_data", read)
+    monkeypatch.setattr("pytesseract.pytesseract.tesseract_cmd", "tesseract")
+    result = recognize(Image.new("L", (200, 100), 255),
+                       {"flags": ["page-retry", "validate"], "language": "vie", "command": "tesseract", "psm": 3})
+    assert modes == ["3", "4"]
+    assert result["text"] == "Điều"
+    assert "Dòng 1" in result["warnings"][0]
+
+
 def test_critical_metrics_do_not_ignore_unexpected_punctuation():
     assert normalize("Le\u0302 Duâ\u0309n\n  công việc") == "Lê Duẩn công việc"
     expected = extract_values("CCCD: 012345678901\nMST: 010 111 2222")

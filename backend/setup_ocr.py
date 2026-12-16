@@ -1,6 +1,7 @@
 """Install or check optional system Tesseract for deployments that use the CLI."""
 
 import argparse
+from hashlib import sha256
 import os
 import shutil
 import subprocess
@@ -67,10 +68,28 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Check OCR without installing anything.")
+    mode.add_argument("--best-vie", action="store_true", help="Download the verified Vietnamese best model only.")
     mode.add_argument("--with-python", action="store_true", help="Install Python dependencies before setting up OCR.")
     args = parser.parse_args()
 
     backend_dir = Path(__file__).resolve().parent
+    if args.best_vie:
+        target = LOCAL_TESSDATA.parent / "tessdata_best" / "vie.traineddata"
+        digest = "b6b49293d95d0b6dbd8780174627e82c75be957b6f4ed9862155540d6b00bb45"
+        if target.exists():
+            if sha256(target.read_bytes()).hexdigest() != digest:
+                parser.error(f"Existing model has a different checksum: {target}")
+            return
+        with urlopen("https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/vie.traineddata",
+                     timeout=60) as response:
+            data = response.read()
+        if sha256(data).hexdigest() != digest:
+            parser.error("Unexpected Vietnamese model checksum")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(dir=target.parent, delete=False) as temp:
+            temp.write(data)
+        Path(temp.name).replace(target)
+        return
     try:
         if args.with_python:
             subprocess.run([sys.executable, "-m", "pip", "install", "-r", str(backend_dir / "requirements.txt")], check=True)
