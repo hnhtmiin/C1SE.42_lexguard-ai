@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import admin, analysis, auth, chat, contracts, history
+from app.core.config import settings
 
 
 app = FastAPI(
@@ -65,10 +66,8 @@ async def http_exception_handler(_: Request, exc: HTTPException):
 
 # ---------- CORS ----------
 
-cors_origins = os.getenv(
-    "CORS_ORIGINS",
-    "http://localhost:3000",
-)
+# Đọc qua Settings để giá trị trong backend/.env có tác dụng (os.getenv không đọc .env).
+cors_origins = settings.CORS_ORIGINS
 
 app.add_middleware(
     CORSMiddleware,
