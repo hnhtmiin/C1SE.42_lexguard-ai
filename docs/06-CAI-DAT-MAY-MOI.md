@@ -1,6 +1,8 @@
-# 06 — CÀI ĐẶT MÁY MỚI (Windows & Linux)
+# 06 — CÀI ĐẶT MÁY MỚI & TRIỂN KHAI (Windows & Linux)
 
 > Dành cho người **vừa `git clone` lần đầu** trên máy mới. Mỗi bước đều có **✅ Thành công khi** — thấy đúng kết quả rồi mới đi tiếp.
+>
+> **Phần 1 → 5 là cài đặt** (chạy trên máy mình). **Phần 6 là triển khai** (đưa backend + web admin + app ra cho người khác dùng). Nếu bạn chỉ cần code chạy trên máy mình thì dừng ở Phần 5.
 >
 > File này là bản **copy-paste, cập nhật theo repo hiện tại** (dùng `uv`, có nhánh OCR GPU). Muốn hiểu *vì sao* từng bước làm vậy thì đọc `01-CAI-DAT-MOI-TRUONG.md` — file đó giải thích khái niệm kỹ, nhưng phần backend đã cũ (còn hướng dẫn `python -m venv` + `pip install -r requirements.txt`).
 
@@ -291,7 +293,7 @@ npm run dev
 ```
 Mở http://localhost:3000. ✅ Thấy trang chạy và `/login` không bị 404.
 
-> Để web gọi được API thật thì backend phải đang chạy (Phần 2). `NEXT_PUBLIC_API_BASE_URL` mặc định `http://localhost:8000/api` là đúng.
+> Để web gọi được API thật thì backend phải đang chạy (Phần 2). Chạy trên máy mình thì `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api` là đúng — còn triển khai cho người khác dùng thì phải là URL công khai, xem **Phần 6**.
 > Quy ước route App Router (`/login` → `src/app/login/page.tsx`, đặt phẳng là 404): mục **2.5 của `docs/01`**.
 
 ---
@@ -375,7 +377,248 @@ uv sync --extra gpu-win        # chỉ khi uv.lock vừa thay đổi (Windows c�
 
 ---
 
-# PHẦN 6 — LỖI HAY GẶP Ở MÁY MỚI
+# PHẦN 6 — TRIỂN KHAI (backend + admin + mobile)
+
+Ba thứ cần triển khai:
+
+| Thành phần | Chạy ở đâu | Người dùng truy cập bằng |
+|---|---|---|
+| Backend API | máy này, cổng 8000 (uvicorn) | `https://<máy>.ts.net/api` |
+| Web admin | máy này, cổng 3000 (Next.js) | `https://<máy>.ts.net:8443` |
+| App mobile | trên điện thoại (file APK/AAB) | gọi thẳng API ở trên |
+
+Cách nhóm đang dùng: **Tailscale Funnel** — lấy máy cá nhân làm server, Funnel phơi 2 cổng ra Internet công khai bằng HTTPS. Không cần VPS, không cần mở cổng router, không cần tên miền riêng.
+
+```
+Điện thoại / trình duyệt
+        │
+        ├── https://khoadeptrai-useniri-btw.tail2a0e61.ts.net/api   (Funnel 443)  ─→ 127.0.0.1:8000  backend
+        │
+        └── https://khoadeptrai-useniri-btw.tail2a0e61.ts.net:8443  (Funnel 8443) ─→ 127.0.0.1:3000  admin
+```
+
+Tên miền là **cố định theo từng máy** — máy khác sẽ có tên khác, lấy bằng `tailscale funnel status`. Funnel chỉ cho phép HTTPS ở cổng **443, 8443 hoặc 10000**. Trong tài liệu này, chỗ nào ghi `khoadeptrai-useniri-btw.tail2a0e61.ts.net` thì bạn thay bằng tên máy của bạn.
+
+## 6.1 Chuẩn bị Funnel (làm một lần)
+
+```bash
+sudo tailscale set --operator=$USER    # để lần sau không phải gõ sudo cho mọi lệnh tailscale
+tailscale funnel status                # xem Funnel đang trỏ đi đâu
+```
+
+Bật 2 nhánh Funnel:
+
+```bash
+tailscale funnel --bg 8000                 # cổng 443  → backend
+tailscale funnel --bg --https=8443 3000    # cổng 8443 → admin
+```
+
+✅ **Thành công khi** `tailscale funnel status` in ra:
+```
+https://khoadeptrai-useniri-btw.tail2a0e61.ts.net (Funnel on)
+|-- / proxy http://127.0.0.1:8000
+
+https://khoadeptrai-useniri-btw.tail2a0e61.ts.net:8443 (Funnel on)
+|-- / proxy http://127.0.0.1:3000
+```
+
+> ⚠️ Nếu lệnh báo `Access denied: serve config denied` → chạy lại kèm `sudo` (hoặc làm bước `set --operator` ở trên).
+> ⚠️ Nếu báo lỗi về chứng chỉ/ACL → vào trang quản trị Tailscale bật **HTTPS certificates** cho tailnet.
+> ⚠️ **Tuyệt đối không chạy `tailscale funnel 3000` thiếu `--https=8443`** — nó sẽ chiếm mất nhánh `/` của cổng 443 (đè backend), làm `https://<máy>.ts.net/api` chết và app mobile mất kết nối. Chạy sai thì bật lại đúng 2 lệnh trên.
+> ⚠️ **Không dùng `tailscale funnel reset`** — xoá sạch cả 2 nhánh.
+
+## 6.2 Triển khai backend
+
+Ở thư mục gốc repo:
+
+```bash
+git pull origin main
+docker compose up -d                 # PostgreSQL + Neo4j + Redis
+```
+
+Rồi vào `backend/` — hai lệnh dưới chỉ chạy khi thật sự cần:
+
+```bash
+uv sync --extra gpu        # CHỈ khi uv.lock vừa thay đổi. Linux+NVIDIA: --extra gpu · Windows+NVIDIA: --extra gpu-win · còn lại: --extra cpu
+.venv/bin/alembic upgrade head       # CHỈ khi alembic/versions/ có file mới
+```
+
+Kiểm tra `backend/.env` có đủ (chi tiết từng biến: `docs/04-GIAI-THICH-ENV.md`):
+
+| Biến | Giá trị cho bản triển khai |
+|---|---|
+| `JWT_SECRET` | chuỗi riêng của máy (đừng để trống) |
+| `LLM_API_KEY`, `LLM_MODEL` | khoá thật, nhóm trưởng cấp |
+| `DATABASE_URL`, `NEO4J_*`, `REDIS_URL` | giữ nguyên (khớp `docker-compose.yml`) |
+| `CORS_ORIGINS` | `http://localhost:3000,https://khoadeptrai-useniri-btw.tail2a0e61.ts.net:8443` — **đủ cả 2**, không có dấu ngoặc kép, không có `/` ở cuối |
+| `OCR_FEATURES` | `auto,cuda` nếu máy có GPU NVIDIA, không thì `auto` |
+
+> `CORS_ORIGINS` là danh sách origin của **trình duyệt được phép gọi API**. Thiếu origin `:8443` thì web admin mở lên bình thường nhưng mọi nút bấm đều lỗi mạng — lỗi rất khó đoán. Sau khi sửa biến này **phải khởi động lại backend** (`.env` chỉ đọc lúc khởi động).
+
+Chạy backend (giữ nguyên cửa sổ terminal này):
+
+```bash
+cd backend
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+(python trên Windows: `.venv\Scripts\python -m uvicorn app.main:app --port 8000`)
+
+- Dùng `127.0.0.1` vì Funnel proxy ngay trên máy này.
+- Chỉ dùng `--host 0.0.0.0` khi muốn điện thoại trong **cùng Wi-Fi** gọi thẳng IP LAN mà không qua Funnel.
+
+✅ **Thành công khi** cả 3 lệnh dưới đây chạy đúng:
+
+```bash
+curl -s http://127.0.0.1:8000/health                    # {"status":"ok",...}
+curl -s https://khoadeptrai-useniri-btw.tail2a0e61.ts.net/health   # giống hệt (đã ra Internet được)
+# CORS cho web admin (phải in ra dòng access-control-allow-origin)
+curl -s -D - -o /dev/null -H "Origin: https://khoadeptrai-useniri-btw.tail2a0e61.ts.net:8443" \
+  http://127.0.0.1:8000/health | grep -i access-control-allow-origin
+```
+
+> 📌 `/health` nằm ở **gốc**, không phải `/api/health`. Các API thật đều ở `/api/...` (ví dụ `/api/admin/accounts`).
+
+## 6.3 Triển khai web admin
+
+```bash
+cd admin
+npm install                          # lần đầu, hoặc khi package.json đổi
+```
+
+Tạo file cấu hình (`admin/.env`, chỉ dùng một trong `.env` / `.env.local`):
+
+```dotenv
+NEXT_PUBLIC_API_BASE_URL=https://khoadeptrai-useniri-btw.tail2a0e61.ts.net/api
+```
+
+> ⚠️ Phải là URL **công khai**, không được để `http://localhost:8000/api` — vì **trình duyệt của người dùng** gọi API này, không phải server admin gọi. Để localhost thì chỉ chính máy này mở admin mới chạy.
+
+```bash
+npm run build                        # biến NEXT_PUBLIC_* được nhúng vào bundle ở bước này
+npm run start -- -H 127.0.0.1 -p 3000
+```
+
+✅ **Thành công khi**:
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" https://khoadeptrai-useniri-btw.tail2a0e61.ts.net:8443/login   # 200
+```
+rồi mở `https://khoadeptrai-useniri-btw.tail2a0e61.ts.net:8443/login` trên trình duyệt và đăng nhập được (tài khoản admin hỏi nhóm trưởng). Token admin sống 30 phút (`ACCESS_TOKEN_MINUTES`), hết hạn thì đăng nhập lại.
+
+> 📌 Đổi biến `NEXT_PUBLIC_*` **bắt buộc `npm run build` lại** (giá trị bị nhúng cứng lúc build). Chỉ sửa code trong `admin/src/` cũng phải build lại. Không sửa gì thì `npm run start` là đủ.
+> 📌 Admin **không** biết gì về cổng 8443 — cổng chỉ tồn tại trong lệnh `tailscale funnel`. Ràng buộc duy nhất là chuỗi origin trong `CORS_ORIGINS` của backend phải khớp cổng đó.
+
+## 6.4 Triển khai app mobile
+
+`mobile/.env` — chọn theo cách người dùng sẽ kết nối:
+
+```dotenv
+# Điện thoại ở bất kỳ mạng nào (qua Funnel):
+API_BASE_URL=https://khoadeptrai-useniri-btw.tail2a0e61.ts.net/api
+
+# Hoặc chỉ trong cùng Wi-Fi (nhanh hơn, nhưng backend phải chạy --host 0.0.0.0):
+# API_BASE_URL=http://192.168.1.10:8000/api
+```
+
+Build:
+
+```bash
+cd mobile
+flutter build apk --release                      # gửi/cài tay → ~53 MB
+flutter build apk --release --split-per-abi      # nhẹ hơn → app-release-arm64-v8a.apk ~20 MB
+flutter build appbundle --release                # nộp CH Play → file .aab
+```
+
+File ra ở:
+- `mobile/build/app/outputs/flutter-apk/app-release.apk`
+- `mobile/build/app/outputs/bundle/release/app-release.aab`
+
+Cài tay:
+```bash
+adb install -r mobile/build/app/outputs/flutter-apk/app-release.apk
+```
+- `INSTALL_FAILED_UPDATE_INCOMPATIBLE` → máy đang có bản cũ ký khoá khác: `adb uninstall com.example.lexguard_mobile` rồi cài lại.
+- Không có cáp: copy file `.apk` sang điện thoại rồi bấm cài (bật "Cài từ nguồn không xác định").
+
+Nộp CH Play:
+- Phải **tăng versionCode mỗi lần upload**: `mobile/pubspec.yaml` đang là `version: 0.1.0+1`, lần sau đổi thành `0.1.1+2` — hoặc không sửa file: `flutter build appbundle --release --build-name=0.1.1 --build-number=2`.
+- `.aab` **không cài trực tiếp được**, muốn cài tay thì dùng `.apk`.
+
+> ⚠️ `API_BASE_URL` được nhúng vào app **lúc build** → đổi URL phải build lại, không có cách sửa sau khi đã cài.
+> ⚠️ Cần `mobile/android/key.properties` + file keystore (`~/lexguard-upload-keystore.jks`) mới build release được. Mất keystore là không thể cập nhật app cũ nữa.
+> ⚠️ Đăng nhập Google: phải thêm **SHA-1 của khoá ký** vào Android OAuth Client trong Google Cloud Console. Bản cài tay dùng SHA-1 khoá `upload`; bản cài từ CH Play bị Google ký lại nên cần thêm SHA-1 ở Play Console → Tính toàn vẹn ứng dụng. Thiếu là app báo `ApiException 10` dù đã cài thành công.
+
+## 6.5 Cho chạy 24/7 (tuỳ chọn)
+
+Docker Compose trong repo **không có `restart:`** nên sau khi reboot máy phải chạy lại `docker compose up -d`. Muốn backend và admin tự chạy lại thì tạo 2 service systemd (Linux):
+
+```ini
+# /etc/systemd/system/lexguard-backend.service
+[Unit]
+Description=LexGuard AI backend
+After=network-online.target docker.service
+
+[Service]
+User=thoconcute1307
+WorkingDirectory=/home/thoconcute1307/ScienceProject/C1SE.42_lexguard-ai/backend
+ExecStart=/home/thoconcute1307/ScienceProject/C1SE.42_lexguard-ai/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```ini
+# /etc/systemd/system/lexguard-admin.service
+[Unit]
+Description=LexGuard AI admin web
+After=network-online.target
+
+[Service]
+User=thoconcute1307
+WorkingDirectory=/home/thoconcute1307/ScienceProject/C1SE.42_lexguard-ai/admin
+ExecStart=/usr/bin/npm run start -- -H 127.0.0.1 -p 3000
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now lexguard-backend lexguard-admin
+systemctl status lexguard-backend --no-pager
+```
+Funnel đã chạy nền (`--bg`) nên tự khôi phục sau reboot.
+> ⚠️ Nếu dùng systemd thì **đừng chạy uvicorn / `npm run start` thủ công nữa** (trùng cổng, báo `address already in use`).
+
+## 6.6 Khi có code mới thì deploy lại thế nào
+
+| Thành phần | Các bước |
+|---|---|
+| Backend | `git pull` → `docker compose up -d` → (`uv sync --extra ...` nếu `uv.lock` đổi) → (`.venv/bin/alembic upgrade head` nếu có migration mới) → **khởi động lại uvicorn** |
+| Admin | `git pull` → (`npm install` nếu `package.json` đổi) → **`npm run build`** → khởi động lại `npm run start` |
+| Mobile | `git pull` → `flutter pub get` (nếu `pubspec.yaml` đổi) → build lại APK/AAB → phát bản mới |
+
+Không cần chạy lại `.venv/bin/python -m app.rag.build_graph` trừ khi luật trong `data/laws/` thay đổi hoặc đổi `EMBEDDING_MODEL`.
+
+## 6.7 Lỗi hay gặp khi deploy
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+|---|---|---|
+| Trang admin mở được nhưng bấm gì cũng lỗi mạng, DevTools báo `(blocked: CORS)` | Thiếu origin `:8443` trong `CORS_ORIGINS`, hoặc sửa `.env` rồi chưa khởi động lại backend | Thêm origin vào `backend/.env` (không ngoặc kép) rồi khởi động lại backend |
+| Vào `https://<máy>.ts.net:8443` trả **502** | Chưa chạy admin, hoặc chạy sai cổng | `npm run start -- -H 127.0.0.1 -p 3000`, kiểm tra lại `tailscale funnel status` |
+| `npm run start` báo *Could not find a production build* | Chưa build | `npm run build` |
+| Admin gọi API vào `localhost:8000` dù đã sửa `.env` | Chưa `npm run build` lại (biến nhúng lúc build) | `npm run build` rồi chạy lại |
+| Điện thoại/app mất kết nối API, `https://<máy>.ts.net/api` chết | Ai đó chạy `tailscale funnel 3000` thiếu `--https=8443`, đè nhánh `/` | Bật lại đúng: `tailscale funnel --bg 8000` |
+| `Access denied: serve config denied` | Chạy tailscale không có quyền | `sudo tailscale funnel ...` hoặc `sudo tailscale set --operator=$USER` một lần |
+| `connection refused` khi gọi API/DB | Docker chưa chạy (nhất là sau khi reboot) | `docker compose up -d` |
+| App báo `ApiException 10` khi đăng nhập Google | SHA-1 của khoá ký chưa có trong Google Cloud Console | Thêm SHA-1 (bản cài tay: khoá `upload`; bản CH Play: khoá Play App Signing) |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | Điện thoại còn bản cũ ký khoá khác | `adb uninstall com.example.lexguard_mobile` rồi cài lại |
+| Backend 503 khi upload ảnh | Máy chưa có Tesseract và chưa cài EasyOCR GPU | Làm mục **2.7** |
+
+> Cách này là để **demo/capstone** trên máy cá nhân: máy tắt là web tắt. Muốn chạy thật cho nhiều người thì chuyển sang VPS + Nginx + tên miền riêng — khi đó **không phải sửa code**, chỉ đổi `NEXT_PUBLIC_API_BASE_URL` trong `admin/.env` và `API_BASE_URL` trong `mobile/.env` rồi build lại.
+
+# PHẦN 7 — LỖI HAY GẶP KHI CÀI ĐẶT MÁY MỚI
 
 | Lỗi | Nguyên nhân | Cách sửa |
 |---|---|---|
@@ -399,7 +642,7 @@ uv sync --extra gpu-win        # chỉ khi uv.lock vừa thay đổi (Windows c�
 
 ---
 
-# PHẦN 7 — BA ĐIỀU KHÔNG ĐƯỢC QUÊN
+# PHẦN 8 — BA ĐIỀU KHÔNG ĐƯỢC QUÊN
 
 1. **Không commit `.env`, khoá API, keystore.** Chúng đã được gitignore — đừng dùng `git add -f`.
 2. **Không commit hợp đồng thật** của người dùng vào `data/evaluation/contracts/`. Nguyên tắc sản phẩm: không lưu hợp đồng người dùng.
