@@ -82,6 +82,7 @@ android {
     }
 
     defaultConfig {
+        // Phải đổi tên gói trước khi nộp CH Play: Play từ chối tên bắt đầu bằng com.example.
         applicationId = "com.example.lexguard_mobile"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
