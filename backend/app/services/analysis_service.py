@@ -101,13 +101,24 @@ class AnalysisService:
     def __init__(self, repo: AnalysisRepository):
         self.repo = repo
 
-    def _lay_phien(self, session_id: UUID, user_id: UUID) -> AnalysisSession:
+    def _phien_so_huu(self, session_id: UUID, user_id: UUID) -> AnalysisSession:
         session = self.repo.get_session_for_user(session_id, user_id)
         if session is None:
             raise AppError(status_code=404, code="NOT_FOUND", message="Không tìm thấy phiên phân tích.")
+        return session
+
+    def _lay_phien(self, session_id: UUID, user_id: UUID) -> AnalysisSession:
+        session = self._phien_so_huu(session_id, user_id)
         if self.repo.session_is_expired(session):
             raise AppError(status_code=410, code="SESSION_EXPIRED", message="Phiên đã hết hạn.")
         return session
+
+    def _phien_de_xem(self, session_id: UUID, user_id: UUID) -> tuple[AnalysisSession, bool]:
+        session = self._phien_so_huu(session_id, user_id)
+        expired = self.repo.session_is_expired(session)
+        if expired and _gia_tri(session.status) != "completed":
+            raise AppError(status_code=410, code="SESSION_EXPIRED", message="Phiên đã hết hạn.")
+        return session, expired
 
     # ---------- Vòng đời phiên hợp đồng (API Contract 3.1 – 3.4) ----------
 
@@ -188,12 +199,12 @@ class AnalysisService:
         )
 
     def get_contract_session(self, *, session_id: UUID, user_id: UUID) -> ContractSessionResponse:
-        session = self._lay_phien(session_id, user_id)
+        session, expired = self._phien_de_xem(session_id, user_id)
         return ContractSessionResponse(
             session_id=session.id,
             contract_type=_gia_tri(session.contract_type),
             status=_gia_tri(session.status),
-            text=session.working_text or "",
+            text="" if expired else (session.working_text or ""),
             created_at=session.created_at,
             expires_at=session.expires_at,
         )
@@ -243,7 +254,7 @@ class AnalysisService:
     # ---------- Đọc kết quả (API Contract 4.2) ----------
 
     def get_analysis_result(self, *, session_id: UUID, user_id: UUID) -> AnalysisResultOut:
-        session = self._lay_phien(session_id, user_id)
+        session, expired = self._phien_de_xem(session_id, user_id)
 
         status = session.status.value if hasattr(session.status, "value") else str(session.status)
         base = AnalysisResultOut(
@@ -264,6 +275,8 @@ class AnalysisService:
             return base
 
         clauses = self.repo.list_clauses(session_id)
+        if expired and not clauses:
+            raise AppError(status_code=410, code="SESSION_EXPIRED", message="Phiên đã hết hạn.")
         citations = self.repo.list_citations_for_clauses([c.id for c in clauses])
         grouped: dict[UUID, list] = defaultdict(list)
         for citation in citations:

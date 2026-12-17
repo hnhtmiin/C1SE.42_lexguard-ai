@@ -39,6 +39,52 @@ def _phien(status: str, user_id=None):
     return SimpleNamespace(id=uuid4(), user_id=user_id or uuid4(), status=status)
 
 
+@pytest.mark.parametrize("expired", [False, True])
+def test_history_recent_completed(expired):
+    from app.services.chat_service import ChatService
+
+    session = _phien("completed")
+    session.created_at = datetime.now(timezone.utc) - timedelta(days=2)
+    session.expires_at = session.created_at + timedelta(days=1 if expired else 3)
+    session.contract_type = "labor"
+    session.working_text = "Bản thảo"
+    session.analysis_started_at = session.completed_at = None
+    clause = SimpleNamespace(id=uuid4(), clause_no=1, content="Điều khoản đã phân tích",
+                             assessment_status="ASSESSED", risk_level="HIGH", is_violation=True,
+                             reason="Rủi ro", confidence=.95)
+    repo = RepoGia(session)
+    repo.het_han = expired
+    repo.list_clauses = lambda _: [clause]
+    repo.list_citations_for_clauses = lambda _: []
+    service = AnalysisService(repo)
+    args = dict(session_id=session.id, user_id=session.user_id)
+    detail = service.get_contract_session(**args)
+    assert detail.status == "completed"
+    assert detail.text == ("" if expired else session.working_text)
+    result = service.get_analysis_result(**args)
+    assert result.clauses[0].content == clause.content
+    assert result.summary.high == 1
+    if expired:
+        with pytest.raises(AppError) as error:
+            ChatService(repo).get_messages(**args, clause_id=clause.id, page=1, page_size=10)
+        assert (error.value.status_code, error.value.code) == (410, "SESSION_EXPIRED")
+        with pytest.raises(AppError) as error:
+            service.update_contract_text(**args, text="Sửa")
+        assert error.value.status_code == 410
+
+
+@pytest.mark.parametrize("status", ["extracted", "failed", "analyzing"])
+def test_expired_without_completed_analysis(status):
+    session = _phien(status)
+    repo = RepoGia(session)
+    repo.het_han = True
+    service = AnalysisService(repo)
+    for read in (service.get_contract_session, service.get_analysis_result):
+        with pytest.raises(AppError) as error:
+            read(session_id=session.id, user_id=session.user_id)
+        assert error.value.status_code == 410
+
+
 def test_phien_extracted_bat_dau_duoc():
     phien = _phien("extracted")
     repo = RepoGia(phien)
