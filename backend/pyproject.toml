@@ -67,7 +67,19 @@ cpu = [
 # faiss-gpu cài riêng bằng Conda vì không phải package PyPI thông thường.
 gpu = [
     "torch",
+    "torchvision",
     "faiss-gpu-cuvs",
+    "easyocr==1.7.2"
+]
+
+# Windows có NVIDIA GPU: vẫn dùng được torch CUDA (embedding + OCR nhanh),
+# nhưng faiss-gpu-cuvs KHÔNG có wheel Windows nên FAISS chạy bằng faiss-cpu.
+# Code chỉ dùng faiss.IndexFlatIP (tìm chính xác trên CPU) nên kết quả giống hệt.
+gpu-win = [
+    "torch",
+    "torchvision",
+    "easyocr==1.7.2",
+    "faiss-cpu",
 ]
 
 [dependency-groups]
@@ -93,12 +105,28 @@ conflicts = [
         { extra = "cpu" },
         { extra = "gpu" },
     ],
+    [
+        { extra = "cpu" },
+        { extra = "gpu-win" },
+    ],
+    [
+        { extra = "gpu" },
+        { extra = "gpu-win" },
+    ],
 ]
 
 [tool.uv.sources]
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pytorch-cu130", extra = "gpu" },
+    { index = "pytorch-cu130", extra = "gpu-win" },
+]
+
+# easyocr kéo torchvision từ PyPI (bản CUDA 12.8), lệch CUDA major với torch cu130
+# nên torchvision chặn ngay khi import. Trỏ về cùng index cu130 với torch.
+torchvision = [
+    { index = "pytorch-cu130", extra = "gpu" },
+    { index = "pytorch-cu130", extra = "gpu-win" },
 ]
 
 [[tool.uv.index]]
